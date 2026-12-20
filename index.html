@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ProfScout</title>
+  <meta name="description" content="Search Ohio State courses and professors. Compare historical grades, student ratings, and open seats.">
+
+  <!-- Unfurlers do not resolve a relative image URL, so og:image is absolute.
+       Twitter falls back to the og: tags when the twitter: ones are missing,
+       which leaves twitter:card as the only one worth writing. -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="ProfScout">
+  <meta property="og:title" content="ProfScout, Ohio State course search">
+  <meta property="og:description" content="Search Ohio State courses and professors. Compare historical grades, student ratings, and open seats.">
+  <meta property="og:url" content="https://aireethebot.github.io/ProfScout/">
+  <meta property="og:image" content="https://aireethebot.github.io/ProfScout/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A search for CSE 2221, with every section listed under its instructor's rating and next to its seat count.">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="css/finder.css">
+  <link rel="stylesheet" href="css/workspace.css">
+</head>
+<body>
+  <div class="app">
+
+    <header class="topbar">
+      <h1 class="wordmark">ProfScout</h1>
+      <span class="school-mark">Ohio State</span>
+      <button class="search-launch" id="search-launch" type="button" aria-label="Search courses and professors" aria-haspopup="dialog" aria-controls="search-dialog">
+        <span class="search-launch-icon" aria-hidden="true">⌕</span>
+        <span id="search-label">Search courses & professors</span><kbd>Ctrl K</kbd>
+      </button>
+      <label class="visually-hidden" for="term">Term</label>
+      <select id="term" name="term" class="term-select" disabled></select>
+
+      <!-- After the search in the DOM as well as on screen: the collapsed
+           layout paints it below the search box, and #38 measured the tab
+           order jumping backwards when `order: 3` was the only thing moving it. -->
+      <button class="rail-toggle" id="rail-toggle" type="button"
+              aria-expanded="false" aria-controls="rail">Filters</button>
+    </header>
+
+    <aside class="rail" id="rail" aria-label="Filters">
+      <div class="filter-heading"><h2>Filters</h2><button id="filter-close" class="icon-button" type="button" aria-label="Close filters">×</button></div>
+      <form id="picker" class="picker">
+        <label class="f-label" for="p-gen">Fulfills</label>
+        <select class="f-ctl" id="p-gen" aria-describedby="p-gen-hint">
+          <option value="">Any requirement</option>
+        </select>
+        <p class="visually-hidden" id="p-gen-hint">Filter by GE requirement.</p>
+      </form>
+
+      <div class="f-set">
+        <label class="f-label" for="f-sort">Sort by</label>
+        <select class="f-ctl" id="f-sort" aria-describedby="f-sort-note">
+          <option value="">Relevance</option>
+          <option value="rating">Highest rated instructor</option>
+          <option value="difficulty">Lowest reported difficulty</option>
+          <option value="seats">Most seats left</option>
+          <option value="start">Earliest start time</option>
+        </select>
+        <p class="f-hint" id="f-sort-note" hidden></p>
+      </div>
+
+      <form id="filters">
+        <fieldset class="f-set">
+          <legend class="eyebrow">Meets on</legend>
+          <div class="f-days" id="f-days" role="group" aria-label="Days of the week">
+            <button type="button" class="f-day" data-day="monday" data-state="any"
+                    aria-label="Monday: any"><span>Mo</span></button>
+            <button type="button" class="f-day" data-day="tuesday" data-state="any"
+                    aria-label="Tuesday: any"><span>Tu</span></button>
+            <button type="button" class="f-day" data-day="wednesday" data-state="any"
+                    aria-label="Wednesday: any"><span>We</span></button>
+            <button type="button" class="f-day" data-day="thursday" data-state="any"
+                    aria-label="Thursday: any"><span>Th</span></button>
+            <button type="button" class="f-day" data-day="friday" data-state="any"
+                    aria-label="Friday: any"><span>Fr</span></button>
+          </div>
+        </fieldset>
+
+        <fieldset class="f-set">
+          <legend class="eyebrow">Time of day</legend>
+          <label class="f-label" for="f-from">Starts no earlier than</label>
+          <select class="f-ctl" id="f-from" name="from">
+            <option value="">Any time</option>
+            <option value="480">8:00 am</option>
+            <option value="540">9:00 am</option>
+            <option value="600">10:00 am</option>
+            <option value="660">11:00 am</option>
+            <option value="720">12:00 pm</option>
+            <option value="780">1:00 pm</option>
+          </select>
+          <label class="f-label" for="f-to">Ends no later than</label>
+          <select class="f-ctl" id="f-to" name="to">
+            <option value="">Any time</option>
+            <option value="720">12:00 pm</option>
+            <option value="840">2:00 pm</option>
+            <option value="960">4:00 pm</option>
+            <option value="1080">6:00 pm</option>
+            <option value="1200">8:00 pm</option>
+          </select>
+        </fieldset>
+
+        <fieldset class="f-set" id="f-busy">
+          <legend class="eyebrow">Busy times</legend>
+          <div class="f-days" id="f-busy-days" role="group" aria-label="Days you are busy">
+            <button type="button" class="f-day" data-day="monday" data-state="any"
+                    aria-pressed="false" aria-label="Monday"><span>Mo</span></button>
+            <button type="button" class="f-day" data-day="tuesday" data-state="any"
+                    aria-pressed="false" aria-label="Tuesday"><span>Tu</span></button>
+            <button type="button" class="f-day" data-day="wednesday" data-state="any"
+                    aria-pressed="false" aria-label="Wednesday"><span>We</span></button>
+            <button type="button" class="f-day" data-day="thursday" data-state="any"
+                    aria-pressed="false" aria-label="Thursday"><span>Th</span></button>
+            <button type="button" class="f-day" data-day="friday" data-state="any"
+                    aria-pressed="false" aria-label="Friday"><span>Fr</span></button>
+          </div>
+          <div class="f-span">
+            <div>
+              <label class="f-label" for="f-busy-start">From</label>
+              <input class="f-ctl" id="f-busy-start" name="busyStart" type="time">
+            </div>
+            <div>
+              <label class="f-label" for="f-busy-end">To</label>
+              <input class="f-ctl" id="f-busy-end" name="busyEnd" type="time">
+            </div>
+          </div>
+          <button class="f-add" id="f-busy-add" type="button" aria-describedby="f-busy-hint">Add busy time</button>
+          <ul class="f-chips" id="f-busy-list"></ul>
+          <p class="f-hint" id="f-busy-hint" aria-live="polite"></p>
+        </fieldset>
+
+        <fieldset class="f-set">
+          <legend class="eyebrow">Instructor</legend>
+          <label class="f-label" for="f-rating">Minimum rating</label>
+          <select class="f-ctl" id="f-rating" name="rating">
+            <option value="">Any rating</option>
+            <option value="3">3.0 and up</option>
+            <option value="3.5">3.5 and up</option>
+            <option value="4">4.0 and up</option>
+            <option value="4.5">4.5 and up</option>
+          </select>
+          <label class="f-check"><input type="checkbox" id="f-rated" name="ratedOnly"><span>Only rated instructors</span></label>
+        </fieldset>
+
+        <fieldset class="f-set">
+          <legend class="eyebrow">Availability</legend>
+          <label class="f-check"><input type="checkbox" id="f-full" name="hideFull"><span>Hide full sections</span></label>
+          <label class="f-check"><input type="checkbox" id="f-online" name="hideOnline"><span>Hide online sections</span></label>
+          <label class="f-check"><input type="checkbox" id="f-consent" name="hideConsent"><span>Hide permission-only sections</span></label>
+          <label class="f-check"><input type="checkbox" id="f-undergrad" name="undergradOnly"><span>Only undergraduate sections</span></label>
+        </fieldset>
+
+        <button class="f-clear" id="f-clear" type="button" hidden>Clear filters</button>
+      </form>
+    </aside>
+
+    <main class="centre" id="centre">
+      <!-- Stays in the DOM at all times, empty or not. A live region that is
+           added or unhidden at announce time is usually not announced. -->
+      <div class="view-bar">
+        <div class="view-toggle" role="group" aria-label="Result view">
+          <button type="button" id="view-list" class="is-on" aria-pressed="true">List</button>
+          <button type="button" id="view-cal" aria-pressed="false">Calendar</button>
+          <button type="button" id="view-schedule" aria-pressed="false">Schedule <span id="schedule-count">0</span></button>
+          <button type="button" id="view-plan" aria-pressed="false">Plan</button>
+        </div>
+      </div>
+
+      <p class="status" id="status" role="status" aria-live="polite" aria-atomic="true"></p>
+
+      <div class="results" id="results" role="region" aria-label="Search results" tabindex="-1"></div>
+
+      <section class="welcome" id="welcome" hidden>
+        <div class="welcome-intro"><span class="welcome-symbol" aria-hidden="true">f.</span><h2>Good classes.<br>Better decisions.</h2><p>Professors, grades, and open seats. One search.</p><div class="quick-courses"><button type="button" data-q="CSE 2221">CSE 2221 <span aria-hidden="true">↗</span></button><button type="button" data-q="MATH 1151">MATH 1151 <span aria-hidden="true">↗</span></button><button type="button" data-q="ENGLISH 1110">ENGLISH 1110 <span aria-hidden="true">↗</span></button></div><button type="button" class="welcome-plan" id="welcome-plan"><strong>Plan a schedule</strong> <span>Pick your courses and get conflict-free schedules, ranked.</span></button></div>
+        <p class="w-stats" id="w-stats"></p>
+        <h2 class="w-head">Student favorites</h2>
+        <p class="w-sub" id="w-sub"></p>
+        <ul class="w-list" id="w-list"></ul>
+      </section>
+    </main>
+
+    <aside class="detail" id="detail" aria-label="Section detail" tabindex="-1">
+      <button class="detail-back" id="detail-back" type="button" aria-label="Close detail">×</button>
+      <div id="detail-body">
+        <p class="detail-idle">Pick a section to see the instructor, seats and room.</p>
+      </div>
+    </aside>
+
+  </div>
+
+  <dialog id="search-dialog" class="search-dialog" aria-label="Search courses and professors">
+    <form class="search" id="search" role="search" aria-label="Course search">
+      <span id="palette-search-icon" aria-hidden="true"></span>
+      <label class="visually-hidden" for="q">Course or professor</label>
+      <input id="q" name="q" type="search" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search"
+        placeholder="Course, professor, or a little of either…" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-options" aria-describedby="search-feedback">
+      <button id="go" class="palette-submit" type="submit" aria-label="Search">↵</button>
+      <button id="search-close" type="button" class="palette-close" aria-label="Close search">Esc</button>
+    </form>
+    <div id="search-feedback" class="search-feedback" role="status" aria-live="polite"></div>
+    <div id="search-options" class="search-options" role="listbox" aria-label="Suggestions"></div>
+    <footer class="palette-footer"><span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span><span><kbd>↵</kbd> Open</span><span>Courses & people at Ohio State</span></footer>
+  </dialog>
+
+  <script type="module" src="js/app.js"></script>
+  <script type="module" src="js/hit.js"></script>
+</body>
+</html>

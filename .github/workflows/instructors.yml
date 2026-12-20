@@ -1,0 +1,60 @@
+name: Instructor assignments
+
+on:
+  schedule:
+    - cron: '20 13 * * *'
+  workflow_dispatch:
+    inputs:
+      term:
+        description: 'Term code, blank for the newest indexed term'
+        default: ''
+      subjects:
+        description: 'Space-separated subject codes, blank for CSE then oldest subjects'
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: instructors
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Recover unpublished assignments from OSU
+        env:
+          TERM_INPUT: ${{ inputs.term }}
+          SUBJECT_INPUT: ${{ inputs.subjects }}
+        shell: python
+        run: |
+          import os, re, subprocess
+          args = ['python', 'scripts/fetch-instructors.py']
+          term = os.environ.get('TERM_INPUT', '').strip()
+          subjects = os.environ.get('SUBJECT_INPUT', '').split()
+          if term:
+              if not re.fullmatch(r'\d{4}', term): raise ValueError('Invalid term')
+              args += ['--term', term]
+          if subjects:
+              if not all(re.fullmatch(r'[A-Z][A-Z0-9]{1,9}', s) for s in subjects): raise ValueError('Invalid subject')
+              args += ['--subjects', *subjects]
+          subprocess.run(args, check=True)
+      - name: Commit successful subjects
+        if: ${{ !cancelled() }}
+        run: |
+          if [ ! -f data/instructors.json ]; then exit 0; fi
+          git add -- data/instructors.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Update recovered instructor assignments"
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"

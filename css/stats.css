@@ -1,0 +1,241 @@
+/* Finder stats. Same palette as the app: scarlet marks the measured quantity
+   and nothing else. */
+
+:root {
+  --paper: #ffffff;
+  --wash: #f0f1f4;
+  --sunk: #e7e9ee;
+  --ink: #16171a;
+  --mute: #5f646c;
+  --rule: #dee0e5;
+  --scarlet: #bb0000;
+
+  --display: "Bricolage Grotesque", "Trebuchet MS", sans-serif;
+  --body: "IBM Plex Sans", system-ui, sans-serif;
+  --data: "IBM Plex Mono", ui-monospace, monospace;
+
+  --gap: clamp(1rem, 2.5vw, 1.75rem);
+  --radius: 3px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #131417;
+    --wash: #1a1c20;
+    --sunk: #232529;
+    --ink: #eceef2;
+    --mute: #9aa1ab;
+    --rule: #2c2f35;
+    --scarlet: #ff5c4d;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--wash);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+}
+
+:focus-visible { outline: 2px solid var(--scarlet); outline-offset: 2px; }
+
+.page {
+  max-width: 68rem;
+  margin: 0 auto;
+  padding: var(--gap);
+  display: grid;
+  gap: var(--gap);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.wordmark {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: clamp(1.75rem, 5vw, 2.5rem);
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+
+.wordmark a { color: inherit; text-decoration: none; }
+.wordmark a:hover { text-decoration: underline; text-decoration-color: var(--scarlet); }
+.wordmark span { color: var(--mute); font-weight: 700; }
+
+.tagline { margin: 0.15rem 0 0; color: var(--mute); font-size: 0.95rem; }
+
+.ranges { display: flex; gap: 0.25rem; }
+
+.ranges button {
+  font: 500 0.85rem/1 var(--data);
+  color: var(--mute);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 0.5rem 0.7rem;
+  cursor: pointer;
+}
+
+.ranges button:hover { color: var(--ink); }
+
+.ranges button.on {
+  color: var(--paper);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+@media (prefers-color-scheme: dark) {
+  .ranges button.on { color: var(--wash); }
+}
+
+.status { color: var(--mute); font-family: var(--data); font-size: 0.9rem; margin: 0; }
+
+main { display: grid; gap: var(--gap); }
+
+main[hidden]{ display: none; }
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.75rem;
+}
+
+.tile {
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 0.9rem 1rem;
+  display: grid;
+  gap: 0.15rem;
+}
+
+.tile .k { font-size: 0.8rem; color: var(--mute); text-transform: uppercase; letter-spacing: 0.05em; }
+.tile .v { font-family: var(--display); font-weight: 800; font-size: 2rem; line-height: 1.1; }
+.tile .sub { font-family: var(--data); font-size: 0.75rem; color: var(--mute); }
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  gap: 0.75rem;
+}
+
+.card {
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 1rem;
+  min-width: 0;
+}
+
+.card h2 {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1rem;
+  margin: 0 0 0.85rem;
+}
+
+/* Chart. Bars are a flex row so the whole thing stays responsive without
+   measuring anything in JS. #75 measured a year of them at 1458px against a
+   1088px page, so the row scrolls and .card takes min-width: 0 to let it,
+   instead of the whole document going sideways. */
+.chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 9rem;
+  padding-top: 0.25rem;
+  overflow-x: auto;
+}
+
+.bar {
+  flex: 1 1 0;
+  min-width: 2px;
+  min-height: 1px;
+  background: var(--scarlet);
+  border-radius: 1px 1px 0 0;
+  opacity: 0.85;
+}
+
+.bar.zero { background: var(--sunk); opacity: 1; }
+.bar:hover { opacity: 1; }
+
+.chart-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.4rem;
+  font-family: var(--data);
+  font-size: 0.72rem;
+  color: var(--mute);
+}
+
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
+
+.list li {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.3rem 0.45rem;
+  border-radius: var(--radius);
+  overflow: hidden;
+  font-size: 0.9rem;
+}
+
+/* The fill is the share of the top row, so the list doubles as a bar chart. */
+.list li::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--share, 0%);
+  background: var(--sunk);
+  z-index: 0;
+}
+
+.list .name, .list .n { position: relative; z-index: 1; }
+.list .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list .n { font-family: var(--data); font-size: 0.85rem; color: var(--mute); flex: none; }
+
+.empty { color: var(--mute); font-size: 0.9rem; margin: 0; }
+
+.foot { color: var(--mute); font-size: 0.82rem; }
+.foot p { margin: 0 0 0.4rem; max-width: 46rem; }
+.stamp { font-family: var(--data); font-size: 0.75rem; }
+.visits th {
+  text-align: left;
+  font-weight: 500;
+  font-size: 0.75rem;
+  color: var(--mute);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0 0.6rem 0.5rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.visits td {
+  padding: 0.45rem 0.6rem 0.45rem 0;
+  border-bottom: 1px solid var(--rule);
+  white-space: nowrap;
+  max-width: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.visits td:first-child { font-family: var(--data); font-size: 0.78rem; color: var(--mute); }
+.visits tr:last-child td { border-bottom: 0; }
+
+.empty { color: var(--mute); font-size: 0.9rem; margin: 0; }
+
+.foot { color: var(--mute); font-size: 0.82rem; }
+.foot p { margin: 0 0 0.4rem; max-width: 46rem; }
+.stamp { font-family: var(--data); font-size: 0.75rem; }

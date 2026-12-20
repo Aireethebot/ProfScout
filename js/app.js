@@ -1,0 +1,1793 @@
+import { fetchTerms, defaultTerm, searchAllPages, GEN_CATEGORIES, ApiError } from "./api.js";
+import { filterCourses, filterInstructorCourses } from "./rank.js";
+import { initCommandSearch } from "./command-search.js";
+import { renderResults } from "./render.js";
+import { loadRatings, loadRatingCourses, topRated, ratedCount, profileUrl, ratingFor, ratingsFailed } from "./ratings.js";
+import { loadGrades, loadGradeCourse } from "./grades.js";
+import { linkedTo, loadSeats as loadSeatCounts, seatsFor, seatsTerm, seatsUpdated, seatsSectionCount, seatsFailed, withSeatInstructors } from "./seats.js";
+import { loadInstructorAssignments, recoveredCoursesFor } from "./instructors.js";
+import { loadTrend } from "./trend.js";
+import { renderDetail } from "./detail.js";
+import { loadHeadshots } from "./headshots.js";
+import { applyFilters, hiddenFor, isActive, parseBusy, formatBusy, DEFAULTS } from "./filters.js";
+import { busyLabel } from "./format.js";
+import { renderCalendar } from "./calendar.js";
+import { formatCoverage, formatLostPages } from "./format.js";
+import { loadCourses, courseSuggestions } from "./courses.js";
+import {
+  FLAG_KEYS, classFromParams, decodeUrl, encodeUrl, hasSection, missOutcome, sameSearch, searchKey,
+} from "./deeplink.js";
+import { isSortKey, sortEntries, unknownSections } from "./sort.js";
+import {
+  addScheduleItem, formatPlan, isScheduled, loadSchedule, parsePlan, removeScheduleItem,
+  renderSchedule, saveSchedule, scheduleEntries, scheduleIds, scheduleKey,
+} from "./schedule.js";
+import {
+  DEFAULT_GENERATOR_WEIGHTS, INSTRUCTION_MODES, describePackage, expandCoursePackages, generateSchedules, packageKey,
+} from "./generator.js";
+import { renderGenerator } from "./generator-render.js";
+
+async function loadSeats(term) {
+  const [seats] = await Promise.allSettled([
+    loadSeatCounts(term),
+    term ? loadInstructorAssignments() : Promise.resolve(),
+  ]);
+  if (seats.status === "rejected") throw seats.reason;
+  return seats.value;
+}
+
+const els = {
+  app: document.querySelector(".app"),
+  form: document.querySelector("#search"),
+  rail: document.querySelector("#rail"),
+  railToggle: document.querySelector("#rail-toggle"),
+  detail: document.querySelector("#detail"),
+  detailBody: document.querySelector("#detail-body"),
+  detailBack: document.querySelector("#detail-back"),
+  filters: document.querySelector("#filters"),
+  days: document.querySelector("#f-days"),
+  busyDays: document.querySelector("#f-busy-days"),
+  busyStart: document.querySelector("#f-busy-start"),
+  busyEnd: document.querySelector("#f-busy-end"),
+  busyAdd: document.querySelector("#f-busy-add"),
+  busyList: document.querySelector("#f-busy-list"),
+  busyHint: document.querySelector("#f-busy-hint"),
+  sort: document.querySelector("#f-sort"),
+  sortNote: document.querySelector("#f-sort-note"),
+  gen: document.querySelector("#p-gen"),
+  welcome: document.querySelector("#welcome"),
+  wStats: document.querySelector("#w-stats"),
+  wSub: document.querySelector("#w-sub"),
+  wList: document.querySelector("#w-list"),
+  viewList: document.querySelector("#view-list"),
+  viewCal: document.querySelector("#view-cal"),
+  viewSchedule: document.querySelector("#view-schedule"),
+  viewPlan: document.querySelector("#view-plan"),
+  welcomePlan: document.querySelector("#welcome-plan"),
+  scheduleCount: document.querySelector("#schedule-count"),
+  clear: document.querySelector("#f-clear"),
+  query: document.querySelector("#q"),
+  term: document.querySelector("#term"),
+  submit: document.querySelector("#go"),
+  status: document.querySelector("#status"),
+  results: document.querySelector("#results"),
+};
+
+let terms = [];
+let termsError = "";
+// A search refused while the term list was still in flight, held whole, since
+// the requirement picker is live in that window too.
+let queued = null;
+let latestRequest = 0;
+// Whether a search is on the wire. Between asking and answering the status line
+// is that search's, so a repaint underneath it must not write over the line.
+let searching = false;
+let inFlightSearch = "";
+
+const VIEWS = ["list", "calendar", "schedule", "generator"];
+
+/**
+ * What the page is showing, in one place. The address bar is written from
+ * this, not read back off the controls, so it names the search that ran rather
+ * than whatever is sitting in the search box.
+ *
+ * The rail's controls show the filters but are not the record of them: their
+ * handlers copy them in here, and everything that filters, counts or writes the
+ * URL reads them from here.
+ */
+const state = {
+  // The search last run, or being run: what the URL names, what a term or
+  // requirement change and a retry run again, and what Back compares against.
+  search: { q: "", person: "", term: "", gen: "" },
+  // The filters on the results, in the shape filters.js applies: days, busy
+  // blocks, times, rating and the on/off flags, plus the order, `sort`.
+  filters: { ...DEFAULTS, sort: "" },
+  // list, calendar, schedule or generator.
+  view: "list",
+  // The class number open in the detail pane. Kept across repaints of the same
+  // search, so a filter change or a switch to the calendar does not close a
+  // section that is still on screen. Cleared when a new search starts.
+  selected: "",
+};
+
+// Class number to its section and course, rebuilt on every render. The detail
+// pane needs the real objects, not text scraped back out of the DOM.
+let sectionIndex = new Map();
+let currentEntries = [];
+// The unfiltered result of the last search, tagged with the term it was fetched
+// for, so changing a filter re-renders rather than refetching, plus the query it
+// ran with, since a repaint has to quote that and not whatever is sitting in the
+// box by then.
+let lastResult = null;
+let schedule = loadSchedule();
+let scheduleNote = "";
+let generator = {
+  desired: [],
+  preferences: {
+    earliest: "", latest: "", excludeFull: true,
+    allowedModes: [...INSTRUCTION_MODES], weights: { ...DEFAULT_GENERATOR_WEIGHTS },
+  },
+  pins: {},
+  results: [],
+  phase: "idle",
+  note: "",
+};
+let generatorRequest = 0;
+// A section named by the URL. Applied on the next paint and then forgotten, so
+// changing a filter later does not drag the pane back to it.
+let pendingClass = "";
+// Metadata shared by all detail panes.
+let detailFiles = null;
+let detailVersion = 0;
+// A `gen` link built before Ohio State reworded the category it names.
+let staleGen = null;
+
+function dayStates() {
+  const required = [];
+  const avoided = [];
+  for (const button of els.days.querySelectorAll(".f-day")) {
+    if (button.dataset.state === "require") required.push(button.dataset.day);
+    else if (button.dataset.state === "avoid") avoided.push(button.dataset.day);
+  }
+  return { required, avoided };
+}
+
+const DAY_LABELS = {
+  monday: "Monday", tuesday: "Tuesday", wednesday: "Wednesday",
+  thursday: "Thursday", friday: "Friday",
+};
+
+const NEXT_STATE = { any: "require", require: "avoid", avoid: "any" };
+
+/** Tri-state, so one control expresses both "must meet" and "must not meet". */
+function setDayState(button, state) {
+  button.dataset.state = state;
+  const day = DAY_LABELS[button.dataset.day] ?? button.dataset.day;
+  const said = state === "require" ? "required" : state === "avoid" ? "avoided" : "any";
+  // Deliberately no aria-pressed. It is a boolean and this control has three
+  // states, so "required" and "avoided" both came out as pressed=true and the
+  // one that mattered was announced as the other. The state lives in the name.
+  button.setAttribute("aria-label", `${day}: ${said}`);
+}
+
+// Busy blocks are chips in the rail, never clicks on the calendar. A clickable
+// grid reads as an invitation to mark the overlaps too, and fitting a week
+// around them is what the Plan view's builder is for. Its busy periods are
+// these same chips.
+
+const BUSY_HINT = els.busyHint.textContent;
+
+function setBusyDay(button, busy) {
+  button.dataset.state = busy ? "busy" : "any";
+  button.setAttribute("aria-pressed", String(busy));
+}
+
+/** Two ways of writing the same block, "TuTh" and "ThTu", are one chip. */
+function uniqueBlocks(blocks) {
+  return [...new Map(blocks.map((b) => [formatBusy(b), b])).values()];
+}
+
+function renderBusy(blocks) {
+  els.busyList.replaceChildren(...uniqueBlocks(blocks).map((block) => {
+    const label = busyLabel(block);
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "f-chip";
+    chip.dataset.busy = formatBusy(block);
+    chip.textContent = label;
+    chip.setAttribute("aria-label", `Remove busy time ${label}`);
+    const item = document.createElement("li");
+    item.append(chip);
+    return item;
+  }));
+}
+
+/** "09:35" from a time field to minutes past midnight. */
+function fieldMinutes(value) {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(value ?? "");
+  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+}
+
+function resetBusyFields() {
+  for (const button of els.busyDays.querySelectorAll(".f-day")) setBusyDay(button, false);
+  els.busyStart.value = "";
+  els.busyEnd.value = "";
+  els.busyHint.textContent = BUSY_HINT;
+}
+
+function addBusy() {
+  const days = [...els.busyDays.querySelectorAll('.f-day[data-state="busy"]')].map((b) => b.dataset.day);
+  const start = fieldMinutes(els.busyStart.value);
+  const end = fieldMinutes(els.busyEnd.value);
+  if (!days.length || start == null || end == null || start >= end) {
+    els.busyHint.textContent = "Pick at least one day, and a start before the end.";
+    return;
+  }
+
+  const busy = uniqueBlocks([...state.filters.busy, { days, start, end }]);
+  state.filters = { ...state.filters, busy };
+  renderBusy(busy);
+  resetBusyFields();
+  syncUrl();
+  paint();
+}
+
+/** The filters the rail's controls show right now. */
+function filtersFromControls() {
+  const data = new FormData(els.filters);
+  const { required, avoided } = dayStates();
+  return {
+    ...DEFAULTS,
+    days: required,
+    avoid: avoided,
+    // The chips are drawn from state, so state is where the blocks are read.
+    busy: state.filters.busy,
+    from: data.get("from") ?? "",
+    to: data.get("to") ?? "",
+    rating: els.filters.rating.value,
+    hideFull: els.filters.hideFull.checked,
+    hideOnline: els.filters.hideOnline.checked,
+    ratedOnly: els.filters.ratedOnly.checked,
+    hideConsent: els.filters.hideConsent.checked,
+    undergradOnly: els.filters.undergradOnly.checked,
+    // A select set to a value it has no option for shows nothing at all, so
+    // anything but a known order reads as relevance.
+    sort: isSortKey(els.sort.value) ? els.sort.value : "",
+  };
+}
+
+/** Take the rail into state after a control in it changed. */
+function captureFilters() {
+  state.filters = filtersFromControls();
+}
+
+function sortKey() {
+  return state.filters.sort;
+}
+
+/** Draw the rail's controls from a set of filters. */
+function renderFilters(filters) {
+  for (const button of els.days.querySelectorAll(".f-day")) {
+    const day = button.dataset.day;
+    setDayState(button, filters.days.includes(day) ? "require" : filters.avoid.includes(day) ? "avoid" : "any");
+  }
+  renderBusy(filters.busy);
+  els.filters.from.value = filters.from;
+  els.filters.to.value = filters.to;
+  els.filters.rating.value = filters.rating;
+  for (const key of FLAG_KEYS) els.filters[key].checked = Boolean(filters[key]);
+  els.sort.value = filters.sort;
+}
+
+/**
+ * Put back the filters an address names: into state, then onto the rail. The
+ * controls are read back once drawn, so a value a control cannot show, an
+ * unknown order or a day that is not a button, is dropped rather than kept in
+ * state as a filter nobody can see or clear.
+ */
+function restoreFilters(fromUrl) {
+  state.filters = {
+    ...DEFAULTS,
+    days: fromUrl.days,
+    avoid: fromUrl.avoid,
+    busy: uniqueBlocks(fromUrl.busy.map(parseBusy).filter(Boolean)),
+    from: fromUrl.from,
+    to: fromUrl.to,
+    rating: fromUrl.rating,
+    ...Object.fromEntries(FLAG_KEYS.map((key) => [key, fromUrl[key]])),
+    sort: isSortKey(fromUrl.sort) ? fromUrl.sort : "",
+  };
+  renderFilters(state.filters);
+  captureFilters();
+}
+
+/**
+ * The one way filters come off, so the rail, the status line and the URL can
+ * never describe a set that is no longer on screen. Resetting state and drawing
+ * the rail from it reaches every control, inside the form or not.
+ */
+function clearFilters() {
+  state.filters = { ...DEFAULTS, sort: "" };
+  renderFilters(state.filters);
+  // The two busy time fields are a block being written, not a filter yet.
+  resetBusyFields();
+  syncUrl();
+  paint();
+}
+
+/**
+ * True while the layout is collapsed to one column. Matches the CSS breakpoint,
+ * which is the only place the number should really live, so it is read from a
+ * media query rather than duplicated as a magic width.
+ */
+const collapsed = window.matchMedia("(max-width: 64rem)");
+
+function openRail(open) {
+  els.app.dataset.rail = open ? "open" : "closed";
+  els.railToggle.setAttribute("aria-expanded", String(open));
+}
+
+/**
+ * Show a section in the detail pane.
+ *
+ * On desktop the pane sits beside results. Collapsed, it takes over the screen
+ * and focus moves with it, otherwise a keyboard user
+ * is left on a control that is no longer on screen.
+ */
+function showDetail(node, { quiet = false } = {}) {
+  detailVersion++;
+  els.detailBody.replaceChildren(node);
+  // A repaint that keeps a section open redraws it where it is. Taking over the
+  // screen and moving focus there is for a section the student just picked.
+  if (!quiet && collapsed.matches) {
+    els.app.dataset.view = "detail";
+    els.detail.focus();
+  }
+}
+
+function resetDetail() {
+  detailVersion++;
+  els.detailBody.replaceChildren(
+    Object.assign(document.createElement("p"), {
+      className: "detail-idle",
+      textContent: "Pick a section to see the instructor, seats and room.",
+    })
+  );
+}
+
+function genCategory() {
+  return els.gen.value || null;
+}
+
+function selectView(next) {
+  state.view = VIEWS.includes(next) ? next : "list";
+  // The schedule builder has its own tab, Plan, beside the saved schedule.
+  const tabs = [[els.viewList, "list"], [els.viewCal, "calendar"], [els.viewSchedule, "schedule"], [els.viewPlan, "generator"]];
+  for (const [button, name] of tabs) {
+    button.classList.toggle("is-on", name === state.view);
+    button.setAttribute("aria-pressed", String(name === state.view));
+  }
+}
+
+function setView(next) {
+  selectView(next);
+  // The saved schedule and the builder stand on their own; the search views
+  // with nothing searched fall back to the landing screen.
+  if (next !== "schedule" && next !== "generator" && !lastResult) {
+    els.results.replaceChildren();
+    resetDetail();
+    if (els.term.value) showWelcome(els.term.value);
+  }
+  paint();
+  // A view is part of the entry it was picked on, not a place to go Back to.
+  syncUrl();
+}
+
+function linkedParts(numbers, entries) {
+  const parts = [];
+  for (const number of numbers) {
+    for (const entry of entries) {
+      const section = entry.sections.find((candidate) => String(candidate.classNumber) === String(number));
+      if (section) { parts.push({ course: entry.course, section }); break; }
+    }
+  }
+  return parts;
+}
+
+function scheduleItem(found, term, entries = currentEntries, old = null) {
+  const linked = linkedTo(found.section.classNumber, term);
+  const included = linkedParts(linked?.enrolls ?? [], entries);
+  const alternatives = linkedParts(linked?.enrolledBy ?? [], entries);
+  // One valid partner is a fact, not a choice. With several, preserve a choice
+  // already made but never infer one from a matching clock time.
+  const oldChoice = String(old?.choice?.section?.classNumber ?? "");
+  const choice = alternatives.length === 1
+    ? alternatives[0]
+    : alternatives.find((part) => String(part.section.classNumber) === oldChoice) ?? null;
+  return {
+    ...found, term, included, choice,
+    choices: alternatives.length > 1 ? alternatives : [],
+  };
+}
+
+function planUrl() {
+  return encodeUrl({
+    ...urlState(), plan: formatPlan(scheduleIds(schedule, els.term.value)), classNumber: "",
+  }, location.href);
+}
+
+function storeSchedule() {
+  saveSchedule(schedule);
+  els.scheduleCount.textContent = String(scheduleIds(schedule, els.term.value).length);
+  history.replaceState(null, "", planUrl());
+}
+
+function toggleSchedule(found, term) {
+  const number = found.section.classNumber;
+  if (isScheduled(schedule, term, number)) schedule = removeScheduleItem(schedule, term, number);
+  else schedule = addScheduleItem(schedule, scheduleItem(found, term));
+  storeSchedule();
+  if (state.view === "schedule") paintSchedule(term);
+  else {
+    const row = els.results.querySelector(`[data-class-number="${number}"]`);
+    if (row) applySelection(row);
+  }
+}
+
+function shareSchedule() {
+  const url = planUrl().href;
+  if (navigator.share) {
+    navigator.share({ title: `Finder schedule for ${termName(els.term.value)}`, url }).catch(() => {});
+  } else if (navigator.clipboard) {
+    navigator.clipboard.writeText(url).then(
+      () => { scheduleNote = "Schedule link copied."; paintSchedule(); },
+      () => { scheduleNote = "Could not copy the schedule link."; paintSchedule(); }
+    );
+  } else {
+    scheduleNote = "The schedule is encoded in this page's address. Copy it from the address bar.";
+    paintSchedule();
+  }
+}
+
+// Bumped by every schedule refresh, so only the newest one may repaint.
+let scheduleRefresh = 0;
+
+/**
+ * Resolve the small class-number-only form a shared link carries against OSU's
+ * live API, and return the note describing how that went.
+ *
+ * The refresh is many requests long and the student can keep editing while it
+ * runs. Only a shared link may add sections (`addMissing`); otherwise a section
+ * that is no longer saved by the time the answers land was removed meanwhile,
+ * and writing it back would undo that removal.
+ */
+async function refreshSchedule(ids, term, { addMissing = false } = {}) {
+  const wanted = [...new Set(ids.map(String))];
+  if (!wanted.length || !term) return "";
+
+  // A class-number search is allowed to return only that section. Keep the
+  // whole response long enough to use a sibling when it is present, but ask
+  // for each exact Barrett partner when it is not. Guessing from equal times
+  // is unsafe: some courses have several labs at one hour, and some linked
+  // components meet at different hours entirely.
+  const resolved = new Map();
+  async function resolve(number) {
+    number = String(number);
+    if (resolved.has(number)) return resolved.get(number);
+    const result = await searchAllPages({ q: number, term });
+    let exact = null;
+    for (const course of withSeatInstructors(result.courses, term)) {
+      for (const section of course.sections ?? []) {
+        const found = { course: course.course, section };
+        resolved.set(String(section.classNumber), found);
+        if (String(section.classNumber) === number) exact = found;
+      }
+    }
+    resolved.set(number, exact);
+    return exact;
+  }
+
+  const bases = await Promise.allSettled(wanted.map(resolve));
+  const baseByNumber = new Map();
+  bases.forEach((result, index) => {
+    if (result.status === "fulfilled" && result.value) baseByNumber.set(wanted[index], result.value);
+  });
+
+  const partnerIds = [...new Set([...baseByNumber.keys()].flatMap((number) => {
+    const linked = linkedTo(number, term);
+    return [...(linked?.enrolls ?? []), ...(linked?.enrolledBy ?? [])];
+  }))];
+  const missingPartners = partnerIds.filter((number) => !resolved.get(String(number)));
+  await Promise.allSettled(missingPartners.map(resolve));
+
+  const missingLinked = new Set();
+  const resolvedEntries = [...resolved.values()].filter(Boolean).map((part) => ({
+    course: part.course, sections: [part.section],
+  }));
+  const stillWanted = (number) => addMissing || isScheduled(schedule, term, number);
+  for (const [number, found] of baseByNumber) {
+    const old = schedule.find((item) => scheduleKey(item) === `${term}:${number}`);
+    if (!old && !addMissing) continue;
+    const linked = linkedTo(number, term);
+    for (const partner of [...(linked?.enrolls ?? []), ...(linked?.enrolledBy ?? [])]) {
+      if (!resolved.get(String(partner))) missingLinked.add(String(partner));
+    }
+    const fallbacks = [
+      ...(old?.included ?? []),
+      ...(old?.choices ?? []),
+      ...(old?.choice ? [old.choice] : []),
+    ].map((part) => ({ course: part.course, sections: [part.section] }));
+    schedule = addScheduleItem(schedule, scheduleItem(found, term, [...resolvedEntries, ...fallbacks], old));
+  }
+  saveSchedule(schedule);
+  const missed = wanted.filter((number) => !baseByNumber.has(number) && stillWanted(number));
+  const notes = [];
+  if (missed.length) notes.push(`Could not refresh section${missed.length === 1 ? "" : "s"} ${missed.join(", ")}; ${missed.length === 1 ? "it" : "they"} may no longer be offered this term.`);
+  if (missingLinked.size) notes.push(`Could not load linked section${missingLinked.size === 1 ? "" : "s"} ${[...missingLinked].join(", ")}.`);
+  return notes.join(" ") || "Schedule and linked sections refreshed from Ohio State.";
+}
+
+/**
+ * Whether a refresh that just finished may still draw the schedule. A newer
+ * refresh, another view or another term means the student has moved on, and
+ * painting would pull them back to a view the toggles no longer name.
+ */
+function refreshStillCurrent(request, term) {
+  return request === scheduleRefresh && state.view === "schedule" && els.term.value === term;
+}
+
+function paintSchedule(term = els.term.value) {
+  state.view = "schedule";
+  const entries = scheduleEntries(schedule, term);
+  currentEntries = entries;
+  sectionIndex = new Map(entries.flatMap((entry) => entry.sections.map((section) => [
+    String(section.classNumber), { section, course: entry.course },
+  ])));
+  els.results.replaceChildren(renderSchedule(schedule, term, {
+    calendar: renderCalendar,
+    onRemove: (item) => {
+      schedule = removeScheduleItem(schedule, item.term, item.section.classNumber);
+      storeSchedule();
+      resetDetail();
+      paintSchedule(term);
+      els.results.focus();
+    },
+    onClear: () => {
+      schedule = schedule.filter((item) => String(item.term) !== String(term));
+      storeSchedule();
+      resetDetail();
+      paintSchedule(term);
+      els.results.focus();
+    },
+    onChoose: (item, choice) => {
+      schedule = addScheduleItem(schedule, { ...item, choice });
+      storeSchedule();
+      paintSchedule(term);
+      els.results.focus();
+    },
+    onShare: shareSchedule,
+    onGenerate: () => {
+      setView("generator");
+      els.results.focus();
+    },
+  }));
+  resetDetail();
+  els.app.dataset.view = "results";
+  setStatus(scheduleNote);
+  scheduleNote = "";
+}
+
+const COURSE_CODE = /^([A-Za-z]{2,8})\s+(\d{3,4}(?:\.\d+)?[A-Za-z]*)$/;
+
+function normalizeCourseCode(raw) {
+  const match = COURSE_CODE.exec(String(raw ?? "").trim());
+  return match ? `${match[1].toUpperCase()} ${match[2].toUpperCase()}` : "";
+}
+
+async function generatorSuggestions(raw) {
+  if (!String(raw ?? "").trim()) return [];
+  await loadCourses();
+  return courseSuggestions(els.term.value, raw);
+}
+
+async function addDesiredCourse(raw) {
+  let choice = typeof raw === "object" && raw ? raw : null;
+  if (!choice) {
+    const code = normalizeCourseCode(raw);
+    if (!code) {
+      generator.note = "Type part of a course number or title, then choose a course.";
+      generator.phase = "error";
+      paintGenerator();
+      return false;
+    }
+    try {
+      const suggestions = await generatorSuggestions(code);
+      choice = suggestions.find((candidate) => candidate.key === code || candidate.code === code) ?? null;
+    } catch {
+      generator.note = "Could not load the course list. Try again.";
+      generator.phase = "error";
+      paintGenerator();
+      return false;
+    }
+  }
+  if (!choice) {
+    generator.note = "Choose an offered course from the suggestions.";
+    generator.phase = "error";
+    paintGenerator();
+    return false;
+  }
+  if (!generator.desired.some((candidate) => candidate.key === choice.key)) generator.desired.push(choice);
+  generator.results = [];
+  generator.phase = "idle";
+  generator.note = "";
+  paintGenerator();
+  return true;
+}
+
+function removeDesiredCourse(key) {
+  generator.desired = generator.desired.filter((candidate) => candidate.key !== key);
+  delete generator.pins[key];
+  generator.results = [];
+  generator.phase = "idle";
+  generator.note = "";
+  paintGenerator();
+}
+
+function exactCourse(courses, code) {
+  const [subject, catalogNumber] = code.split(" ");
+  return (courses ?? []).find((entry) =>
+    String(entry.course?.subject).toUpperCase() === subject
+    && String(entry.course?.catalogNumber).toUpperCase() === catalogNumber
+  ) ?? null;
+}
+
+async function packagesForExactCourse(code, term) {
+  const result = await searchAllPages({ q: code, term });
+  let entry = exactCourse(result.courses, code);
+  if (!entry) return { code, packages: [], missingCourse: true, missingLinked: [] };
+  entry = withSeatInstructors([entry], term)[0];
+
+  // An exact course search normally carries every sibling section. If the API
+  // omits a linked partner, resolve that class number exactly before refusing
+  // to generate incomplete registration packages.
+  let expanded = expandCoursePackages(entry, term, linkedTo);
+  if (expanded.missing.length) {
+    const pulled = await Promise.allSettled(expanded.missing.map((number) => searchAllPages({ q: number, term })));
+    const additions = [];
+    pulled.forEach((answer, index) => {
+      if (answer.status !== "fulfilled") return;
+      const wanted = expanded.missing[index];
+      for (const found of answer.value.courses ?? []) {
+        const section = (found.sections ?? []).find((candidate) => String(candidate.classNumber) === String(wanted));
+        if (section) additions.push(section);
+      }
+    });
+    entry = { ...entry, sections: [...entry.sections, ...additions] };
+    expanded = expandCoursePackages(entry, term, linkedTo);
+  }
+
+  return {
+    code,
+    packages: expanded.packages.map((pkg) => describePackage(pkg, term, { seatsFor, ratingFor })),
+    missingCourse: false,
+    missingLinked: expanded.missing,
+    // A result page that failed may have carried sections of this course.
+    partial: (result.pagesFailed ?? 0) > 0,
+  };
+}
+
+async function coursePackages(choice, term) {
+  const variants = await Promise.all(choice.codes.map((code) => packagesForExactCourse(code, term)));
+  const packages = variants.flatMap((variant) => variant.packages).map((pkg) => ({
+    ...pkg,
+    desiredKey: choice.key,
+    desiredLabel: choice.family ? `${choice.code} (any version)` : choice.code,
+    packageKey: packageKey(pkg.sections),
+  }));
+  return {
+    key: choice.key,
+    label: choice.family ? `${choice.code} (any version)` : choice.code,
+    course: packages[0]?.course,
+    packages,
+    missingCourse: variants.every((variant) => variant.missingCourse),
+    missingLinked: choice.family && packages.length
+      ? []
+      : [...new Set(variants.flatMap((variant) => variant.missingLinked))],
+    partial: variants.some((variant) => variant.partial),
+  };
+}
+
+// One desired course's packages, kept per term for the life of the page. A pin
+// or a preference change only re-ranks, so it should not cost another round of
+// requests for every course already read. Only a complete answer is kept: a
+// load that failed, or came back missing a course, a linked section or a
+// result page, is dropped so the next run asks again.
+const packageCache = new Map();
+
+function cachedCoursePackages(choice, term) {
+  const key = `${term}|${choice.key}|${(choice.codes ?? []).join(",")}`;
+  if (!packageCache.has(key)) {
+    const pending = coursePackages(choice, term).then((group) => {
+      if (group.missingCourse || group.missingLinked.length || group.partial) packageCache.delete(key);
+      return group;
+    }, (error) => {
+      packageCache.delete(key);
+      throw error;
+    });
+    packageCache.set(key, pending);
+  }
+  return packageCache.get(key);
+}
+
+function generatorFailureNote(diagnostics) {
+  const blocked = diagnostics?.blockedGroups?.[0];
+  if (blocked) {
+    const reasons = Object.entries(blocked.removed).sort((a, b) => b[1] - a[1]);
+    const reason = reasons[0]?.[1] ? reasons[0][0] : "unknown";
+    const messages = {
+      full: "all of its registration choices are full",
+      internal: "its linked sections overlap each other",
+      time: "all choices fall outside your time limits",
+      busy: "all choices overlap a busy period",
+      mode: "all choices use an excluded instruction mode",
+      pin: "the pinned section is no longer available",
+      unknown: "it has no complete registration choices",
+    };
+    return `${blocked.label} cannot be scheduled because ${messages[reason]}.`;
+  }
+  const conflict = diagnostics?.conflicts?.[0];
+  if (conflict) {
+    const days = conflict.days.map((day) => day[0].toUpperCase() + day.slice(1)).join(" and ");
+    return `${conflict.a} conflicts with ${conflict.b}${days ? ` on ${days}` : ""}. Try another course, change a pin, or widen your constraints.`;
+  }
+  return "No conflict-free schedule fits these courses and constraints. Try widening the time window, allowing full classes, or changing a busy period.";
+}
+
+async function runGenerator(preferences) {
+  generator.preferences = preferences;
+  generator.phase = "loading";
+  generator.note = `Reading sections for ${generator.desired.length} courses…`;
+  generator.results = [];
+  paintGenerator();
+
+  const request = ++generatorRequest;
+  const term = els.term.value;
+  try {
+    await Promise.all([
+      loadSeats(term),
+      loadRatings().catch(() => null),
+    ]);
+    const groups = await Promise.all(generator.desired.map((choice) => cachedCoursePackages(choice, term)));
+    if (request !== generatorRequest) return;
+
+    const missing = groups.filter((group) => group.missingCourse).map((group) => group.label);
+    const incomplete = groups.filter((group) => group.missingLinked.length);
+    if (missing.length || incomplete.length) {
+      const notes = [];
+      if (missing.length) notes.push(`Not offered: ${missing.join(", ")}.`);
+      if (incomplete.length) notes.push(`Could not resolve every linked section for ${incomplete.map((group) => group.label).join(", ")}.`);
+      generator.phase = "error";
+      generator.note = notes.join(" ");
+      paintGenerator();
+      return;
+    }
+
+    const generated = generateSchedules(groups, {
+      busy: state.filters.busy,
+      weights: preferences.weights,
+      earliest: fieldMinutes(preferences.earliest),
+      latest: fieldMinutes(preferences.latest),
+      excludeFull: preferences.excludeFull,
+      allowedModes: preferences.allowedModes,
+      pins: generator.pins,
+    });
+    generator.results = generated.results;
+    generator.phase = "ready";
+    const suffix = generated.truncated ? " Finder stopped after checking 100,000 choices, so this is the best set checked rather than every possible schedule." : "";
+    generator.note = generated.results.length
+      ? `${generated.results.length} best conflict-free schedules from ${generated.visited.toLocaleString()} compatible choices.${suffix}`
+      : generatorFailureNote(generated.diagnostics);
+    paintGenerator();
+  } catch (error) {
+    if (request !== generatorRequest) return;
+    generator.phase = "error";
+    generator.note = error instanceof ApiError ? error.message : "Could not generate schedules. Try again.";
+    paintGenerator();
+  }
+}
+
+function useGeneratedSchedule(result, term = els.term.value) {
+  schedule = schedule.filter((item) => String(item.term) !== String(term));
+  for (const pkg of result.packages) {
+    const base = [...pkg.sections].sort((a, b) =>
+      (linkedTo(b.classNumber, term)?.enrolls.length ?? 0) - (linkedTo(a.classNumber, term)?.enrolls.length ?? 0)
+    )[0];
+    const included = pkg.sections
+      .filter((section) => String(section.classNumber) !== String(base.classNumber))
+      .map((section) => ({ course: pkg.course, section }));
+    schedule = addScheduleItem(schedule, { term, course: pkg.course, section: base, included });
+  }
+  scheduleNote = `Using generated schedule with ${result.packages.length} courses.`;
+  storeSchedule();
+  setView("schedule");
+  els.results.focus();
+}
+
+function toggleGeneratorPin(pkg) {
+  const key = pkg.desiredKey ?? `${pkg.course.subject} ${pkg.course.catalogNumber}`;
+  if (generator.pins[key] === pkg.packageKey) delete generator.pins[key];
+  else generator.pins[key] = pkg.packageKey;
+  runGenerator(generator.preferences);
+}
+
+function paintGenerator(term = els.term.value) {
+  state.view = "generator";
+  els.welcome.hidden = true;
+  els.results.replaceChildren(renderGenerator({
+    ...generator,
+    onBack: () => setView("schedule"),
+    onAdd: addDesiredCourse,
+    onRemove: removeDesiredCourse,
+    onSuggest: generatorSuggestions,
+    onGenerate: runGenerator,
+    onUse: (result) => useGeneratedSchedule(result, term),
+    onPin: toggleGeneratorPin,
+  }));
+  resetDetail();
+  els.app.dataset.view = "results";
+  setStatus(generator.note);
+}
+
+function sectionLink(classNumber) {
+  return encodeUrl({ ...urlState(), classNumber: String(classNumber) }, location.href).href;
+}
+
+function deselectRows() {
+  for (const row of els.results.querySelectorAll(".is-selected")) {
+    row.classList.remove("is-selected");
+    row.removeAttribute("aria-current");
+  }
+}
+
+/**
+ * Show a row's section and name it in the URL. `quiet` when a repaint is
+ * putting back a section that was already open, rather than the student
+ * picking one.
+ */
+function applySelection(row, { quiet = false } = {}) {
+  const found = sectionIndex.get(row.dataset.classNumber);
+  if (!found) return false;
+  state.selected = row.dataset.classNumber;
+
+  deselectRows();
+  // Any note about a link that missed was about some other section.
+  els.results.querySelector(".link-note")?.remove();
+  row.classList.add("is-selected");
+  // Selection is state, not just colour, so it is exposed rather than implied.
+  row.setAttribute("aria-current", "true");
+
+  const link = sectionLink(row.dataset.classNumber);
+  // The term these rows were fetched for, not the one in the selector, which can
+  // already have moved on while the next search is still running. Read once, so
+  // the redraw below cannot land on a different term than the first paint.
+  const term = lastResult?.term ?? els.term.value;
+  const draw = () => renderDetail({
+    ...found, term, entries: currentEntries, formatDate, shareUrl: link,
+    scheduled: isScheduled(schedule, term, found.section.classNumber),
+    onSchedule: () => toggleSchedule(found, term),
+  });
+  showDetail(draw(), { quiet });
+  const openedVersion = detailVersion;
+  history.replaceState(null, "", link);
+
+  // Shared detail metadata loads once; each subject's grade archive loads only
+  // when a section in that subject is opened. Failed grade loads can retry.
+  {
+    // Memoised, so one attempt per page load: a missing snapshot will not appear
+    // on the next click, and a loader that fails drops its own in-flight memo, so
+    // without this every later click would start the dead fetch again.
+    detailFiles ??= Promise.all([
+      loadRatingCourses().catch((error) => console.warn("rating course codes unavailable", error)),
+      loadHeadshots().catch((error) => console.warn("headshots unavailable", error)),
+      // Resolves to null, not an error, until the records request is fulfilled.
+      loadGrades().catch((error) => console.warn("grade curves unavailable", error)),
+    ]);
+    // Bound to this row rather than the first one opened, or a section selected
+    // while the files were still in flight would never get its pane back.
+    // Redrawing the body rather than calling showDetail again leaves focus alone.
+    const opened = row.dataset.classNumber;
+    Promise.all([detailFiles, loadGradeCourse(found.course).catch((error) => console.warn("grade history unavailable", error))]).then(() => {
+      if (openedVersion === detailVersion && opened === els.results.querySelector(".is-selected")?.dataset.classNumber) {
+        els.detailBody.replaceChildren(draw());
+      }
+    });
+  }
+  return true;
+}
+
+function clearSelection() {
+  state.selected = "";
+  deselectRows();
+  resetDetail();
+  if (collapsed.matches) els.app.dataset.view = "results";
+}
+
+function selectSection(row) {
+  if (!sectionIndex.has(row.dataset.classNumber)) return;
+  // One history entry for the pane rather than one per section looked at: push
+  // as it opens, replace while it is open, so Back closes it instead of walking
+  // back through the whole visit. Either way applySelection writes the URL.
+  if (!els.results.querySelector(".is-selected")) history.pushState(null, "", location.href);
+  applySelection(row);
+}
+
+function closeDetail() {
+  state.selected = "";
+  els.app.dataset.view = "results";
+  resetDetail();
+  // The pane is shut, so the link stops naming a section. The row keeps its
+  // selection because focus is about to go back to it.
+  writeUrl({ ...urlState(), classNumber: "" });
+  // Back to the row that opened the pane where possible, so a keyboard user
+  // resumes where they left off instead of at the top of the results.
+  const selected = els.results.querySelector(".is-selected");
+  (selected ?? els.results).focus();
+}
+
+// Focus collapses to the body when a control removes itself, which drops a
+// keyboard user past the whole rail to the end of the document. Collapsed, an
+// open detail pane is covering the results, so the pane on screen takes it
+// instead. Never called from paint(): an ordinary filter change should leave
+// focus where it is.
+function focusResults() {
+  (collapsed.matches && els.app.dataset.view === "detail" ? els.detail : els.results).focus();
+}
+
+// The status element is never removed or hidden, only its text changes. A live
+// region that was hidden when content arrived usually goes unannounced.
+function setStatus(message, kind = "info") {
+  els.status.textContent = message ?? "";
+  els.status.dataset.kind = kind;
+}
+
+// aria-disabled, not the disabled property: searching by pressing Enter leaves
+// focus on the button, and disabling it would throw that focus back to the body.
+function setBusy(busy) {
+  searching = busy;
+  els.submit.setAttribute("aria-disabled", String(busy));
+  els.results.setAttribute("aria-busy", String(busy));
+}
+
+/** The state the address bar describes right now. */
+function urlState() {
+  return decodeUrl(location.search);
+}
+
+/**
+ * Put a state in the address bar. Every URL write goes through here.
+ *
+ * With `push`, a state naming a different search than the one in the address
+ * bar gets its own history entry, so Back returns to the search before it.
+ * Anything else, a filter, the plan, the open section, replaces the entry it
+ * belongs to: those are views of one search, not places to go Back to.
+ */
+function writeUrl(next, { push = false } = {}) {
+  const url = encodeUrl(next, location.href);
+  if (push && searchKey(next) !== searchKey(urlState())) history.pushState(null, "", url);
+  else history.replaceState(null, "", url);
+}
+
+/**
+ * The state to put in the address bar: the search from `state` (or the one
+ * about to start), the filters off their controls, the plan, the view and the
+ * open section. The term falls back to the selector's, then the address bar's,
+ * while the term list is still loading, so an early filter click does not drop
+ * the term a shared link named.
+ */
+function pageState(search = state.search) {
+  const f = state.filters;
+  const flags = Object.fromEntries(FLAG_KEYS.map((key) => [key, Boolean(f[key])]));
+  const term = search.term || els.term.value || urlState().term;
+  // The open section belongs to the search on screen; a search about to start
+  // has none yet.
+  const same = searchKey(search) === searchKey(state.search);
+  return {
+    q: search.q,
+    person: search.person,
+    term,
+    plan: formatPlan(scheduleIds(schedule, term)),
+    gen: search.gen,
+    view: state.view === "list" ? "" : state.view,
+    // Filters live in the URL so a filtered view can be shared or reloaded.
+    filters: {
+      days: f.days, avoid: f.avoid, busy: f.busy.map(formatBusy),
+      from: f.from, to: f.to, rating: f.rating, sort: sortKey(), ...flags,
+    },
+    classNumber: same ? state.selected : "",
+  };
+}
+
+/** Write the page's state to the URL. `push` when `search` is a new one. */
+function syncUrl(search = state.search, { push = false } = {}) {
+  // A link's section belongs to the search it arrived with, so retrying that
+  // search after a 429 keeps it and searching for anything else drops it.
+  if (!sameSearch(new URL(location.href), search.q, search.term || els.term.value)) pendingClass = "";
+  writeUrl(pageState(search), { push });
+}
+
+/** A search the student asked for: give it a history entry, then run it. */
+function startSearch(search) {
+  syncUrl(search, { push: true });
+  runSearch(search);
+}
+
+/** The search the controls describe: the box, the person picked, the term and the requirement. */
+function searchFromControls(q = els.query.value) {
+  return {
+    q,
+    person: q.trim() && els.query.dataset.person === q.trim() ? q.trim() : "",
+    term: els.term.value,
+    gen: genCategory() ?? "",
+  };
+}
+
+/**
+ * Go back to a search from history. The entry's filters and section were put
+ * back by the popstate handler; this runs the entry's search in the entry's
+ * view, without writing the URL, which already says what it should.
+ */
+function restoreSearch(entry) {
+  if ([...els.term.options].some((option) => option.value === entry.term)) els.term.value = entry.term;
+  selectView(entry.view || "list");
+  runSearch({ ...entry, term: els.term.value });
+}
+
+/**
+ * The landing screen. Everything here comes from snapshots already in memory,
+ * so it costs no extra request and never delays first paint. It also does not
+ * touch the course index, which #36 made lazy on purpose.
+ */
+function showWelcome(term) {
+  els.welcome.hidden = false;
+  const sections = seatsSectionCount(term);
+  const bits = [termName(term)];
+  if (sections) bits.push(`${sections.toLocaleString()} sections`);
+  // The date comes from the index, so it is honest before this term's own file
+  // lands. Dropped only once that file is known to have failed, since then
+  // there are no numbers for it to date.
+  if (seatsUpdated(term) && !seatsFailed(term)) bits.push(`seats as of ${formatDate(seatsUpdated(term))}`);
+  els.wStats.textContent = bits.join(" · ");
+
+  const best = topRated();
+  const rated = ratedCount();
+  // Deliberately does not claim these people teach this term. The ratings
+  // snapshot covers everyone RateMyProfessors knows about, and checking who is
+  // actually teaching would mean a search per name.
+  els.wSub.textContent = rated
+    ? "50+ reviews each · availability varies by term"
+    : "";
+
+  els.wList.replaceChildren(
+    ...best.map((person) => {
+      const name = `${person.firstName} ${person.lastName}`;
+      const li = document.createElement("li");
+
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "w-name";
+      button.dataset.q = name;
+      button.textContent = name;
+      li.append(button);
+
+      const score = document.createElement("span");
+      score.className = "w-score";
+      score.textContent = Number(person.avgRating).toFixed(1);
+      li.append(score);
+
+      const meta = document.createElement("span");
+      meta.className = "w-meta";
+      meta.textContent = `${person.numRatings} ratings · ${person.department ?? ""}`;
+      li.append(meta);
+      return li;
+    })
+  );
+}
+
+/**
+ * Drop the last search along with everything it put on screen. paint() repaints
+ * from lastResult, so a result left behind comes back on the next filter click.
+ */
+function clearLastSearch() {
+  lastResult = null;
+  els.results.replaceChildren();
+  resetDetail();
+}
+
+/** Run the search on screen again. */
+function rerunSearch() {
+  runSearch(state.search);
+}
+
+/**
+ * Run a search and paint it. `search` is { q, person, term, gen }: the person a
+ * name was narrowed to, if any, and the requirement, if any. The search box,
+ * the person and the requirement picker are set to match, so the controls name
+ * the search on screen even when it came from history or a term change.
+ */
+async function runSearch(search) {
+  const q = String(search?.q ?? "");
+  const term = search?.term ?? "";
+  const gen = search?.gen || null;
+  const selectedPerson = search?.person && search.person === q.trim() ? q.trim() : "";
+  // A new search replaces the results, and collapsed the detail pane is covering
+  // them. The empty-query and error paths below never reach paint().
+  els.app.dataset.view = "results";
+  if (!term) {
+    // Reachable since #80 moved the listeners above the term request. Hold the
+    // call for init to run rather than search without a term.
+    if (termsError) setStatus(termsError, "error");
+    else if (q.trim() || gen) {
+      queued = { q, person: selectedPerson, gen: gen ?? "" };
+      setStatus("Still loading terms. Your search will run when they arrive.");
+    }
+    return;
+  }
+  // Before either branch: the landing screen is a place Back and Forward
+  // return to as well, and has to be told apart from the search it replaced.
+  const next = { q, person: selectedPerson, term, gen: gen ?? "" };
+  // A section open in another search is not open in this one.
+  if (searchKey(next) !== searchKey(state.search)) state.selected = "";
+  state.search = next;
+  els.query.value = q;
+  els.query.dataset.person = selectedPerson;
+  els.gen.value = gen && GEN_CATEGORIES.includes(gen) ? gen : "";
+  // A requirement on its own is a search.
+  if (!q.trim() && !gen) {
+    // Supersede any search still in flight: it was started for whichever term
+    // was selected then. Its finally checks the id, so the busy flag comes off here.
+    const requestId = ++latestRequest;
+    setBusy(false);
+    clearLastSearch();
+    showSortNote([], sortKey(), term);
+    showWelcome(term);
+    markSources(term);
+    setStatus(outageNote(term));
+    // The section count and the date on that line come from this term's seat
+    // snapshot, which the first visit to a term has not loaded yet.
+    Promise.allSettled([loadRatings(), loadSeats(term)]).then(() => {
+      if (requestId === latestRequest) showWelcome(term);
+    });
+    return;
+  }
+  els.welcome.hidden = true;
+
+  const requestId = ++latestRequest;
+  inFlightSearch = `${q.trim()}|${term}|${selectedPerson}`;
+  setBusy(true);
+  setStatus("Searching...");
+  try {
+    // Ratings must be in hand before rendering, or instructors draw unrated and
+    // never redraw. Awaited alongside the search rather than before it, so the
+    // cost is the slower of the two and only on the first search.
+    const [{ courses, totalItems, pagesFetched, pagesFailed }] = await Promise.all([
+      searchAllPages({ q, term, genCategory: gen }),
+      loadRatings().catch(() => null),
+      // Seats are per term since #48, so this term's snapshot has to be in hand
+      // before the paint, or the first view after a switch shows none.
+      loadSeats(term).catch(() => null),
+      loadTrend(term),
+    ]);
+    if (requestId !== latestRequest) return; // a newer search already answered
+    // Barrett's nightly file can name an instructor before the live class API
+    // does. It is already awaited above for seats, so applying the fallback
+    // adds no request to a course search.
+    // A name query cannot discover unpublished assignments through the API.
+    // Read the corresponding exact courses, keeping live times and rooms.
+    const extraCodes = gen ? [] : recoveredCoursesFor(selectedPerson || q, term);
+    const extra = [];
+    // Keep a common surname from issuing dozens of simultaneous API calls.
+    for (let i = 0; i < extraCodes.length; i += 4) {
+      extra.push(...await Promise.allSettled(extraCodes.slice(i, i + 4).map((code) => searchAllPages({ q: code, term }))));
+      if (requestId !== latestRequest) return;
+    }
+    if (requestId !== latestRequest) return;
+    const additions = extra.flatMap((result) => result.status === "fulfilled" ? result.value.courses : []);
+    const roster = withSeatInstructors([...courses, ...additions], term);
+    const filtered = selectedPerson ? filterInstructorCourses(roster, selectedPerson) : filterCourses(roster, q);
+    const subjects = [...new Set(filtered.primary.map((entry) => entry.course.subject))].slice(0, 4);
+    await Promise.allSettled(subjects.map((subject) => loadGradeCourse({ subject })));
+    if (requestId !== latestRequest) return;
+    lastResult = { ...filtered, totalItems, pagesFetched, pagesFailed, term, instructor: selectedPerson };
+    paint(term);
+  } catch (error) {
+    if (requestId !== latestRequest) return;
+    clearLastSearch();
+    showSortNote([], sortKey(), term);
+    setStatus(error instanceof ApiError ? error.message : "Something went wrong. Try again.", "error");
+    if (!(error instanceof ApiError)) console.error(error);
+  } finally {
+    if (requestId === latestRequest) setBusy(false);
+  }
+}
+
+// Which snapshot each order needs. Earliest start time needs neither.
+const SORT_SOURCE = {
+  rating: "ratings",
+  difficulty: "ratings",
+  seats: "seats",
+};
+
+const SORT_UNKNOWN = {
+  rating: "too few ratings to rank",
+  difficulty: "too few ratings to rank",
+  seats: "no seat count",
+  start: "no meeting time",
+};
+
+/** The tail the sort cannot place in the list on screen, counted rather than left unexplained. */
+function showSortNote(entries, sort, term) {
+  const n = state.view === "list" ? unknownSections(entries, sort, term) : 0;
+  // Not "at the end": an unplaceable section sits at the end of its own block,
+  // and that block is placed by whatever its other sections score.
+  els.sortNote.textContent = n
+    ? `${n} section${n === 1 ? "" : "s"} the sort could not place: ${SORT_UNKNOWN[sort]}.`
+    : "";
+  els.sortNote.hidden = !n;
+}
+
+/** Names the snapshots that were asked for and did not arrive. Empty if none did. */
+function outageNote(term) {
+  const ratings = ratingsFailed();
+  const dead = [];
+  if (ratings) dead.push("instructor ratings");
+  if (seatsFailed(term)) dead.push("seat counts");
+  if (!dead.length) return "";
+  // Ratings feed two of the three controls and seats one, so the count follows
+  // the ratings file rather than how many files died.
+  const off = ratings ? "filters that need them are" : "filter that needs them is";
+  return `Could not load ${dead.join(" and ")}, so the ${off} off.`;
+}
+
+/**
+ * Turn off the controls whose snapshot never arrived.
+ *
+ * Left on they filter against nothing, which either empties the page or does
+ * nothing at all, and both look like the student's own choice.
+ */
+function markSources(term) {
+  const ratings = ratingsFailed();
+  const seats = seatsFailed(term);
+  els.filters.rating.disabled = ratings;
+  els.filters.ratedOnly.disabled = ratings;
+  els.filters.hideFull.disabled = seats;
+  // hideConsent and undergradOnly are absent on purpose: both read fields the
+  // search response itself carries, so there is no snapshot to lose. #68.
+
+  // The orders read the same two snapshots the filters do. Left on, a sort with
+  // nothing to read leaves the page in relevance order and blames every section
+  // on screen for being unplaceable. #63.
+  const dead = { ratings, seats };
+  for (const option of els.sort.options) option.disabled = Boolean(dead[SORT_SOURCE[option.value]]);
+  if (dead[SORT_SOURCE[state.filters.sort]]) {
+    els.sort.value = "";
+    state.filters = { ...state.filters, sort: "" };
+    // A link is the shared copy of what the page is applying, so an order that
+    // was just switched off cannot stay in one.
+    const entry = urlState();
+    writeUrl({ ...entry, filters: { ...entry.filters, sort: "" } });
+  }
+}
+
+/**
+ * A note under the results naming what it is not showing, with the button that
+ * puts it back. Three callers, one shape.
+ */
+function hiddenNote(text, offer, extra = "") {
+  const note = document.createElement("p");
+  note.className = extra ? `hidden-note ${extra}` : "hidden-note";
+  note.append(document.createTextNode(`${text} `));
+  if (offer) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = offer.label;
+    button.addEventListener("click", offer.act);
+    note.append(button);
+  }
+  els.results.append(note);
+}
+
+/** Re-render from the last search. Filters never refetch. */
+function paint(term = els.term.value) {
+  markSources(term);
+  els.scheduleCount.textContent = String(scheduleIds(schedule, term).length);
+  if (state.view === "schedule") { paintSchedule(term); return; }
+  if (state.view === "generator") { paintGenerator(term); return; }
+  // Collapsed, an open section covers the results; a repaint that keeps it
+  // open keeps it covering them.
+  const wasDetail = els.app.dataset.view === "detail";
+  // Seat filters read the term the results are painted for.
+  const filters = { ...state.filters, term };
+  // The clear button tracks the filters, not the result, so it is set before
+  // the bail below.
+  els.clear.hidden = !isActive(filters);
+  if (!lastResult) {
+    showSortNote([], sortKey(), term);
+    // Nothing to describe yet, but a dead snapshot still has to be named and a
+    // term that loaded has to clear the note. Only on the landing screen: a
+    // search that failed owns the status line and keeps it.
+    if (!els.welcome.hidden) setStatus(outageNote(term));
+    return;
+  }
+
+  // Class numbers are reused across terms, so repainting these against the new
+  // term's snapshot finds a real seat row and draws a full section as open. The
+  // `??` keeps a result written without the key from blanking every search.
+  if ((lastResult.term ?? term) !== term) {
+    clearLastSearch();
+    showSortNote([], sortKey(), term);
+    // The term change started a search, and that search owns the status line
+    // until it answers. Blanking it left an empty page saying nothing at all,
+    // with the query still in the box and aria-busy still on. #89 #71.
+    if (!searching) setStatus("");
+    return;
+  }
+
+  const p = applyFilters(lastResult.primary, filters);
+  const r = applyFilters(lastResult.related, filters);
+
+  const sort = sortKey();
+  const primary = sortEntries(p.entries, sort, term);
+  const related = sortEntries(r.entries, sort, term);
+  // Primary only: the related pile is a collapsed <details> whose sections are
+  // not built until it is opened, so counting it put a number beside the status
+  // line bigger than the page's own total. #63.
+  showSortNote(primary, sort, term);
+  const { hiddenSections, hiddenCourses } = hiddenFor(state.view, p, r);
+  // A link's section is opened once and says so if it cannot be. A section the
+  // student had open stays open if this repaint still shows it.
+  const wanted = pendingClass;
+  pendingClass = "";
+  const kept = wanted ? "" : state.selected;
+
+    currentEntries = [...primary, ...related];
+    sectionIndex = new Map();
+    for (const entry of currentEntries) {
+      for (const section of entry.sections) {
+        sectionIndex.set(String(section.classNumber), { section, course: entry.course });
+      }
+    }
+  if (state.view === "calendar") {
+    els.results.replaceChildren(renderCalendar(primary, term));
+    // Related courses are deliberately not plotted, since a grid of a hundred
+    // courses is unreadable. Deliberate is not the same as silent.
+    if (related.length) {
+      hiddenNote(
+        `${related.length} related course${related.length === 1 ? "" : "s"} are not on the grid.`,
+        { label: "See them in list view", act: () => { setView("list"); focusResults(); } }
+      );
+    }
+  } else {
+    // A related course stays folded away until it is asked for, so a link into
+    // one has to ask for it here rather than after the render.
+    const openRelated = Boolean(wanted) && hasSection(related, wanted);
+    renderResults(els.results, { primary, related, openRelated, openClass: wanted }, term, sort);
+  }
+  resetDetail();
+  els.app.dataset.view = "results";
+
+  const missed = wanted ? openLinked(wanted, term) : "";
+  if (kept) keepSelection(kept, wasDetail);
+
+  if (hiddenSections || hiddenCourses) {
+    const parts = [];
+    if (hiddenSections) parts.push(`${hiddenSections} section${hiddenSections === 1 ? "" : "s"}`);
+    if (hiddenCourses) parts.push(`${hiddenCourses} course${hiddenCourses === 1 ? "" : "s"}`);
+    // Never hide silently. Say what was removed and offer it back. Clearing
+    // rather than overriding is what keeps the rail, the status line and the
+    // URL from describing a set that is no longer on screen.
+    hiddenNote(
+      `${parts.join(" and ")} hidden by your filters.`,
+      { label: "Show them anyway", act: () => { clearFilters(); focusResults(); } }
+    );
+  }
+
+  // A page Ohio State dropped is a fault in the answer, not the query, so it is
+  // offered back as a retry rather than as advice to narrow the search.
+  const lostPages = formatLostPages(lastResult);
+  if (lostPages) {
+    hiddenNote("Some result pages did not load.", {
+      label: "Try again",
+      act: () => { rerunSearch(); focusResults(); },
+    }, "retry-note");
+  }
+
+  // A lost page, a dead snapshot and a link that missed all describe the page
+  // rather than what the search found, so they trail the counts.
+  const notes = [lostPages, outageNote(term), missed].filter(Boolean).join(" ");
+  const withNotes = (line) => (notes ? `${line} ${notes}` : line);
+
+  if (!primary.length) {
+    const gen = genCategory();
+    // Name the requirement, or an empty GE browse reads as a broken page.
+    const empty = gen
+      ? `Nothing in ${termName(term)} is listed under ${gen}${state.search.q.trim() ? ` for "${state.search.q.trim()}"` : ""}.`
+      : lastResult.instructor
+        ? `No classes found for ${lastResult.instructor} in ${termName(term)}. Try another term.`
+        : `Nothing matched in ${termName(term)}. Try a subject and number, like CSE 2221.`;
+    // Careful not to claim everything went when related courses may still be
+    // on screen underneath this message.
+    setStatus(withNotes(
+      isActive(filters)
+        ? `No sections match your filters in ${termName(term)}. Loosen one, or clear them.`
+        : empty
+    ));
+    return;
+  }
+
+  const sections = primary.reduce((n, e) => n + e.sections.length, 0);
+  const noun = primary.length === 1 ? "course" : "courses";
+  const unit = sections === 1 ? "section" : "sections";
+  // Barrett refreshes once a day, so the numbers are dated, and during a
+  // registration window that distinction matters.
+  const dated = seatsTerm(term) && seatsUpdated(term) ? ` Seats as of ${formatDate(seatsUpdated(term))}.` : "";
+  const counts = `${primary.length} ${noun}, ${sections} ${unit} in ${termName(term)}.${dated}`;
+  // The counts describe the fetch, not the filters, so this stays put when
+  // filters hide rows: the search really did read only part of the answer.
+  const coverage = formatCoverage(lastResult);
+  setStatus(withNotes(coverage ? `${counts} ${coverage}` : counts));
+}
+
+/**
+ * Put back the section that was open before a repaint, without moving focus or
+ * the layout. One the repaint no longer shows, filtered out or not plotted,
+ * closes quietly: the student changed what is on screen, and a note for every
+ * filter click would be noise.
+ */
+function keepSelection(classNumber, wasDetail) {
+  const row = els.results.querySelector(`[data-class-number="${classNumber}"]`);
+  if (row && applySelection(row, { quiet: true })) {
+    if (wasDetail && collapsed.matches) els.app.dataset.view = "detail";
+    return;
+  }
+  state.selected = "";
+  writeUrl({ ...urlState(), classNumber: "" });
+}
+
+/**
+ * Land a shared link on its section, or say why it is not on screen and give
+ * that back to paint, since the note is not in a live region and the status is.
+ * Returns "" when the link landed.
+ */
+function openLinked(classNumber, term) {
+  const row = els.results.querySelector(`[data-class-number="${classNumber}"]`);
+  if (row) { applySelection(row); return ""; }
+
+  // The results, not the DOM. A section can be in them and still have no row:
+  // the calendar plots primary courses only.
+  const { message, offer } = missOutcome(classNumber, {
+    inResults: sectionIndex.has(classNumber),
+    inSearch: hasSection([...lastResult.primary, ...lastResult.related], classNumber),
+  });
+
+  const action = offer && {
+    label: offer === "list" ? "See it in list view" : "Show it anyway",
+    act: () => {
+      pendingClass = classNumber;
+      // Clearing rather than overriding is what keeps the rail, the status line
+      // and the URL describing the set on screen. clearFilters repaints.
+      if (offer === "list") setView("list");
+      else clearFilters();
+      focusResults();
+    },
+  };
+  hiddenNote(message, action, "link-note");
+  return message;
+}
+
+function formatDate(iso) {
+  const date = new Date(`${iso}T12:00:00`);
+  return Number.isNaN(date.getTime())
+    ? iso
+    : date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+function termName(code) {
+  return terms.find((t) => t.code === code)?.name ?? code;
+}
+
+async function init() {
+  // Start the ratings download early so the first search rarely waits on it.
+  loadRatings().catch((error) => console.warn("ratings unavailable", error));
+  loadSeats(els.term.value).catch((error) => console.warn("seats unavailable", error));
+
+  const params = new URLSearchParams(location.search);
+  const sharedPlan = parsePlan(params.get("plan"));
+  setBusy(false);
+  setStatus("Loading terms...");
+  els.term.disabled = true;
+
+  // Before the network, not after: a shared link's filters and the day chips'
+  // spoken state must not wait on the term service, which #38 measured
+  // leaving all five chips announcing as "Mo" when it failed.
+  restoreFilters(decodeUrl(params).filters);
+
+  els.gen.append(
+    ...GEN_CATEGORIES.map((name) => {
+      const option = document.createElement("option");
+      option.value = name;
+      option.textContent = name;
+      return option;
+    })
+  );
+  // An unknown value searches for nothing, so drop it and say so rather than
+  // serving the front page to someone who followed a link to a requirement.
+  const gen = params.get("gen");
+  if (GEN_CATEGORIES.includes(gen)) els.gen.value = gen;
+  else if (gen) {
+    staleGen = gen;
+    writeUrl({ ...urlState(), gen: "" });
+  }
+
+  const initialQuery = params.get("q") ?? "";
+  els.query.value = initialQuery;
+  if (params.get("person") === initialQuery) els.query.dataset.person = initialQuery;
+  // A link can name its view. The plan link opens the schedule regardless.
+  const linkedView = params.get("view");
+  if (VIEWS.includes(linkedView)) selectView(linkedView);
+  // A shared link names a section for the first paint of the search it arrived
+  // with. Not gated on the query: a Fulfills browse is a search too.
+  pendingClass = classFromParams(params);
+
+  // Listeners go on before the network: with no submit handler registered yet,
+  // Enter is a plain browser navigation that eats the query, which is what #80
+  // measured.
+  els.gen.addEventListener("change", () => {
+    selectView("list");
+    startSearch({ ...state.search, term: state.search.term || els.term.value, gen: genCategory() ?? "" });
+  });
+
+  els.viewList.addEventListener("click", () => setView("list"));
+  els.viewPlan.addEventListener("click", () => setView("generator"));
+  // The landing screen hides the view tabs, so it carries its own way in.
+  els.welcomePlan.addEventListener("click", () => {
+    setView("generator");
+    (els.results.querySelector("#gen-course") ?? els.results).focus();
+  });
+  els.viewCal.addEventListener("click", () => setView("calendar"));
+  els.viewSchedule.addEventListener("click", () => {
+    setView("schedule");
+    const term = els.term.value;
+    const ids = scheduleIds(schedule, term);
+    if (!ids.length) return;
+    const request = ++scheduleRefresh;
+    setStatus("Refreshing your schedule...");
+    refreshSchedule(ids, term).then((note) => {
+      if (!refreshStillCurrent(request, term)) return;
+      scheduleNote = note;
+      paintSchedule(term);
+    });
+  });
+
+  els.filters.addEventListener("change", (event) => {
+    // The busy fields are not a filter until Add is pressed.
+    if (event.target.closest("#f-busy")) return;
+    captureFilters();
+    syncUrl();
+    paint();
+  });
+
+  els.busyAdd.addEventListener("click", addBusy);
+
+  // Enter in a busy field adds. Making Add a submit button would do this for
+  // free, but it would also make it the default button for the whole rail.
+  for (const field of [els.busyStart, els.busyEnd]) {
+    field.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      addBusy();
+    });
+  }
+
+  els.busyDays.addEventListener("click", (event) => {
+    const button = event.target.closest(".f-day");
+    if (button) setBusyDay(button, button.dataset.state !== "busy");
+  });
+
+  els.busyList.addEventListener("click", (event) => {
+    const chip = event.target.closest(".f-chip");
+    if (!chip) return;
+    const item = chip.closest("li");
+    (item.nextElementSibling?.querySelector(".f-chip") ?? els.busyAdd).focus();
+    item.remove();
+    state.filters = { ...state.filters, busy: state.filters.busy.filter((block) => formatBusy(block) !== chip.dataset.busy) };
+    syncUrl();
+    paint();
+  });
+
+  els.sort.addEventListener("change", () => {
+    captureFilters();
+    syncUrl();
+    paint();
+  });
+
+  els.days.addEventListener("click", (event) => {
+    const button = event.target.closest(".f-day");
+    if (!button) return;
+    setDayState(button, NEXT_STATE[button.dataset.state] ?? "require");
+    captureFilters();
+    syncUrl();
+    paint();
+  });
+
+  els.clear.addEventListener("click", () => { clearFilters(); focusResults(); });
+
+  els.railToggle.addEventListener("click", () => {
+    openRail(els.app.dataset.rail !== "open");
+  });
+
+  els.detailBack.addEventListener("click", closeDetail);
+
+  // Returning to a wide layout must not leave the results hidden behind a
+  // detail view that no longer takes over the screen.
+  collapsed.addEventListener("change", (event) => {
+    if (!event.matches) els.app.dataset.view = "results";
+  });
+
+  // Selecting a section is delegated, so results can re-render freely.
+  els.results.addEventListener("click", (event) => {
+    const teacher = event.target.closest(".teacher-open");
+    if (teacher) {
+      const section = els.results.querySelector(`.section[data-class-number="${teacher.dataset.openClass}"]`);
+      if (section) selectSection(section);
+      return;
+    }
+    const row = event.target.closest(".section, .cal-item, .plan-open");
+    if (row && !event.target.closest("a")) selectSection(row);
+  });
+
+  els.results.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    const row = event.target.closest(".section, .plan-open");
+    if (!row || event.target.closest("a")) return;
+    event.preventDefault(); // Space would otherwise scroll the results pane
+    selectSection(row);
+  });
+
+  // An entry is the whole URL, so the filters it was written with come back
+  // with the section rather than leaving the address bar describing a page that
+  // is no longer on screen. An entry for another search runs that search again;
+  // one for the search on screen, such as the one Back reaches by closing the
+  // section pane, only repaints.
+  window.addEventListener("popstate", () => {
+    const params = new URLSearchParams(location.search);
+    const entry = urlState();
+    restoreFilters(entry.filters);
+    clearSelection();
+    pendingClass = classFromParams(params);
+    // An entry written before the term list arrived names no term, and means
+    // the one the page picked.
+    const wanted = { ...entry, term: entry.term || els.term.value };
+    if (searchKey(wanted) !== searchKey(state.search)) { restoreSearch(wanted); return; }
+    selectView(entry.view || "list");
+    paint();
+  });
+
+  els.form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const search = searchFromControls();
+    if (searching && inFlightSearch === `${search.q.trim()}|${search.term}|${search.person}`) return;
+    // A submitted search is a request to see its results. Keeping Schedule
+    // selected completed the request invisibly until the student clicked List.
+    selectView("list");
+    startSearch(search);
+  });
+
+  els.term.addEventListener("change", () => {
+    // Re-run either way, and let runSearch own the snapshot wait. Repainting
+    // only when the box had something in it left the previous term's rows on
+    // screen under the new term's heading, and an empty box goes through the
+    // welcome branch, which re-marks the controls for the new term. The search
+    // re-run is the one on screen, not whatever was typed and never submitted.
+    startSearch({ ...state.search, term: els.term.value });
+  });
+
+  els.welcome.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-q]");
+    if (!button) return;
+    const q = button.dataset.q;
+    startSearch({ q, person: button.classList.contains("w-name") ? q : "", term: els.term.value, gen: genCategory() ?? "" });
+    focusResults();
+  });
+
+  try {
+    terms = await fetchTerms();
+  } catch (error) {
+    termsError = error instanceof ApiError ? error.message : "Could not load terms.";
+    setStatus(termsError, "error");
+    return;
+  }
+
+  if (!terms.length) {
+    termsError = "Ohio State is not listing any searchable terms right now.";
+    setStatus(termsError, "error");
+    return;
+  }
+
+  els.term.replaceChildren(
+    ...terms.map((t) => {
+      const option = document.createElement("option");
+      option.value = t.code;
+      option.textContent = t.name;
+      return option;
+    })
+  );
+  const wanted = params.get("term");
+  els.term.value = terms.some((t) => t.code === wanted) ? wanted : defaultTerm(terms).code;
+  els.term.disabled = false;
+  // A shared schedule contains only opaque class numbers. Resolve those
+  // against the live course service before drawing it; ratings and today's
+  // seat snapshot land alongside that work and never hold it up serially.
+  if (sharedPlan.length) {
+    selectView("schedule");
+    // The link is the sender's schedule for this term, not an instruction to
+    // merge it with whichever sections the recipient already saved locally.
+    schedule = schedule.filter((item) => String(item.term) !== String(els.term.value)
+      || sharedPlan.includes(String(item.section.classNumber)));
+    const term = els.term.value;
+    const request = ++scheduleRefresh;
+    setStatus("Refreshing the shared schedule...");
+    await Promise.allSettled([loadRatings(), loadSeats(term)]);
+    const note = await refreshSchedule(sharedPlan, term, { addMissing: true });
+    // The listeners are live while this runs, so a search started meanwhile
+    // owns the page and the URL. The schedule is kept, just not drawn.
+    if (!refreshStillCurrent(request, term)) {
+      saveSchedule(schedule);
+      els.scheduleCount.textContent = String(scheduleIds(schedule, els.term.value).length);
+      return;
+    }
+    scheduleNote = note;
+    storeSchedule();
+    paintSchedule(term);
+    return;
+  }
+
+  // A search asked for while the terms were loading was refused, not dropped.
+  const pending = queued ?? searchFromControls(initialQuery);
+  if (pending.q.trim() || pending.gen) {
+    // Its URL was written before there was a term to write, so the link it left
+    // in the address bar names none and reopens on whichever term is default.
+    if (queued) writeUrl({ ...urlState(), term: els.term.value });
+    runSearch({ ...pending, term: els.term.value });
+  } else if (state.view === "schedule" || state.view === "generator") {
+    // A link to the schedule or the builder opens on it, not on the landing screen.
+    paint();
+  } else {
+    // Ratings and the seats index are already in flight; fill the landing screen
+    // once they land rather than showing an empty frame. The term's own seats
+    // are another 69 KB and nothing on this screen shows a seat count, so they
+    // are started but not waited on.
+    setStatus(staleGen ? `Finder has no requirement called ${staleGen}. Pick one under Fulfills.` : "");
+    const term = els.term.value;
+    // A search started while these are in flight owns all three lines below and
+    // may have moved the term, so a late describe puts the landing screen back
+    // over finished results and marks the controls for the term it left.
+    const requestId = latestRequest;
+    const describe = () => {
+      if (requestId !== latestRequest) return;
+      markSources(term);
+      if (!staleGen) setStatus(outageNote(term));
+      showWelcome(term);
+    };
+    // Twice on purpose. The first run has the index and can already give the
+    // section count and the date; the second is the only place a dead term file
+    // can be announced, since the note above is written while it is still in
+    // flight and reads clean.
+    const seats = loadSeats(term).catch(() => {});
+    Promise.allSettled([loadRatings(), loadSeats()]).then(describe);
+    seats.then(describe);
+  }
+}
+
+initCommandSearch();
+
+init();

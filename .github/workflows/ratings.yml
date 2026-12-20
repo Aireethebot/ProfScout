@@ -1,0 +1,62 @@
+name: Ratings snapshot
+
+on:
+  schedule:
+    # 07:20 UTC, a little after the hour so the run does not land in GitHub's
+    # busiest scheduling window and get delayed.
+    - cron: "20 7 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Write even when the run comes back far short of what is committed"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ratings-snapshot
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Fetch ratings
+        env:
+          FORCE_WRITE: ${{ inputs.force && '1' || '' }}
+        run: node scripts/fetch-ratings.mjs
+
+      # The fetch writes ratings.json before it checks courseCodes, so that a
+      # change upstream costs the course file and not the nightly refresh the
+      # whole site runs on. Committing only on success threw that refresh away
+      # again. !cancelled() is success or failure, so this also commits after a
+      # crash.
+      - name: Commit if changed
+        if: ${{ !cancelled() }}
+        run: |
+          # --porcelain rather than git diff so a first run, where the file is not
+          # tracked yet, still counts as a change.
+          if [ -z "$(git status --porcelain -- data/ratings.json data/ratings-courses.json)" ]; then
+            echo "No change in the ratings snapshot, nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # ratings-courses.json is only written once the run clears its own gate,
+          # and git add is fatal on a pathspec that matches nothing, which would
+          # abandon the roster staged beside it.
+          git add -- data/ratings.json $(git ls-files -co -- data/ratings-courses.json)
+          git commit -m "Update RateMyProfessors snapshot"
+          # The scheduled run and a manual dispatch can overlap, and the branch may have
+          # moved on while the fetch was running.
+          git pull --rebase origin ${{ github.ref_name }}
+          git push origin HEAD:${{ github.ref_name }}

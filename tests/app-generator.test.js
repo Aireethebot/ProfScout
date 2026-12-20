@@ -1,0 +1,225 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import { mountApp, fire, until } from "./dom.js";
+import { stubFetch } from "./helpers.js";
+import { RATINGS, SEATS_INDEX, SEATS_TERMS, entry, taught } from "./fixtures.js";
+
+const TERM = "1268";
+const CSE = entry("CSE", "2221", "Software 1", [
+  taught(1101, ["monday", "wednesday"], "10:00 AM", "10:55 AM", ["Paolo Bucci"]),
+  taught(1102, ["monday", "wednesday"], "1:00 PM", "1:55 PM", ["Paolo Bucci"]),
+]);
+const MATH = entry("MATH", "1151", "Calculus 1", [
+  taught(2001, ["tuesday", "thursday"], "10:00 AM", "10:55 AM", ["Diana Ikenberry Kline"]),
+  taught(2002, ["monday", "wednesday"], "10:00 AM", "10:55 AM", ["Diana Ikenberry Kline"]),
+]);
+const ENGLISH = [
+  entry("ENGLISH", "1110.01", "First-Year English Composition", [
+    taught(3001, [], null, null, ["Online Teacher"], { instructionMode: "Distance Learning" }),
+  ]),
+  entry("ENGLISH", "1110.02", "First-Year English Composition", [
+    taught(3002, [], null, null, ["Online Teacher"], { instructionMode: "Distance Learning" }),
+  ]),
+];
+const COURSE_INDEX = {
+  terms: { [TERM]: { subjects: [
+    { code: "CSE", name: "Computer Science and Engineering", courses: [["2221", "Software 1", 4, 4]] },
+    { code: "MATH", name: "Mathematics", courses: [["1151", "Calculus 1", 5, 5]] },
+    { code: "ENGLISH", name: "English", courses: [
+      ["1110.01", "First-Year English Composition", 3, 3],
+      ["1110.02", "First-Year English Composition", 3, 3],
+    ] },
+  ] } },
+};
+
+function serve({ asked = [], failing = new Set() } = {}) {
+  return stubFetch([
+    [/searchableTermsV2/, { data: { data: [{ strm: TERM, descr: "Autumn 2026" }] } }],
+    [/\/classes\/search/, (raw) => {
+      const url = new URL(raw);
+      const subject = url.searchParams.get("subject")?.toUpperCase();
+      asked.push(subject);
+      // A subject named here answers 503 once, then recovers.
+      if (failing.delete(subject)) return { ok: false, status: 503, json: async () => ({}) };
+      const courses = subject === "CSE" ? [CSE] : subject === "MATH" ? [MATH] : subject === "ENGLISH" ? ENGLISH : [];
+      return { data: { totalItems: courses.length, totalPages: 1, courses } };
+    }],
+    ["data/ratings.json", RATINGS],
+    ["data/courses.json", COURSE_INDEX],
+    ["data/seats.json", SEATS_INDEX],
+    [`data/seats-${TERM}.json`, SEATS_TERMS[TERM]],
+    ["data/grades.json", { ok: false, status: 404, json: async () => null }],
+  ]);
+}
+
+test("the schedule view generates and adopts a ranked multi-course schedule", async (t) => {
+  t.after(serve());
+  const page = await mountApp();
+  await until(() => page.el("#term").options.length, "the term list");
+
+  page.el("#view-schedule").click();
+  page.el(".plan-generate").click();
+  assert.match(page.el(".generator").textContent, /Build a conflict-free schedule/);
+
+  for (const code of ["CSE 2221", "MATH 1151"]) {
+    page.el("#gen-course").value = code;
+    fire(page.el(".gen-add"), "submit");
+    await until(() => page.all(".gen-course-chip").length >= (code.startsWith("CSE") ? 1 : 2), `${code} to be added`);
+  }
+  assert.equal(page.all(".gen-course-chip").length, 2);
+
+  fire(page.el(".gen-preferences"), "submit");
+  await until(() => page.el(".gen-result"), "a generated schedule");
+  assert.match(page.el("#status").textContent, /conflict-free schedules/);
+  assert.doesNotMatch(page.el(".gen-result").textContent, /Sections 1101.*Sections 2002/s,
+    "the overlapping pair is not offered together");
+
+  page.el(".gen-pin").click();
+  await until(() => page.el(".gen-pin.is-pinned"), "the pinned course to be regenerated");
+  assert.equal(page.el(".gen-pin.is-pinned").getAttribute("aria-pressed"), "true");
+
+  page.el(".gen-use").click();
+  assert.equal(page.all(".plan-item").length, 2);
+  assert.equal(page.el("#schedule-count").textContent, "2");
+  assert.match(page.el("#status").textContent, /Using generated schedule with 2 courses/);
+});
+
+test("an unsuffixed course can select any decimal version, including asynchronous online sections", async (t) => {
+  t.after(serve());
+  const page = await mountApp();
+  await until(() => page.el("#term").options.length, "the term list");
+  page.el("#view-schedule").click();
+  page.el(".plan-generate").click();
+
+  for (const [index, code] of ["ENGLISH 1110", "CSE 2221"].entries()) {
+    page.el("#gen-course").value = code;
+    fire(page.el(".gen-add"), "submit");
+    await until(() => page.all(".gen-course-chip").length === index + 1, `${code} to be added`);
+  }
+  assert.match(page.all(".gen-course-chip")[0].textContent, /ENGLISH 1110 \(any version\)/);
+  fire(page.el(".gen-preferences"), "submit");
+  await until(() => page.el(".gen-result"), "a schedule with a decimal English version");
+  assert.match(page.el(".gen-result").textContent, /ENGLISH 1110\.0[12]/);
+  assert.match(page.el(".gen-result").textContent, /Time to be announced/);
+});
+
+/** The generator with CSE 2221 and MATH 1151 added, ready to generate. */
+async function twoCourses(page) {
+  await until(() => page.el("#term").options.length, "the term list");
+  page.el("#view-schedule").click();
+  page.el(".plan-generate").click();
+  for (const [index, code] of ["CSE 2221", "MATH 1151"].entries()) {
+    page.el("#gen-course").value = code;
+    fire(page.el(".gen-add"), "submit");
+    await until(() => page.all(".gen-course-chip").length === index + 1, `${code} to be added`);
+  }
+}
+
+test("pinning a package re-ranks without reading every course again", async (t) => {
+  const asked = [];
+  t.after(serve({ asked }));
+  const page = await mountApp();
+  await twoCourses(page);
+
+  fire(page.el(".gen-preferences"), "submit");
+  await until(() => page.el(".gen-result"), "a generated schedule");
+  const before = asked.length;
+  assert.ok(before >= 2, "the first run read both courses");
+
+  page.el(".gen-pin").click();
+  await until(() => page.el(".gen-pin.is-pinned"), "the pinned course to be regenerated");
+  assert.equal(asked.length, before, "the pin fetched sections it already had");
+});
+
+test("a course whose sections failed to load is read again on the next run", async (t) => {
+  const asked = [];
+  t.after(serve({ asked, failing: new Set(["MATH"]) }));
+  const page = await mountApp();
+  await twoCourses(page);
+
+  fire(page.el(".gen-preferences"), "submit");
+  await until(() => /error/i.test(page.el("#status").textContent) || page.el("#status").textContent.includes("503"),
+    "the failed run to say so");
+  assert.equal(page.el(".gen-result"), null);
+
+  fire(page.el(".gen-preferences"), "submit");
+  await until(() => page.el(".gen-result"), "the retried run to generate");
+  assert.equal(asked.filter((subject) => subject === "MATH").length, 2, "the failed course was cached and never retried");
+});
+
+const pressed = (page) => ["#view-list", "#view-cal", "#view-schedule", "#view-plan"]
+  .filter((id) => page.el(id).getAttribute("aria-pressed") === "true");
+
+// Finder plans as well as searches, so the builder has a tab of its own rather
+// than living two clicks deep inside the saved schedule.
+test("the Plan tab opens the schedule builder and is the tab shown pressed", async (t) => {
+  t.after(serve());
+  const page = await mountApp({ query: "CSE 2221", term: TERM });
+  await until(() => page.el("#results .section"), "the search");
+
+  page.el("#view-plan").click();
+  assert.match(page.el(".generator")?.textContent ?? "", /Build a conflict-free schedule/);
+  assert.deepEqual(pressed(page), ["#view-plan"]);
+  assert.match(page.location.search, /view=generator/);
+
+  page.el("#view-list").click();
+  assert.ok(page.el("#results .section"), "List came back to the search");
+  assert.deepEqual(pressed(page), ["#view-list"]);
+});
+
+// The landing screen hides the view tabs, so it needs its own way in, and it
+// must not fall back to the landing screen for having no search behind it.
+test("the landing screen's Plan a schedule opens the builder with the course box focused", async (t) => {
+  t.after(serve());
+  const page = await mountApp();
+  await until(() => page.el("#welcome").hidden === false, "the landing screen");
+
+  page.el("#welcome-plan").click();
+  assert.equal(page.el("#welcome").hidden, true, "the landing screen stayed over the builder");
+  assert.ok(page.el(".generator"), "the builder never opened");
+  assert.equal(page.document.activeElement?.id, "gen-course");
+  assert.deepEqual(pressed(page), ["#view-plan"]);
+});
+
+test("the saved schedule's Build schedule button lands on the Plan tab", async (t) => {
+  t.after(serve());
+  const page = await mountApp();
+  await until(() => page.el("#term").options.length, "the term list");
+
+  page.el("#view-schedule").click();
+  page.el(".plan-generate").click();
+  assert.ok(page.el(".generator"));
+  assert.deepEqual(pressed(page), ["#view-plan"]);
+});
+
+test("a link to the builder opens on it", async (t) => {
+  t.after(serve());
+  const page = await mountApp({ url: `https://aireethebot.github.io/ProfScout/?term=${TERM}&view=generator` });
+  await until(() => page.el(".generator"), "the linked builder");
+  assert.deepEqual(pressed(page), ["#view-plan"]);
+  assert.equal(page.el("#welcome").hidden, true);
+});
+
+// The builder's busy periods are the rail's, read from state. A Monday and
+// Wednesday morning block rules out 1101 and 2002, leaving one schedule.
+test("the builder keeps clear of the busy blocks in the rail", async (t) => {
+  t.after(serve());
+  const page = await mountApp({ url: `https://aireethebot.github.io/ProfScout/?term=${TERM}&busy=MoWe-570-660` });
+  await until(() => page.el("#term").options.length, "the term list");
+  assert.equal(page.all("#f-busy-list .f-chip").length, 1, "the link's block never reached the rail");
+
+  page.el("#view-plan").click();
+  for (const [index, code] of ["CSE 2221", "MATH 1151"].entries()) {
+    page.el("#gen-course").value = code;
+    fire(page.el(".gen-add"), "submit");
+    await until(() => page.all(".gen-course-chip").length === index + 1, `${code} to be added`);
+  }
+  fire(page.el(".gen-preferences"), "submit");
+  await until(() => page.el(".gen-result"), "a generated schedule");
+
+  const text = page.all(".gen-result").map((card) => card.textContent).join(" ");
+  assert.match(text, /Sections 1102/);
+  assert.match(text, /Sections 2001/);
+  assert.doesNotMatch(text, /Sections 1101|Sections 2002/, "a section inside the busy block was scheduled");
+});

@@ -1,0 +1,15 @@
+{
+  "name": "finder-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Finder as MCP tools for AI agents: OSU classes, seats, ratings, historical grades and schedule building",
+  "type": "module",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^3.25.0"
+  }
+}
