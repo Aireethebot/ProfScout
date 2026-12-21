@@ -56,7 +56,7 @@ test.afterEach(() => {
 });
 
 for (const [client, get, ok] of CLIENTS) {
-  // Regression, #90. The whole 4xx range was fatal, so the one status that means
+  // Regression. The whole 4xx range was fatal, so the one status that means
   // wait and try again skipped the backoff written for it and ended the run.
   test(`regression #90: ${client} retries a 429 instead of ending the run`, async () => {
     const delays = recordDelays();

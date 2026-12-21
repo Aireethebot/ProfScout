@@ -1,5 +1,5 @@
 // The calendar's sizing is split between js/calendar.js and the stylesheet, and
-// the half that lives in CSS has no other guard: #83's fix is two rules there,
+// the half that lives in CSS has no other guard: the original fix is two rules there,
 // and nothing in a node test renders a block. So this reads the sheet.
 
 import test from "node:test";

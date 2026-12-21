@@ -50,7 +50,7 @@ describe("where the column header is", () => {
     assert.equal(out.continuations, 1);
   });
 
-  // Regression, #91. The banner adds two lines, so counting three header lines
+  // Regression. The banner adds two lines, so counting three header lines
   // started the body on the column header and booked it as a residue failure.
   test("regression #91: the DRAFT banner does not become a residue failure", () => {
     const out = parseSubjectFile("CSE", "1268", barrettFile("CSE", "1268", BODY, { draft: true }));
@@ -120,7 +120,7 @@ describe("what holds a term back", () => {
     ...extra,
   });
 
-  // Regression, #93. mapLimit runs on Promise.all, so a subject that threw used
+  // Regression. mapLimit runs on Promise.all, so a subject that threw used
   // to reject the whole term and take every other subject's sections with it.
   // A 403 is fatal on the first attempt, so it reaches that catch without
   // sitting through the retry ladder a 5xx earns.
@@ -155,7 +155,7 @@ describe("what holds a term back", () => {
     }
   });
 
-  // #91 made a missing column header throw so a Barrett rename is loud. That
+  // An earlier fix made a missing column header throw so a Barrett rename is loud. That
   // throw lands in the catch this branch added, so it has to reach the counter
   // with no tolerance rather than the one that writes off five bad subjects.
   test("a layout error counts as unparsed, not as a tolerated failed request", async () => {
@@ -188,9 +188,9 @@ describe("what holds a term back", () => {
     );
   });
 
-  // Regression, #59 with #91. Every subject file of a term Barrett has not
+  // Regression. Every subject file of a term Barrett has not
   // published yet carries the DRAFT banner. While that banner counted as a row
-  // the parser could not read it was one failure in every file, and #59 holds a
+  // the parser could not read it was one failure in every file, and an earlier fix holds a
   // term back on its residue, so the term refused the day it became searchable.
   test("regression #59: a DRAFT term leaves nothing for the residue gate", async () => {
     const restore = install({ subjects: SUBJECTS, published: ["1272"], draft: ["1272"] });

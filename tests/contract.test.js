@@ -71,11 +71,11 @@ const PROFESSOR_KEYS = [
   "avgDifficulty",
   "wouldTakeAgainPercent",
 ];
-// Allowed ahead of #69, which writes the rating distribution as a ninth key.
+// Allowed ahead of a later change, which writes the rating distribution as a ninth key.
 const PROFESSOR_OPTIONAL = ["distribution"];
 
 const SNAPSHOT_KEYS = ["term", "termName", "sourceUpdated", "sections"];
-// Allowed ahead of #67, which writes the auto-enroll link groups as a fifth.
+// Allowed ahead of a later change, which writes the auto-enroll link groups as a fifth.
 const SNAPSHOT_OPTIONAL = ["groups"];
 
 test("ratings.json keeps its shape", async () => {
@@ -157,7 +157,7 @@ test("a first run has only the floor to clear", () => {
   assert.ok(countRefusal("rated professors", 4999, 5000, 0));
 });
 
-// Regression, #59. The floors were the whole check, so a run that lost a third
+// Regression. The floors were the whole check, so a run that lost a third
 // of the roster or four fifths of a term wrote itself over the good file.
 test("regression #59: a collapse against the committed file is refused", () => {
   const roster = countRefusal("rated professors", 5001, 5000, 7367);
@@ -175,7 +175,7 @@ test("ordinary drift and growth still write", () => {
   assert.ok(countRefusal("sections", 899, 500, 1000));
 });
 
-// Regression, #59. The rate used to be measured once over every subject of every
+// Regression. The rate used to be measured once over every subject of every
 // term, so a small file could fail wholesale and vanish under the total. Those
 // sections then render as "No seat data for this section.", the sentence ProfScout
 // uses for a section Barrett genuinely does not carry.
@@ -207,7 +207,7 @@ test("one unreadable line in a short subject file is not a layout change", () =>
   assert.ok(subjectResidueRefusal("term 1268 ENVSCI", 0, 1, 0.005));
 });
 
-// Regression, #59. The rules only matter if the scripts hold a run to the file
+// Regression. The rules only matter if the scripts hold a run to the file
 // that is really committed, so these three drive each script's own gate.
 test("regression #59: the ratings gate reads the committed roster", async () => {
   const committed = (await read("ratings.json")).professors.length;
@@ -256,7 +256,7 @@ test("regression #59: the seats gate reads the committed term file", async () =>
   assert.equal(termProblem(short, { previous, force: true }), null);
 });
 
-// Regression, #59. The per-subject check has to reach the term gate, or a file
+// Regression. The per-subject check has to reach the term gate, or a file
 // that failed wholesale is still only a rounding error against its term.
 test("regression #59: one broken subject file refuses its whole term", async () => {
   const entry = (await read("seats.json")).terms[0];
@@ -421,7 +421,7 @@ test("headshots.json keeps its shape", async () => {
   }
 });
 
-// Regression, #59. FORCE_WRITE=1 is one flag over every drop in the run, and the
+// Regression. FORCE_WRITE=1 is one flag over every drop in the run, and the
 // term list is the one drop that deletes files for terms the run never fetched.
 test("FORCE_WRITE=1 does not clear a short term list", () => {
   const short = termListRefusal(2, 3, false);
@@ -438,7 +438,7 @@ test("FORCE_WRITE=1 does not clear a short term list", () => {
   assert.equal(empty, "searchable terms: got 0, the floor is 1, and 3 is already committed");
 });
 
-// Regression, #59. toIsoDate hands back whatever Barrett stamped when it does
+// Regression. toIsoDate hands back whatever Barrett stamped when it does
 // not match d-MMM-yyyy, and every reader of sourceUpdated wants yyyy-mm-dd.
 test("a term Barrett stamped with a date this cannot read is held back", async () => {
   const entry = (await read("seats.json")).terms[0];
@@ -457,7 +457,7 @@ test("a term Barrett stamped with a date this cannot read is held back", async (
   );
 });
 
-// Regression, #59. Number() on a units field the API did not send as a number
+// Regression. Number() on a units field the API did not send as a number
 // gives NaN, and JSON.stringify writes that as null.
 test("a course whose units are not numbers is refused", async () => {
   const previous = subjectsByTerm(await previousIndex());

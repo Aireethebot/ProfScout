@@ -1,3 +1,6 @@
+// In plain English: Cleans up OSU's search results: merges duplicate courses and puts the course you actually
+// typed first, since OSU returns lots of loosely related courses.
+//
 // The API matches loosely: "CSE 2221" returns 1281 items across 7 pages, and
 // page one alone carries CSE 2231, 2321, 5022 and more. It also splits some
 // courses across duplicate records. So results get merged and reordered here

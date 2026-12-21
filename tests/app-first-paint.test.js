@@ -114,7 +114,7 @@ test("a shared ?term= link paints before that term's seats arrive", async (t) =>
   await waitFor(() => seen.includes("data/seats-1262.json"), "the term's seats to be requested", seen);
 });
 
-// Measured, #58 with #85. The note is written the moment the index settles,
+// Measured. The note is written the moment the index settles,
 // which is a tick before the term's own file answers, so a term file that dies
 // used to be announced nowhere: the landing screen read clean and "Hide full
 // sections" stayed live over seats that never arrived. Only the second describe
@@ -152,7 +152,7 @@ test("a term's seats that die after the index still reach the note", async (t) =
   assert.doesNotMatch(page.el("#w-stats").textContent, /seats as of/, "a term with no seats still dated them");
 });
 
-// Regression, #58. Neither describe above is superseded by a later search, so a
+// Regression. Neither describe above is superseded by a later search, so a
 // welcome example clicked while the term's own seat file was still on the wire
 // used to bring the landing screen back over the finished results: the sections
 // and the status line were intact, underneath it.

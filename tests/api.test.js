@@ -28,7 +28,7 @@ test.afterEach(() => { globalThis.fetch = original; });
 
 const searchBody = { data: { totalItems: 2, totalPages: 1, courses: [{ course: { subject: "CSE" }, sections: [] }] } };
 
-// Regression, #12. Upstream dereferences q without checking it exists, so
+// Regression. Upstream dereferences q without checking it exists, so
 // leaving it off returns a 500 rather than an unfiltered search.
 test("regression #12: an empty query still sends q=", () => {
   const cases = ["", null, undefined];
@@ -169,7 +169,7 @@ test("searchAllPages merges the pages it fetched", async () => {
 });
 
 test("a result too big for the budget falls back to relevance order", async () => {
-  // #53: the first request is always a sorted probe. When totalPages exceeds
+  // the first request is always a sorted probe. When totalPages exceeds
   // the budget, that sorted page is the wrong 200 sections, because catalog
   // order front-loads the lowest numbers. So the pull restarts in relevance
   // order and the probe is kept as extra coverage rather than discarded.

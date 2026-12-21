@@ -982,7 +982,7 @@ body {
 .view-bar { display: flex; margin-bottom: 0.8rem; }
 
 /* No overflow:hidden here: it clipped the focus ring off both buttons, which
-   #38 measured at 0 visible pixels. The corners round on the buttons instead. */
+   Testing measured at 0 visible pixels. The corners round on the buttons instead. */
 .view-toggle { display: inline-flex; border: 1px solid var(--field); border-radius: var(--radius); }
 
 .view-toggle button {
@@ -1378,7 +1378,7 @@ body {
 
 /* The floor is per column, from that day's own --cal-split, so one crowded
    Wednesday does not widen Monday with it. A split that divides a column's
-   width is #38's squeezed name, so the floor rises with the split. */
+   width is the original squeezed name, so the floor rises with the split. */
 .cal-col { border-left: 1px solid var(--rule); min-width: calc(9rem * var(--cal-split, 1)); }
 .cal-body { position: relative; }
 .cal-line { border-bottom: 1px solid var(--sunk); }

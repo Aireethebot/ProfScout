@@ -63,20 +63,20 @@ test("ratingFor expands a nickname the query is a prefix of", () => {
   assert.equal(ratingFor("Timothy Long").legacyId, 2);
 });
 
-// Regression, #88. Anne Gregg was being shown Amy Gregg's 3.3 and Amy's
+// Regression. Anne Gregg was being shown Amy Gregg's 3.3 and Amy's
 // profile link, because Gregg was the only Gregg in the snapshot.
 test("regression #88: a shared initial is not a match even when the surname is unique", () => {
   assert.equal(ratingFor("Steve Gomori"), null);
 });
 
-// Regression, #88. "jiangmeng".startsWith("ji") handed Jiangmeng Wang the real
+// Regression. "jiangmeng".startsWith("ji") handed Jiangmeng Wang the real
 // Ji Wang's 4.5, which Ji still keeps.
 test("regression #88: a two letter name does not expand into a longer one", () => {
   assert.equal(ratingFor("Jiangmeng Wang"), null);
   assert.equal(ratingFor("Ji Wang").legacyId, 16);
 });
 
-// Regression, #88. Ji and Jin were both in the running for Jing, so refusing Ji
+// Regression. Ji and Jin were both in the running for Jing, so refusing Ji
 // on length must not leave Jin standing there alone.
 test("regression #88: a name ruled out on length still blocks the guess", () => {
   assert.equal(ratingFor("Jing Wang"), null);
@@ -236,7 +236,7 @@ test("ratingsFailed never contradicts a snapshot that is in memory", async () =>
   assert.equal(blip.ratingsFailed(), true);
   assert.equal(blip.ratingFor("Diana Kline"), null);
 
-  // #79 clears the cached rejection, so the second ask is a real retry. The flag
+  // An earlier fix clears the cached rejection, so the second ask is a real retry. The flag
   // and the lookup have to follow it together, or a snapshot that is right here
   // leaves the outage note up and the two rating controls switched off.
   restore = stubFetch({ "ratings.json": RATINGS });

@@ -408,7 +408,7 @@ function wireForms(body) {
 }
 
 class FormDataStub {
-  // A disabled control is not submitted, so it is not in here. #85 turns a
+  // A disabled control is not submitted, so it is not in here. An earlier fix turns a
   // filter off by disabling it and keeps reading its value off the control, and
   // that line is only distinguishable from a FormData read if this omits them.
   constructor(form) { this.controls = controlsOf(form).filter((c) => !c.disabled); }

@@ -100,7 +100,7 @@ test("clearing the filters puts the order back to relevance", async () => {
   restore();
 });
 
-// Regression, #63 with #85. The two orders that read the ratings file are the
+// Regression. The two orders that read the ratings file are the
 // same evidence markSources already turns the rating filters off for. Left on,
 // they rank the whole page against an empty index and the note under the
 // control blames every section on screen for being unplaceable.
@@ -146,7 +146,7 @@ test("the note counts the sections the sort could not place", async () => {
   restore();
 });
 
-// #63: the count was taken over primary and related together, so a search whose
+// the count was taken over primary and related together, so a search whose
 // related pile is large reported more unplaceable sections than the status line
 // said the page held, about sections that are not in the document at all.
 test("the note counts the list on screen, not the folded-away pile", async () => {

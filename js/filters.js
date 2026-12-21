@@ -1,3 +1,6 @@
+// In plain English: Applies the Filters panel (days, times, ratings, hide full...) to results already on screen.
+// Filtering never calls OSU again, so it is instant.
+//
 // Client-side filtering over results already fetched. No filter triggers a
 // network request, so dragging a time slider does not hammer OSU.
 
@@ -83,7 +86,7 @@ function sectionDays(section) {
  * sections from anyone who touched a slider.
  */
 function keepSection(section, filters) {
-  // Online-ness lives on the meeting, not on the mode. See #84.
+  // Online-ness lives on the meeting, not on the mode.
   if (filters.hideOnline) {
     const meetings = section.meetings ?? [];
     if (meetings.length && meetings.every((m) => isOnlineMeeting(m))) return false;
@@ -101,14 +104,14 @@ function keepSection(section, filters) {
     if (seatsFor(section.classNumber, filters.term)?.full) return false;
     // A section with seats nobody can register for is no more use than a full
     // one. The package rule lives in seats.js so the row and the detail pane
-    // answer this the same way. #67.
+    // answer this the same way.
     if (unreachable(section.classNumber, filters.term)) return false;
   }
 
   const people = instructorsOf(section);
   // A snapshot that never arrived is not a verdict on anybody. Judged against
   // the empty index every instructor reads as unrated, so rated-only emptied
-  // the page and the status line blamed the student's own filters. #85. The
+  // the page and the status line blamed the student's own filters. The
   // minimum rating needs no such guard: it already ignores anyone unrated.
   if (filters.ratedOnly && !ratingsFailed() && !people.some((p) => ratingFor(p.name))) return false;
 

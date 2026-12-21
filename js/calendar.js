@@ -1,3 +1,6 @@
+// In plain English: Draws the week grid (Calendar view). It places each class time on the right day and hour,
+// puts overlapping classes side by side, and on phones shows one day at a time.
+//
 // Week grid. Plots the sections of whatever you searched, and nothing else.
 // There is no saved schedule and no course planning here on purpose: ProfScout is
 // a search tool, so the grid answers "when is this taught and by whom".
@@ -21,7 +24,7 @@ const DAYS = [
 // These are measured from the rendered page, not estimated. Guessed values were
 // 25% low and silently clipped 9 of 32 instructor lines, including one hidden
 // entirely. If the type scale in the CSS changes, re-measure these. Block width
-// does not enter into them: measured again at 23px blocks after #82, unchanged.
+// does not enter into them: measured again at 23px blocks after an earlier fix, unchanged.
 const PX_PER_MIN = 1.9;    // 55 min gives 104px, which fits three instructors with margin
 const MIN_SLOT = 44;
 const LINE_H = 21;         // .cal-item
@@ -82,7 +85,7 @@ export function buildSlots(entries, term) {
         placed.add(id);
         if (!slots.has(id)) slots.set(id, { id, days, start, end, items: [] });
         // The row, the pane and "hide full" all judge a section on whether its
-        // package leaves a way in, and the grid was the one view that did not. #67.
+        // package leaves a way in, and the grid was the one view that did not.
         slots.get(id).items.push({
           entry,
           section,
@@ -284,7 +287,7 @@ export function renderCalendar(entries, term) {
   }
 
   // A week is two-dimensional, so it scrolls sideways rather than crushing its
-  // columns. #38 measured the instructor name at 0-8px wide on every phone
+  // columns. Testing measured the instructor name at 0-8px wide on every phone
   // width while the grid was squeezing to fit.
   show(0);
   wrap.append(picker);

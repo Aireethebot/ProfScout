@@ -60,7 +60,7 @@ async function start(t) {
   return { page, state, codes, searching, search };
 }
 
-// Regression, #81. A filter click repaints from the last search, so a search
+// Regression. A filter click repaints from the last search, so a search
 // that left nothing on screen has to leave nothing to repaint either.
 test("regression #81: a failed search is not undone by a filter click", async (t) => {
   const { page, state, codes, searching, search } = await start(t);
@@ -74,7 +74,7 @@ test("regression #81: a failed search is not undone by a filter click", async (t
   await until(() => page.el("#status").dataset.kind === "error", "the error status");
   assert.deepEqual(codes(), []);
 
-  // Scoped: #62 adds a second .f-day group for busy hours, and an unscoped
+  // Scoped: an earlier fix adds a second .f-day group for busy hours, and an unscoped
   // '.f-day' would then quietly start clicking whichever one is first in the DOM.
   fire(page.el('#f-days .f-day[data-day="tuesday"]'), "click");
   assert.deepEqual(codes(), []);

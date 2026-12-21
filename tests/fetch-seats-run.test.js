@@ -25,7 +25,7 @@ function run(outDir, scenario) {
 const write = (dir, name, value) => writeFileSync(join(dir, name), `${JSON.stringify(value)}\n`);
 const read = (dir, name) => readFileSync(join(dir, name), "utf8");
 
-// Regression, #93. This is the half the issue is titled after: one term Barrett
+// Regression. This is the half the issue is titled after: one term Barrett
 // has not rebuilt yet used to throw before anything was written, so every other
 // term lost its refresh too.
 test("regression #93: a skipped term keeps its file while the rest are written", () => {
@@ -69,7 +69,7 @@ test("regression #93: a skipped term keeps its file while the rest are written",
   }
 });
 
-// Regression, #59. FORCE_WRITE=1 is one flag over every drop in the run, and
+// Regression. FORCE_WRITE=1 is one flag over every drop in the run, and
 // searchableTermsV2 pages non-deterministically, so a night an operator set it
 // to ship one term's real shrink used to delete the committed files of the
 // terms a short answer left out, and exit 0.
@@ -111,7 +111,7 @@ test("regression #59: FORCE_WRITE=1 does not delete the terms a short answer lef
   }
 });
 
-// Regression, #59. toIsoDate hands back whatever Barrett stamped when it is not
+// Regression. toIsoDate hands back whatever Barrett stamped when it is not
 // d-MMM-yyyy, so a case change upstream used to be committed as sourceUpdated
 // and fail tests/contract.test.js the next morning on a commit nobody made.
 test("regression #59: a date this cannot read holds the term back rather than shipping", () => {

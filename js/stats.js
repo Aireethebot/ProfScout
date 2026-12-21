@@ -1,3 +1,5 @@
+// In plain English: Draws the public stats page (stats/): visits per day and where they came from.
+
 import { ANALYTICS, configured } from './analytics.js';
 
 const $ = (id) => document.getElementById(id);

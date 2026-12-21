@@ -1,3 +1,6 @@
+// In plain English: Talks to Ohio State's public class API. Every live search goes through here: it asks OSU for
+// classes, retries when OSU is slow, and turns errors into plain messages.
+//
 // Client for OSU's public class API. See docs/osu-api.md.
 
 const BASE = "https://content.osu.edu/v2";

@@ -1,3 +1,6 @@
+// In plain English: Draws the Plan tab: the course list you add, the time limits and priorities, and the
+// ranked schedules the planner comes back with.
+
 import { formatWhen, instructorsOf } from "./format.js";
 
 const WEIGHTS = [

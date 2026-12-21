@@ -114,7 +114,7 @@ function result(p, r, totalItems) {
   return { primary: bag(p, "2221", 0), related: bag(r, "5032", 10000), totalItems };
 }
 
-// #71. A whole-subject browse runs past the five page budget, so the answer on
+// A whole-subject browse runs past the five page budget, so the answer on
 // screen is a fraction of what matched and looks no different from a complete
 // one. Two CSE pulls read 1023 and 1040 of the 1236 sections upstream.
 test("formatCoverage counts related sections alongside primary ones", () => {
@@ -176,7 +176,7 @@ test("formatCoverage says nothing when the whole result came back", () => {
   assert.equal(formatCoverage(result(0, 0, 0)), "");
 });
 
-// #89 later writes lastResult from a second place, and a missing count used to
+// An earlier fix later writes lastResult from a second place, and a missing count used to
 // reach toLocaleString and throw out of paint().
 test("formatCoverage says nothing when nobody counted the answer", () => {
   assert.equal(formatCoverage(result(30, 0, undefined)), "");
@@ -243,7 +243,7 @@ test("instructorsOf uses an early Barrett listing kept off the meeting", () => {
   assert.deepEqual(people, [{ name: "P. Bucci", email: null, role: "PI", source: "barrett" }]);
 });
 
-// Regression, #82. CSE 2112 class 8823 comes back with ten meetings for one
+// Regression. CSE 2112 class 8823 comes back with ten meetings for one
 // Tuesday class, alternating the room label between BE 120 and Baker Syst.
 // Printing a line per meeting turned that row into nine repeats.
 test("regression #82: a pattern repeated per room label counts once", () => {
@@ -264,7 +264,7 @@ test("regression #82: a pattern repeated per room label counts once", () => {
   );
 });
 
-// Regression, #82. Class 15671 really does meet twice, and MUSIC 2203.04
+// Regression. Class 15671 really does meet twice, and MUSIC 2203.04
 // section 19215 really is booked into two Weigel rooms for the same hour.
 // Neither may be collapsed.
 test("regression #82: meetings that differ in time or room are all kept", () => {
@@ -291,7 +291,7 @@ test("distinctMeetings survives missing meetings", () => {
   assert.deepEqual(distinctMeetings(null), []);
 });
 
-// Attributes, #65. Every case below is a shape pulled from the live API on
+// Attributes. Every case below is a shape pulled from the live API on
 // 2026-08-20, term 1268.
 
 // MATH 1116, which carries both GE generations at once. Its section 24462 adds
@@ -373,7 +373,7 @@ test("courseBadges reads the course record when it has one", () => {
 });
 
 test("courseBadges falls back to what every section agrees on", () => {
-  // Without this ART 3009 shows no GE at all, which is the bug #65 reports.
+  // Without this ART 3009 shows no GE at all, which is the bug an earlier fix reports.
   assert.deepEqual(courseBadges(A3009.course, A3009.sections).map((a) => `${a.name} ${a.value}`), ["GE2 F3"]);
 });
 

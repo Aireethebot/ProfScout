@@ -135,7 +135,7 @@ test("the parser picks the controls up from index.html rather than a list", asyn
 // The probe checkbox is put outside the tag deliberately. No branch writes a
 // form= attribute today, so this is the only place that rule gets exercised,
 // and with the control inside the form it passed on the descendant rule. Its
-// name is one index.html never uses: #68's real hideConsent lives inside the
+// name is one index.html never uses: the original real hideConsent lives inside the
 // form, so borrowing that name made the injected control and the real one two
 // answers to one selector.
 test("a control index.html does not have yet arrives without a harness edit", async () => {
@@ -170,7 +170,7 @@ test("a control index.html does not have yet arrives without a harness edit", as
 });
 
 // A browser drops a disabled control from the submission, and js/app.js:92
-// reads the rating off the control for exactly that reason: #85 disables
+// reads the rating off the control for exactly that reason: an earlier fix disables
 // #f-rating when the ratings snapshot dies and the filter still has to be read.
 test("a disabled control is not submitted", () => {
   const page = setupDom();

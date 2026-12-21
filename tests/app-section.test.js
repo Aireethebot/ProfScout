@@ -1,5 +1,5 @@
-// What a section says about itself once the app has drawn it: #67's package
-// link on the row, and #68's flags on the row and in the pane. tests/seats.test.js
+// What a section says about itself once the app has drawn it: the original package
+// link on the row, and the original flags on the row and in the pane. tests/seats.test.js
 // and tests/detail.test.js pin the rules and the renderers in isolation; both
 // renderers are reached from the page only here, so deleting either feature
 // leaves the rest of the suite green.
@@ -48,7 +48,7 @@ async function painted() {
   return page;
 }
 
-// Regression, #67. The lecture a lab enrolls you into is nowhere else on the
+// Regression. The lecture a lab enrolls you into is nowhere else on the
 // row, so a lab showing 5/24 reads as open when nobody can register for it.
 test("regression #67: a row names the section it enrolls you into and whether that one is full", async (t) => {
   t.after(serve());
@@ -65,7 +65,7 @@ test("regression #67: a row names the section it enrolls you into and whether th
   assert.equal(row(page, "1003").querySelector(".linked"), null, "a section in no package was given a partner");
 });
 
-// Regression, #68. The row carries the two flags that change a decision most and
+// Regression. The row carries the two flags that change a decision most and
 // the pane spells every one of them out. Without the pane's half a student sees
 // "Permission required" and is never told what to do about it.
 test("regression #68: a flagged section is chipped on the row and explained in the pane", async (t) => {

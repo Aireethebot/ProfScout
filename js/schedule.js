@@ -1,3 +1,6 @@
+// In plain English: Your saved schedule (the Schedule tab): adding and removing sections, storing them in this
+// browser, spotting time conflicts, and making the share link.
+
 import { distinctMeetings, formatWhen, formatPlace, instructorsOf } from "./format.js";
 import { toMinutes } from "./filters.js";
 import { seatsFor, unreachable } from "./seats.js";

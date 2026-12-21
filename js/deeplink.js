@@ -1,3 +1,6 @@
+// In plain English: Reads and writes the page's state in the address bar (search, term, filters, saved classes),
+// so copying the link shares exactly what you see.
+//
 // What a link carries: the whole page state in the address bar, and the one
 // section it can point at.
 //

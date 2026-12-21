@@ -1,4 +1,4 @@
-// Regression, #74. Five controls on this page delete themselves when they are
+// Regression. Five controls on this page delete themselves when they are
 // used, and focus goes to the body when a focused node leaves the document: a
 // keyboard user lands past the rail at the end of the page and has to tab back
 // through every filter. Each of the five is exercised here, because the bug is
@@ -91,7 +91,7 @@ test("the calendar's related-courses button hands focus on", async (t) => {
   assert.equal(focus(page), "results");
 });
 
-// The fifth control, and the one that shipped after #74 was written. It sits in
+// The fifth control, and the one that shipped after an earlier fix was written. It sits in
 // a paragraph its own handler replaces, exactly like the other four.
 test("regression #74: the shared link's offer hands focus on", async (t) => {
   t.after(serve());

@@ -67,7 +67,7 @@ export function taught(classNumber, days, start, end, names, opts = {}) {
 }
 
 // Seat snapshot. Term 1268 only, which is what makes the term guard testable.
-// Seats, in the same shape as the real snapshot since #48: a small index plus
+// Seats, in the same shape as the real snapshot since an earlier fix: a small index plus
 // one file per term, so the loader under test does the real two-step fetch.
 export const SEATS_INDEX = {
   source: "https://www.asc.ohio-state.edu/barrett.3/schedule/",
@@ -126,7 +126,7 @@ export const SEATS_TERMS = {
   },
 };
 
-// Trend snapshot, in the shape scripts/fetch-seats.mjs writes since #60. Series
+// Trend snapshot, in the shape scripts/fetch-seats.mjs writes since an earlier fix. Series
 // hold the per-day change in that field, aligned to `days`, and `from` is the
 // date the first entry was measured against.
 export const TREND = {

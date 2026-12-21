@@ -1,6 +1,6 @@
 // What the status line and the rail say when a snapshot did not arrive.
 //
-// tests/outage.test.js pins the two flags underneath. This is what #85 actually
+// tests/outage.test.js pins the two flags underneath. This is what an earlier fix actually
 // showed anybody: the sentence a student reads and the three controls that go
 // dark. Each mount gets its own copy of js/, so the two land in either order.
 
@@ -53,7 +53,7 @@ test("every control whose snapshot died is switched off", () => {
   assert.equal(both.el("#f-full").disabled, true);
 });
 
-// #68. The two flag filters read fields that arrive with the search itself, so
+// The two flag filters read fields that arrive with the search itself, so
 // no snapshot can take them away and markSources must not switch them off with
 // the three that do depend on one.
 test("a filter that needs no snapshot keeps working while both are dead", () => {

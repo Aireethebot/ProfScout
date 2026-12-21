@@ -26,7 +26,7 @@ const COURSES = {
   }],
 };
 
-// The numbers from #89 rather than the term pair in fixtures.js, so the class
+// The numbers from an earlier fix rather than the term pair in fixtures.js, so the class
 // number that exists in both terms is the one the issue was filed about. 5477
 // read from the wrong term gives a real but wrong count instead of a blank.
 const SEATS = {
@@ -119,7 +119,7 @@ function emptySearch(page) {
   fire(page.el("#search"), "submit");
 }
 
-// Regression, #89. The term handler repainted unconditionally but only
+// Regression. The term handler repainted unconditionally but only
 // refetched when the box had text, so the old term's sections stayed on screen
 // with the new term's seats under them. A term change now runs the search on
 // screen for the new term, so Autumn's rows are replaced by Spring's, never
@@ -249,7 +249,7 @@ test("regression #89: the detail pane reads seats for the term its section came 
   assert.equal(detailValue(page, "Waitlist"), "1 waiting");
   assert.equal(detailValue(page, "As of"), "Aug 18");
 
-  // #69 redraws the pane once the rating course codes land. Reading the term
+  // An earlier fix redraws the pane once the rating course codes land. Reading the term
   // lazily there would repaint Spring's seats into an Autumn section a beat
   // after the assertions above passed.
   await settle();

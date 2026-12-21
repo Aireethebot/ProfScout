@@ -184,7 +184,7 @@ test("the first run has only the floor to clear", async () => {
   assert.match(refusalMessage(await writeRefusals({ instructors: 8000, photos: 12 }, missing), false), /instructors with a photo: got 12/);
 });
 
-// Regression in spirit, #93. mapLimit runs on Promise.all, so before this a single
+// Regression in spirit. mapLimit runs on Promise.all, so before this a single
 // unanswered HEAD out of 8089 rejected the whole sweep and the week wrote nothing.
 test("a handful of unanswered checks is tolerated, a wholesale refusal is not", async () => {
   const held = fileWith(3000);

@@ -31,7 +31,7 @@ test("a second run records one day of movement", () => {
   assert.deepEqual(trend.enrolled, { "1001": [4] });
 });
 
-// Regression, #60. This is the whole point of the file: the nightly job fetched
+// Regression. This is the whole point of the file: the nightly job fetched
 // both sides of the diff and wrote only one of them.
 test("regression #60: overnight movement survives the write instead of being discarded", () => {
   const before = snap("2026-08-18", { "1001": [40, 40, 0], "1002": [12, 30, 0] });
@@ -74,7 +74,7 @@ test("the window is capped and from moves with it", () => {
   assert.deepEqual(trend.enrolled, { "1001": [2, 3] });
 });
 
-// Regression, #60. data/seats-1262.json has read 2026-04-27 since April.
+// Regression. data/seats-1262.json has read 2026-04-27 since April.
 test("regression #60: a frozen term records no day, so it cannot stack fake flat days", () => {
   const frozen = snap("2026-04-27", { "1001": [30, 40, 0] });
   const seeded = appendTrend(null, null, frozen);

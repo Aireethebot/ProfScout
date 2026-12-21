@@ -49,7 +49,7 @@ test("regression #85: ratedOnly keeps every section when ratings never loaded", 
 });
 
 test("a minimum rating hides nothing when ratings never loaded", () => {
-  // Nothing removes a row here even without a guard, because #50 already made
+  // Nothing removes a row here even without a guard, because an earlier fix already made
   // an unrated instructor unknown rather than bad. Pinned so a future change
   // to that rule cannot quietly turn a dead file into an empty page.
   const { entries, hiddenSections } = applyFilters([course()], filters({ rating: "4.5" }));
@@ -58,7 +58,7 @@ test("a minimum rating hides nothing when ratings never loaded", () => {
 });
 
 test("a dead ratings file does not disarm the filters that do not use it", () => {
-  // hideOnline judges the meeting's room since #84, not the mode string.
+  // hideOnline judges the meeting's room since an earlier fix, not the mode string.
   const online = entry("CSE", "2231", "Software II", [
     section(3001, {
       instructionMode: "Distance Learning",

@@ -1,3 +1,6 @@
+// In plain English: Sends one anonymous "someone visited" ping per page load to ProfScout's own counter.
+// No personal data, and it is skipped when running locally.
+
 import { ANALYTICS, configured } from './analytics.js';
 
 // One beacon per page load. Local runs are skipped so development does not

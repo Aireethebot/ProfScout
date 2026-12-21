@@ -1,5 +1,5 @@
 // The collapsed layout is CSS, so this reads the stylesheet rather than
-// rendering it: it guards what #87 got wrong, the row list, not the heights
+// rendering it: it guards what an earlier fix got wrong, the row list, not the heights
 // that follow from it.
 
 import test from "node:test";

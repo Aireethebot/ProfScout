@@ -105,7 +105,7 @@ test('regression #83: only the "+N more" note is ever allowed past the edge', ()
 });
 
 test("the heights renderSlot budgets with still cover what the page paints", () => {
-  // Rounded up from PAINTED. #33 found the guessed values 25% low, which
+  // Rounded up from PAINTED. An earlier fix found the guessed values 25% low, which
   // silently clipped 9 of 32 instructor lines.
   for (const [name, painted] of [["LINE_H", PAINTED["cal-item"]], ["CHROME_H", PAINTED["cal-time"]],
     ["COUNT_H", PAINTED["cal-count"]], ["PAD_H", PAINTED.PADDING]]) {

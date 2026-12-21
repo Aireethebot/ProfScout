@@ -35,7 +35,7 @@ function serve(bodies) {
 const original = globalThis.fetch;
 test.afterEach(() => { globalThis.fetch = original; });
 
-// Regression, #92. One degraded response used to end the walk, which dropped the
+// Regression. One degraded response used to end the walk, which dropped the
 // subject from the index for a week.
 test("regression #92: an empty first pass does not delete the subject", async () => {
   const calls = serve([EMPTY, FULL]);

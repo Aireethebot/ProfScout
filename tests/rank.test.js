@@ -283,7 +283,7 @@ test("filterCourses still sets independent study aside when nothing was typed", 
   assert.deepEqual(related.map((e) => e.course.catalogNumber), ["4193", "6193"]);
 });
 
-// Regression, #17. The first version of this dropped demoted courses on the
+// Regression. The first version of this dropped demoted courses on the
 // floor. Primary plus related must always be the whole ranked set.
 test("regression #17: filterCourses never loses a course", () => {
   const queries = ["CSE 2321", "CSE", "Gomori", "2321", "individual studies", "MATH 2321", "english", ""];

@@ -1,3 +1,5 @@
+// In plain English: The matching rules for the search box: exact matches first, then prefixes, then small typos.
+//
 // Local, deterministic search ranking. Every query word must match; a shared
 // first name never makes a different professor a result.
 export const normalizeSearch = (value) => String(value ?? '').normalize('NFKD')

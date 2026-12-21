@@ -1,3 +1,6 @@
+// In plain English: Fills in instructor names OSU left blank, using a saved lookup of OSU's public directory.
+// Those matches are labeled and expire after a while.
+//
 // Dated, term-scoped assignments recovered from OSU's public surname search.
 // A unique instructor identity in recent OSU listings is required by the job.
 import { instructorMatches } from "./search-index.js";

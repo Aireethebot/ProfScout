@@ -1,4 +1,4 @@
-// #66 through the page. The Fulfills picker is a third way to start a search,
+// Tested through the page. The Fulfills picker is a third way to start a search,
 // after the query box and the subject dropdown, and all three now share one
 // request builder and one re-run path. Everything here is a request the page
 // really made, because the ways this breaks are all silent: an unknown
@@ -65,7 +65,7 @@ test("regression #66: picking a requirement browses it upstream", async (t) => {
   assert.match(page.location.search, /gen=GEN\+Theme/);
 });
 
-// #80 hoisted the listeners above the term request, so the picker is live in a
+// An earlier fix hoisted the listeners above the term request, so the picker is live in a
 // window where there is no term to search. An empty query fails the queue's
 // q.trim() guard, so without the requirement in that test the picker looks
 // functional, says nothing, and never runs.

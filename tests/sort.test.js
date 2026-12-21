@@ -66,7 +66,7 @@ test("a full or over-enrolled section has no seats left rather than negative one
   assert.equal(sortValue([overCap], "seats", TERM), 0);
 });
 
-// Regression, #63 with #67. "This section has seats" is one rule and it lives in
+// Regression. "This section has seats" is one rule and it lives in
 // seats.js. Reading seatsFor alone put a lab with 19 free at the top of the page
 // carrying its own chip saying nobody can register for it.
 test("seats behind a full partner do not count, and a package is worth its scarcest link", () => {
@@ -121,7 +121,7 @@ test("sections order by start time, earliest first", () => {
   assert.deepEqual(list.map((s) => s.classNumber), [1003, 1001, 1007], "the input is left alone");
 });
 
-// The point of #63: unknown is not zero anywhere else in this codebase, so it
+// The point of an earlier fix: unknown is not zero anywhere else in this codebase, so it
 // must not become zero here. A section nobody has seat counts for belongs behind
 // a section that is genuinely full, not tied with it.
 test("unknown seats sit behind no seats, not among them", () => {

@@ -61,7 +61,7 @@ function notes(host) {
   return host.querySelectorAll(".d-note").map((n) => n.textContent);
 }
 
-// #67. The pane carries the child side of a package, which the row deliberately
+// The pane carries the child side of a package, which the row deliberately
 // does not.
 
 test("#67: a lab lists what registering for it also registers you for", () => {
@@ -97,7 +97,7 @@ test("#67: a partner is named with its component when the results on screen carr
     "1013 is not in these results, so there is nothing to call it");
 });
 
-// #60. The pane gets the movement as a sentence, where the row gets a badge.
+// The pane gets the movement as a sentence, where the row gets a badge.
 
 test("#60: an open section's movement is one line, with the nights behind it", () => {
   const line = rowNamed(blockNamed(pane(section(1001)), "Seats"), "Trend");
@@ -115,7 +115,7 @@ test("#60: a full section's line counts the waitlist, never seats it does not ha
     "and the row above still reads full");
 });
 
-// #69. Ratings, once the separate course-code snapshot has landed.
+// Ratings, once the separate course-code snapshot has landed.
 
 test("#69: the rating spread is five segments, described for a screen reader", () => {
   const bar = pane(taught(1001, MWF, "9:00 AM", "9:55 AM", ["Diana Ikenberry Kline"])).querySelector(".spread");
@@ -144,7 +144,7 @@ test("#69: an instructor rated only for other courses is said to have none here"
 });
 
 test("#69: the figures lead with the rating and its count", () => {
-  // Read off the fixture rather than pinned to it: #63 gives Kline a difficulty
+  // Read off the fixture rather than pinned to it: an earlier fix gives Kline a difficulty
   // of her own, and a literal here reads as the pane regressing.
   const kline = RATINGS.professors.find((p) => p.lastName === "Kline");
   const figs = pane(taught(1001, MWF, "9:00 AM", "9:55 AM", ["Diana Ikenberry Kline"])).querySelector(".d-figs");
@@ -158,7 +158,7 @@ test("#69: the figures lead with the rating and its count", () => {
   );
 });
 
-// #65. The pane is where the codes get spelled out, and the badge is the same
+// The pane is where the codes get spelled out, and the badge is the same
 // chip the row uses. A second chip class here is what the merge was built to
 // avoid.
 test("#65: the pane spells out the attributes the row only badges", () => {
@@ -196,7 +196,7 @@ test("the Meets block reads the meeting, the room, the mode and the dates", () =
   ]);
 });
 
-// Regression, #82. Class 15613 meets Fr 11:10a in Celeste Lab and again Mo
+// Regression. Class 15613 meets Fr 11:10a in Celeste Lab and again Mo
 // 8:00a in Evans Lab, and the pane printed only the Friday half.
 test("regression #82: the Meets block reads every meeting a section holds", () => {
   const target = section(1001, {
@@ -239,7 +239,7 @@ test("the instructor's other sections come from the results, minus the thesis li
   ], "the section on screen is not listed against itself, and CSE 8999 is not teaching");
 });
 
-// #60 with #67, the two rules that gave opposite answers about one section. The
+// An earlier fix, the two rules that gave opposite answers about one section. The
 // list drops a section nobody can register for, the row refuses to badge it as
 // newly opened, and the pane is the one surface that says why. Every published
 // section in the fixture, so a drift in any of the three fails here rather than

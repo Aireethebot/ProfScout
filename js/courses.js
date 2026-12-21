@@ -1,3 +1,6 @@
+// In plain English: Loads the full course catalog (data/courses.json) the first time search or the planner needs it,
+// and answers "which courses match what you typed".
+//
 // The course index, used by search suggestions and the schedule generator.
 //
 // Loaded lazily. It is 177 KB gzipped and is only needed once someone opens

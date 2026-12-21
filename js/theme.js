@@ -1,3 +1,5 @@
+// In plain English: The light/dark/auto theme switch, remembered in this browser.
+//
 // Light, dark, or follow the system. The choice lives in localStorage and on
 // <html data-theme>; an inline script in <head> applies it before first paint.
 

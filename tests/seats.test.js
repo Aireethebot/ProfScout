@@ -70,16 +70,16 @@ test("seatsFor refuses a malformed row", () => {
   assert.equal(seats.seatsFor("1006", "1268"), null, "enrolled is not a number");
 });
 
-// Regression, #31. [0, 0, 1] is a section with no published capacity, often
+// Regression. [0, 0, 1] is a section with no published capacity, often
 // with someone already waiting. Rendering it as 0/0 reads as wide open.
 test("regression #31: a zero limit is unknown capacity, not an empty section", () => {
   assert.equal(seats.seatsFor("1004", "1268"), null);
 });
 
-// Regression, #23. The snapshot covers one term while the UI offers three.
+// Regression. The snapshot covers one term while the UI offers three.
 test("regression #23: a term that is not loaded reads as unknown, not as another term", async () => {
   // The original guard compared one snapshot's term against the requested one.
-  // Since #48 seats are keyed by term, so the guard is structural: a term with
+  // Since an earlier fix seats are keyed by term, so the guard is structural: a term with
   // nothing loaded has no map to read and cannot borrow another term's rows.
   const partial = await withSeats(["1268"], "?autumn-only");
   assert.equal(partial.seatsFor("1001", "1268").enrolled, 30, "the loaded term resolves");
@@ -100,7 +100,7 @@ test("regression #23: seatsFor returns null when no term was asked for", () => {
 });
 
 test("seatsTerm and seatsUpdated answer per term", () => {
-  // #48: Barrett freezes a term once it is over, so the dates genuinely differ.
+  // Barrett freezes a term once it is over, so the dates genuinely differ.
   // A single snapshot-wide date would stamp Autumn's freshness onto Spring.
   assert.equal(seats.seatsTerm("1268"), "1268");
   assert.equal(seats.seatsUpdated("1268"), "2026-08-18");
@@ -110,7 +110,7 @@ test("seatsTerm and seatsUpdated answer per term", () => {
 // tests/contract.test.js holds the shipped snapshot to this, but nothing held
 // the fixture to it, and the two halves are read by different functions: the
 // landing screen counts sections off the index while every row comes from the
-// term file. #58 puts that count on screen before the term file has landed.
+// term file. An earlier fix puts that count on screen before the term file has landed.
 test("the index counts the sections its term file actually holds", () => {
   assert.deepEqual(SEATS_INDEX.terms.map((t) => t.term).sort(), Object.keys(SEATS_TERMS).sort(),
     "the index and the term files have to be about the same terms");
@@ -136,7 +136,7 @@ test("a term the index does not list is settled, not pending", () => {
   assert.equal(seats.seatsFor("1001", "9999"), null);
 });
 
-// #67. Barrett's autoenroll column is what ProfScout pairs on, because OSU's own
+// Barrett's autoenroll column is what ProfScout pairs on, because OSU's own
 // API gives all 22 CSE 2221 sections the same autoEnrollSection1, which would
 // mean eleven lectures sharing one lab.
 test("linkedTo reads a package in both directions", () => {

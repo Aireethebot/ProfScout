@@ -1,3 +1,6 @@
+// In plain English: Seat counts per section (enrolled / limit / waitlist), from a snapshot of OSU's schedule site.
+// Also knows which lecture and lab must be taken together.
+//
 // Per-section seat counts from Barrett's schedule, snapshotted daily by
 // scripts/fetch-seats.mjs.
 //

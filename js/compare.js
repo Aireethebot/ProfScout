@@ -1,3 +1,6 @@
+// In plain English: The "Compare profs" table: every instructor for a course side by side (open seats, GPA,
+// rating, difficulty). It highlights the best in each column and lets you sort by any column.
+//
 // Side by side: every instructor teaching a course, on the numbers that decide
 // which section to take. Built from the same lookups the rows use, so nothing
 // here can disagree with the list under it.

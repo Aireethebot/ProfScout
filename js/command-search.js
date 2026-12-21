@@ -1,3 +1,6 @@
+// In plain English: The search box that opens with Ctrl+K. As you type it suggests courses and professors,
+// using an index built once so each keypress stays fast.
+
 import { loadCourses } from './courses.js';
 import { loadGrades, gradeNameKey } from './grades.js';
 import { loadRatings } from './ratings.js';

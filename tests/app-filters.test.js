@@ -88,7 +88,7 @@ test("the Hide full chip above the results drives the same filter as the rail", 
   restore();
 });
 
-// Regression, #78. Showing the hidden sections used to override the filters
+// Regression. Showing the hidden sections used to override the filters
 // instead of clearing them, which left the rail, the status line and the URL
 // describing a result set that was no longer on screen. Reloading the URL then
 // gave a different page than the one that produced it.
@@ -116,7 +116,7 @@ test("regression #78: showing the hidden sections clears the filters everywhere"
   restore();
 });
 
-// Regression, #62 with #78. The busy blocks live on their chips, and a chip is
+// Regression. The busy blocks live on their chips, and a chip is
 // not a form control, so els.filters.reset() cannot see one. Left out of
 // clearFilters the rail says nothing is filtered while every block is still in
 // force, and reloading the URL gives a different page than the one on screen.
@@ -144,7 +144,7 @@ test("regression #62: clearing the filters takes the busy blocks with them", asy
   restore();
 });
 
-// Regression, #77. The grid plots the primary pile only, so a note that counts
+// Regression. The grid plots the primary pile only, so a note that counts
 // the related pile there offers back sections the calendar will never draw.
 // Searching the exact code puts Software 1 in the primary pile and Software 2
 // in the related one; hiding online costs each of them one section.
@@ -186,7 +186,7 @@ test("regression #77: switching to the calendar drops what the grid cannot plot"
   restore();
 });
 
-// Regression, #68. The two flag checkboxes reach the filter rule through
+// Regression. The two flag checkboxes reach the filter rule through
 // readFilters and come back from a link through writeFilters, and nothing else
 // on the page reads them, so both boxes can be inert without a test objecting.
 // 1002 needs permission and 1003 is a graduate section, one flag each.
@@ -239,7 +239,7 @@ test("regression #68: only-undergraduate takes the graduate section off the page
 
 // The other half of the round trip. A rail that never reads the two keys back
 // shows both boxes clear over a page that is filtered anyway, which is the same
-// lie #78 fixed for the boxes above them.
+// lie fixed earlier for the boxes above them.
 test("regression #68: a link carrying both keys comes back with both boxes ticked", async (t) => {
   t.after(serveFlagged());
   const page = await mountApp({
@@ -255,7 +255,7 @@ test("regression #68: a link carrying both keys comes back with both boxes ticke
   assert.equal(page.el("#f-clear").hidden, false);
 });
 
-// Regression, #63. #f-sort sits outside <form id="filters">, so the only thing
+// Regression. #f-sort sits outside <form id="filters">, so the only thing
 // that puts a link's order back on it is writeFilters naming it. Left out, a
 // shared "Earliest start time" link paints in relevance order under a control
 // reading Relevance, and the link looks like it worked. The later class number

@@ -1,3 +1,5 @@
+// In plain English: The small line icons (search, filter, calendar...) drawn as inline SVG, so no icon files load.
+//
 // Small, local SVG set. No icon font, external script, or image requests.
 const paths = {
   search: ['M21 21l-4.5-4.5', 'M19 10.5a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0'],

@@ -1,3 +1,5 @@
+// In plain English: Reads how seat counts changed between snapshots, for notes like "opened" or "+3 seats".
+//
 // What moved overnight, from data/trend-{term}.json.
 //
 // The nightly seat job already fetches both sides of the diff and used to throw

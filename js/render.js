@@ -1,10 +1,13 @@
+// In plain English: Builds the main results list: one card per course, instructors grouped inside it, and one row
+// per section with its time, room and seats.
+//
 // Everything here builds DOM nodes rather than HTML strings. Course titles and
 // instructor names come from an external API, so they never get interpolated
 // into markup.
 //
 // Seat counts are deliberately absent. The search endpoint reports one
 // enrollment figure per course and repeats it onto every section, so rendering
-// it per section would tell students a full section is open. See #13.
+// it per section would tell students a full section is open.
 
 import { formatWhen, formatPlace, formatUnits, instructorsOf, distinctMeetings, attributeLabel, courseBadges, sectionBadges, sectionFlags, seatAge } from "./format.js";
 import { ratingFor } from "./ratings.js";
@@ -237,7 +240,7 @@ export function renderSection(section, term, { showInstructor = false } = {}) {
     // anyone is holding open. Never on a full row: seats and trend are two
     // fetches and can skew by a night, and 99 of the 248 sections that opened
     // on 2026-08-19 were full again the next night. Never on a row "hide full"
-    // drops either, since the seats it opened cannot be registered. #67.
+    // drops either, since the seats it opened cannot be registered.
     const opened = !seats.full && !unreachable(section.classNumber, term)
       ? openedOn(section.classNumber, term)
       : null;

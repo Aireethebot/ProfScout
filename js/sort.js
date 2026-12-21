@@ -1,3 +1,6 @@
+// In plain English: The "Sort by" options (rating, difficulty, seats, start time, GPA). It reorders what is already
+// on screen and never fetches anything.
+//
 // Ordering results that are already on screen. No DOM, no fetch, so the same
 // aggregate orders courses, instructor blocks and the sections inside them.
 
@@ -73,7 +76,7 @@ function freeSeats(classNumber, term) {
  *
  * "Has seats" is one rule, and it lives in seats.js. A lab with 19 free under a
  * full lecture used to sort to the top of the page carrying its own chip saying
- * nobody can register for it. #67.
+ * nobody can register for it.
  */
 function packageSeats(classNumber, term) {
   const own = freeSeats(classNumber, term);

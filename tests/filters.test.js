@@ -149,7 +149,7 @@ test("regression #62: a floor on start reads past the first meeting too", () => 
   assert.equal(applyFilters([reversed], filters({ from: "720" })).entries.length, 0);
 });
 
-// #62 and #82 answered this differently and #62's loop is the one that landed:
+// An earlier fix answered this differently and the original loop is the one that landed:
 // a meeting with no start is skipped whole, so its end is not read either.
 test("an end time with no start is not judged on time at all", () => {
   const dangling = entry("CHEM", "1110", "Lab", [section(6004, {
@@ -290,7 +290,7 @@ test("hideFull drops a full section and keeps one with no seat data", () => {
   assert.ok(kept.includes(5003) && kept.includes(5004), "unknown seats never fail the filter");
 });
 
-// Regression, #67. Barrett's autoenroll column says 1010 also puts you in
+// Regression. Barrett's autoenroll column says 1010 also puts you in
 // 1002, and 1002 is full, so nobody can take 1010's nineteen free seats.
 // Live equivalent in the 2026-08-20 snapshot: AEDECON 2005 lab 30779 reads
 // 17/20 while the lecture it enrolls you into, 30778, is 40/40.
@@ -315,7 +315,7 @@ test("a lecture is not full because one of its recitations is", () => {
   assert.deepEqual(entries[0].sections.map((s) => s.classNumber), [1001, 1012]);
 });
 
-// Regression, #67, the other direction. 1020 reads 44/46 and both recitations
+// Regression, the other direction. 1020 reads 44/46 and both recitations
 // that lead into it are 22/22, which is all 44 of its students, so there is no
 // way left to register. Live equivalent: MATH 1125 lecture 18027.
 test("regression #67: hideFull drops a lecture whose every way in is full", () => {

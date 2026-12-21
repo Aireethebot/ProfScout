@@ -155,7 +155,7 @@ main[hidden]{ display: none; }
 }
 
 /* Chart. Bars are a flex row so the whole thing stays responsive without
-   measuring anything in JS. #75 measured a year of them at 1458px against a
+   measuring anything in JS. Testing measured a year of them at 1458px against a
    1088px page, so the row scrolls and .card takes min-width: 0 to let it,
    instead of the whole document going sideways. */
 .chart {

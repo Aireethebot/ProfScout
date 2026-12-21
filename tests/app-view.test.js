@@ -1,4 +1,4 @@
-// Regression, #86. Collapsed to one column the detail pane covers the results
+// Regression. Collapsed to one column the detail pane covers the results
 // and the status line, so anything that replaces what is on screen has to hand
 // the column back. Neither of the two paths below reaches the one place that
 // already did it, showDetail's counterpart in clearSelection.

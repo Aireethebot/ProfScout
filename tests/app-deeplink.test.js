@@ -1,4 +1,4 @@
-// #64 through the page. tests/deeplink.test.js pins the pure rules; this is what
+// Tested through the page. tests/deeplink.test.js pins the pure rules; this is what
 // a student following a shared link actually gets: the section opens, a section
 // the filters hid is offered back, and Back closes the pane.
 //
@@ -97,7 +97,7 @@ test("a section the filters hid is offered back, and the offer clears the filter
   restore();
 });
 
-// Regression, #64 with #78. The popstate handler used to reset the deleted
+// Regression. The popstate handler used to reset the deleted
 // `showHidden`, which is a ReferenceError under module strict mode: Back threw
 // before it closed anything, and looked dead.
 test("regression #64: browser Back closes the pane rather than throwing", async () => {
@@ -195,7 +195,7 @@ test("regression #64: opening a section clears the last one and the note that mi
 // The pane's own Back button, which nothing else in the suite presses. Three
 // things have to happen at once: the link stops naming a section, the row it
 // named keeps its selection, and focus goes back to that row rather than to the
-// pane that is no longer on screen. #64 with #74.
+// pane that is no longer on screen.
 test("regression #64: the pane's Back button closes it, unnames the section and returns focus to its row", async (t) => {
   t.after(serve());
   const page = await followed(PAGE);

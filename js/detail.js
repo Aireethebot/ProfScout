@@ -1,3 +1,6 @@
+// In plain English: Builds the right-hand panel you see after clicking a section: grade history, ratings, seats,
+// room, and the Save button.
+//
 // The right pane. Nothing here fetches. The course codes it reads are the one
 // thing not already in memory when a section is selected, and app.js redraws
 // the body once they land.
@@ -165,7 +168,7 @@ function alsoTeaches(people, current, entries, term) {
   const found = [];
   for (const entry of entries) {
     // Every professor is nominally attached to a dozen independent-study and
-    // thesis listings. #17 keeps them out of results; they do not belong here
+    // thesis listings. An earlier fix keeps them out of results; they do not belong here
     // either, or they bury the actual teaching load.
     if (isIndividualStudy(entry)) continue;
     for (const section of entry.sections) {
@@ -544,7 +547,7 @@ export function renderDetail({ section, course, term, entries, formatDate, share
   }
   // Free seats a package puts out of reach are the ones "hide full" drops and
   // the row refuses to badge. The pane explains rather than hides, so it is the
-  // one place that says why. #67.
+  // one place that says why.
   if (unreachable(section.classNumber, term)) {
     seatBlock.append(el("p", "d-note", "This section cannot be registered: another section in its package is full."));
   }
@@ -560,7 +563,7 @@ export function renderDetail({ section, course, term, entries, formatDate, share
 
   const meets = block("Meets");
   // The [null] keeps a section with nothing scheduled printing Time to be
-  // announced. See #82.
+  // announced.
   const meetings = distinctMeetings(section);
   for (const meeting of meetings.length ? meetings : [null]) {
     meets.append(row("When", formatWhen(meeting)));

@@ -1,3 +1,6 @@
+// In plain English: The schedule planner's brain. Given the courses you want, it tries combinations of sections,
+// throws out ones that clash or break your limits, and ranks the rest by your priorities.
+//
 // Automatic schedule generation. This module owns no DOM and performs no
 // fetches: app.js supplies complete course entries and the snapshots already
 // loaded for the selected term.

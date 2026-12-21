@@ -56,7 +56,7 @@ test("groupByInstructor handles no sections at all", () => {
   assert.deepEqual(groupByInstructor(null), []);
 });
 
-// Regression, #15. The acceptance criterion was that no section may disappear,
+// Regression. The acceptance criterion was that no section may disappear,
 // and filing a co-taught section under each name would inflate the count the
 // other way.
 test("regression #15: grouping preserves the section count exactly", () => {
@@ -77,7 +77,7 @@ test("regression #15: grouping preserves the section count exactly", () => {
   assert.deepEqual(numbers, [1001, 1002, 1003, 1004, 1005, 1006]);
 });
 
-// Regression, #15. "Ivan C. Smith III" sorts under Smith, not under III.
+// Regression. "Ivan C. Smith III" sorts under Smith, not under III.
 test("regression #15: sorting skips generational suffixes", () => {
   const groups = groupByInstructor([
     taught(1001, MWF, "9:00 AM", "9:55 AM", ["Ann Taylor"]),
@@ -105,7 +105,7 @@ test("a co-taught key is alphabetical and sorts on its first name", () => {
   assert.deepEqual(groups.map((g) => g.key), ["Bob Roberts & Zoe Adams", "Ann Taylor"]);
 });
 
-// #63. Alphabetical is an ordering, not an answer. MATH 1151 returned 74
+// Alphabetical is an ordering, not an answer. MATH 1151 returned 74
 // sections on 2026-08-20, and the best rated instructor can sit anywhere in them.
 test("a sort key orders instructor blocks by their best rating", () => {
   const groups = groupByInstructor([
@@ -171,7 +171,7 @@ test("a seats or start sort leaves the lecture above its recitations", () => {
   assert.deepEqual(sortSections(sections).map((s) => s.classNumber), [1002, 1001, 1003]);
 });
 
-// #68. The strip is one primitive with one cap, and it is a column-2 extra like
+// The strip is one primitive with one cap, and it is a column-2 extra like
 // the section's own place line, so it lands ahead of the third column's cell.
 // Four flags are true here and the row shows the two that decide the most.
 test("the row carries the first two flags and the pane takes the rest", () => {
@@ -190,7 +190,7 @@ test("the row carries the first two flags and the pane takes the rest", () => {
   );
 });
 
-// Regression, #82. Class 15613 meets Fr 11:10a in CE 310 and again Mo 8:00a in
+// Regression. Class 15613 meets Fr 11:10a in CE 310 and again Mo 8:00a in
 // EL 2002, and the row named only the Friday half.
 test("regression #82: a second meeting gets its own line on the row", () => {
   setupDom();
@@ -226,7 +226,7 @@ test("regression #82: a pattern repeated per room label is one line", () => {
   assert.equal(li.querySelectorAll(".section-also").length, 0);
 });
 
-// #65 feeding #68's strip. A fee and an honors marking are chips of the same
+// An earlier fix feeding the original strip. A fee and an honors marking are chips of the same
 // kind as a flag, so they share the strip and the cap rather than running a
 // second identical set inline on the time line in a second colour.
 test("a section's own attributes are chips in the same strip", () => {
@@ -245,7 +245,7 @@ test("a section's own attributes are chips in the same strip", () => {
   assert.deepEqual(blocked.querySelectorAll(".flags .flag").map((chip) => chip.dataset.flag), ["consent", "career"]);
 });
 
-// #65. ART 3009 declares nothing at the course level and carries the credit on
+// ART 3009 declares nothing at the course level and carries the credit on
 // every section, so without the fallback its header says nothing at all.
 test("a course header badges the GE all of its sections agree on", () => {
   setupDom();
@@ -316,7 +316,7 @@ test("a linked section can force a large course open", () => {
   assert.equal(rendered.querySelectorAll(".section").length, COURSE_COLLAPSE_AT);
 });
 
-// Regression, #60 with #67. 1010 is a lab with 5 of 24 taken that went full to
+// Regression. 1010 is a lab with 5 of 24 taken that went full to
 // open overnight, and 1002, the lecture it auto-enrolls you into, is 40/40. The
 // seats it opened cannot be registered, and "hide full" already drops the row
 // for that reason, so the badge cannot say otherwise. 1012's lecture is open.

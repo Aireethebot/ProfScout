@@ -1,3 +1,6 @@
+// In plain English: Loads past grade distributions (from an OSU public records request) and looks up the
+// average GPA an instructor gave in a specific course.
+//
 // Historical instructor/course outcomes from OSU's November 2026 records
 // release. The global name index and per-subject archives load only on opening
 // a section. See scripts/import-grade-records.py and docs/osu-grades.md.

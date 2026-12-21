@@ -1,3 +1,5 @@
+// In plain English: Small helpers that turn raw API data into text people read, like "TuTh 9:10a-10:05a" or "2d ago".
+//
 // Turning API shapes into things a student reads at a glance.
 
 import { RESULT_CAP } from "./api.js";
@@ -52,7 +54,7 @@ export function buildingOf(meeting) {
 /**
  * OSU never writes "online" in the mode, which only ever reads "In Person",
  * "Distance Learning", "Hybrid Delivery" or "Distance Enhanced". The literal
- * ONLINE goes where the building name would be. See #84.
+ * ONLINE goes where the building name would be.
  */
 export function isOnlineMeeting(meeting) {
   return buildingOf(meeting).trim().toUpperCase() === "ONLINE";
@@ -164,7 +166,7 @@ export function instructorsOf(section) {
  * CHEM 8893 class 24426 with eight that describe one.
  *
  * The room half of the key is buildingOf(), so two meetings that would print
- * the same line are one meeting. See #84.
+ * the same line are one meeting.
  */
 export function distinctMeetings(section) {
   const seen = new Set();

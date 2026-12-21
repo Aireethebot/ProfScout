@@ -254,7 +254,7 @@ async function main() {
   console.log(`checking ${ids.length} instructors for a photo`);
 
   // mapLimit runs on Promise.all, so a worker that throws rejects the whole sweep,
-  // which is how one bad subject once cost a night's seats (#93). An id whose check
+  // which is how one bad subject once cost a night's seats. An id whose check
   // fails is recorded as unknown rather than as an answer: it costs that person a
   // photo for a week, and the rate is gated below.
   const verdicts = await mapLimit(ids, CONCURRENCY, (id) => hasPhoto(id).catch(() => null));

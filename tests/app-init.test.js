@@ -1,4 +1,4 @@
-// #80: init() registers the search handlers before it waits on the term list,
+// init() registers the search handlers before it waits on the term list,
 // and a search asked for in that window is held and replayed once the list
 // lands, rather than eaten by the browser.
 //

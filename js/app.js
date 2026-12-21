@@ -1,3 +1,7 @@
+// In plain English: The conductor. It wires every other file together: the search box, filters, list, calendar,
+// schedule and planner. When you click or type, this file decides what runs and what gets redrawn.
+// It also keeps the address bar in sync, so any screen can be shared as a link.
+
 import { scheduleToIcs, downloadIcs } from "./ics.js";
 import { mountThemeToggle } from "./theme.js";
 import { fetchTerms, defaultTerm, searchAllPages, GEN_CATEGORIES, ApiError } from "./api.js";
@@ -1111,7 +1115,7 @@ function restoreSearch(entry) {
 /**
  * The landing screen. Everything here comes from snapshots already in memory,
  * so it costs no extra request and never delays first paint. It also does not
- * touch the course index, which #36 made lazy on purpose.
+ * touch the course index, which an earlier fix made lazy on purpose.
  */
 function showWelcome(term) {
   els.welcome.hidden = false;
@@ -1194,7 +1198,7 @@ async function runSearch(search) {
   // them. The empty-query and error paths below never reach paint().
   els.app.dataset.view = "results";
   if (!term) {
-    // Reachable since #80 moved the listeners above the term request. Hold the
+    // Reachable since an earlier fix moved the listeners above the term request. Hold the
     // call for init to run rather than search without a term.
     if (termsError) setStatus(termsError, "error");
     else if (q.trim() || gen) {
@@ -1243,7 +1247,7 @@ async function runSearch(search) {
     const [{ courses, totalItems, pagesFetched, pagesFailed }] = await Promise.all([
       searchAllPages({ q, term, genCategory: gen }),
       loadRatings().catch(() => null),
-      // Seats are per term since #48, so this term's snapshot has to be in hand
+      // Seats are per term since an earlier fix, so this term's snapshot has to be in hand
       // before the paint, or the first view after a switch shows none.
       loadSeats(term).catch(() => null),
       loadTrend(term),
@@ -1334,11 +1338,11 @@ function markSources(term) {
   els.filters.ratedOnly.disabled = ratings;
   els.filters.hideFull.disabled = seats;
   // hideConsent and undergradOnly are absent on purpose: both read fields the
-  // search response itself carries, so there is no snapshot to lose. #68.
+  // search response itself carries, so there is no snapshot to lose.
 
   // The orders read the same two snapshots the filters do. Left on, a sort with
   // nothing to read leaves the page in relevance order and blames every section
-  // on screen for being unplaceable. #63.
+  // on screen for being unplaceable.
   const dead = { ratings, seats, grades: gradesFailed() };
   for (const option of els.sort.options) option.disabled = Boolean(dead[SORT_SOURCE[option.value]]);
   if (dead[SORT_SOURCE[state.filters.sort]]) {
@@ -1405,7 +1409,7 @@ function paint(term = els.term.value) {
     showSortNote([], sortKey(), term);
     // The term change started a search, and that search owns the status line
     // until it answers. Blanking it left an empty page saying nothing at all,
-    // with the query still in the box and aria-busy still on. #89 #71.
+    // with the query still in the box and aria-busy still on.
     if (!searching) setStatus("");
     return;
   }
@@ -1418,7 +1422,7 @@ function paint(term = els.term.value) {
   const related = sortEntries(r.entries, sort, term);
   // Primary only: the related pile is a collapsed <details> whose sections are
   // not built until it is opened, so counting it put a number beside the status
-  // line bigger than the page's own total. #63.
+  // line bigger than the page's own total.
   showSortNote(primary, sort, term);
   const { hiddenSections, hiddenCourses } = hiddenFor(state.view, p, r);
   // A link's section is opened once and says so if it cannot be. A section the
@@ -1585,7 +1589,7 @@ async function init() {
   els.term.disabled = true;
 
   // Before the network, not after: a shared link's filters and the day chips'
-  // spoken state must not wait on the term service, which #38 measured
+  // spoken state must not wait on the term service, which testing measured
   // leaving all five chips announcing as "Mo" when it failed.
   restoreFilters(decodeUrl(params).filters);
 
@@ -1617,7 +1621,7 @@ async function init() {
   pendingClass = classFromParams(params);
 
   // Listeners go on before the network: with no submit handler registered yet,
-  // Enter is a plain browser navigation that eats the query, which is what #80
+  // Enter is a plain browser navigation that eats the query, which is what an earlier fix
   // measured.
   els.gen.addEventListener("change", () => {
     selectView("list");

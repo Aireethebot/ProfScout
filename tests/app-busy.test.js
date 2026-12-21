@@ -1,4 +1,4 @@
-// #62 through the page. tests/filters.test.js pins the overlap rule and
+// Tested through the page. tests/filters.test.js pins the overlap rule and
 // tests/app-filters.test.js pins that clearing takes the blocks with it; this is
 // the rest of the control, which is where the whole feature lives: the URL that
 // brings a block back, the chip that takes one off, and the Add button's guard.

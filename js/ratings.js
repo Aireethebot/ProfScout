@@ -1,3 +1,6 @@
+// In plain English: Loads RateMyProfessors ratings (saved ahead of time, since the browser can't ask RMP directly)
+// and matches them to instructor names.
+//
 // RateMyProfessors ratings, joined onto instructor names.
 //
 // The snapshot is built nightly by scripts/fetch-ratings.mjs because RMP sends

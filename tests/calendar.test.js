@@ -21,7 +21,7 @@ const shared = () => [
   ]),
 ];
 
-// Regression, #33. Slicing one column three ways is unreadable, and the point
+// Regression. Slicing one column three ways is unreadable, and the point
 // of the view is comparing the instructors in that hour.
 test("regression #33: sections sharing a day pattern and time collapse into one slot", () => {
   const { slots, unscheduled } = buildSlots(shared(), TERM);
@@ -113,7 +113,7 @@ test("a meeting with no day of the week cannot be placed on the grid", () => {
   assert.equal(unscheduled.length, 0, "the section is on the grid, so it is not also listed as unscheduled");
 });
 
-// Regression, #82. Class 15671 in Autumn 2026 meets Tu 8:00a-10:55a in CE 310
+// Regression. Class 15671 in Autumn 2026 meets Tu 8:00a-10:55a in CE 310
 // and again Th 4:10p-5:05p in MP 1040, and only the Tuesday half was drawn.
 test("regression #82: every meeting of a section gets its own slot", () => {
   const entries = [
@@ -135,7 +135,7 @@ test("regression #82: every meeting of a section gets its own slot", () => {
   assert.equal(unscheduled.length, 0);
 });
 
-// Regression, #82. MUSIC 2203.04 section 19215 meets MoWeFr 4:10p-5:05p in two
+// Regression. MUSIC 2203.04 section 19215 meets MoWeFr 4:10p-5:05p in two
 // Weigel rooms at once, which is two meetings for one block on the grid.
 test("regression #82: a section meeting twice in the same hour is listed once", () => {
   const entries = [
@@ -182,7 +182,7 @@ test("buildSlots handles an empty result set", () => {
 // of buildSlots.
 const at = (start, end) => ({ id: `${start}|${end}`, days: ["wednesday"], start, end, items: [] });
 
-// Regression, #83. Both blocks were drawn full width, so the later one covered
+// Regression. Both blocks were drawn full width, so the later one covered
 // the earlier one and took its clicks.
 test("regression #83: overlapping slots go into separate columns", () => {
   const laid = layOutDay([at(760, 815), at(765, 845)]);

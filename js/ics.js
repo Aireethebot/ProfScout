@@ -1,3 +1,6 @@
+// In plain English: Builds the .ics file for "Add to calendar", so your schedule opens in Google, Apple or Outlook
+// calendar. It skips days with no classes, like spring break.
+//
 // Export a schedule as an .ics file: one weekly repeating event per meeting,
 // from the meeting's first day to its last. Opens in Google Calendar, Apple
 // Calendar and Outlook.

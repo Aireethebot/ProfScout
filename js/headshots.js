@@ -1,3 +1,5 @@
+// In plain English: Decides which instructors have a real OSU photo, so the page shows a photo or their initials.
+//
 // Instructor photos from opic.osu.edu, keyed on the name.N in their OSU address.
 //
 // Only ids the snapshot lists get an <img>. An id with no photo 302s to a generic
