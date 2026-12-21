@@ -201,19 +201,23 @@
           <button type="button" id="view-schedule" aria-pressed="false">Schedule <span id="schedule-count">0</span></button>
           <button type="button" id="view-plan" aria-pressed="false">Plan</button>
         </div>
+        <label class="quick-full"><input type="checkbox" id="quick-full"><span>Hide full</span></label>
       </div>
 
       <p class="status" id="status" role="status" aria-live="polite" aria-atomic="true"></p>
 
       <div class="results" id="results" role="region" aria-label="Search results" tabindex="-1"></div>
 
-      <section class="welcome" id="welcome" hidden>
-        <div class="welcome-intro"><span class="welcome-symbol" aria-hidden="true">f.</span><h2>Good classes.<br>Better decisions.</h2><p>Professors, grades, and open seats. One search.</p><div class="quick-courses"><button type="button" data-q="CSE 2221">CSE 2221 <span aria-hidden="true">↗</span></button><button type="button" data-q="MATH 1151">MATH 1151 <span aria-hidden="true">↗</span></button><button type="button" data-q="ENGLISH 1110">ENGLISH 1110 <span aria-hidden="true">↗</span></button></div><button type="button" class="welcome-plan" id="welcome-plan"><strong>Plan a schedule</strong> <span>Pick your courses and get conflict-free schedules, ranked.</span></button></div>
+      <section class="welcome" id="welcome">
+        <div class="welcome-intro"><span class="welcome-symbol" aria-hidden="true">p.</span><h2>Good classes.<br>Better decisions.</h2><p>Professors, grades, and open seats. One search.</p><div class="quick-courses"><button type="button" data-q="CSE 2221">CSE 2221 <span aria-hidden="true">↗</span></button><button type="button" data-q="MATH 1151">MATH 1151 <span aria-hidden="true">↗</span></button><button type="button" data-q="ENGLISH 1110">ENGLISH 1110 <span aria-hidden="true">↗</span></button></div><button type="button" class="welcome-plan" id="welcome-plan"><strong>Plan a schedule</strong> <span>Pick your courses and get conflict-free schedules, ranked.</span></button><button type="button" class="welcome-plan welcome-saved" id="welcome-saved" hidden><strong>My schedule</strong> <span id="welcome-saved-note"></span></button></div>
         <p class="w-stats" id="w-stats"></p>
-        <h2 class="w-head">Student favorites</h2>
+        <h2 class="w-head" id="w-head" hidden>Student favorites</h2>
         <p class="w-sub" id="w-sub"></p>
         <ul class="w-list" id="w-list"></ul>
       </section>
+      <!-- The intro is static, so it paints at once instead of waiting for data.
+           A link that opens a search, schedule or plan never shows it. -->
+      <script>if (/[?&](q|gen|plan|view|class|person)=/.test(location.search)) document.getElementById("welcome").hidden = true;</script>
     </main>
 
     <aside class="detail" id="detail" aria-label="Section detail" tabindex="-1">

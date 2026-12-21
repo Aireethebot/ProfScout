@@ -847,7 +847,37 @@ function toggleGeneratorPin(pkg) {
   runGenerator(generator.preferences);
 }
 
+// The planner's courses, limits and pins survive a reload, one set per term.
+const PLANNER_KEY = (term) => `profscout.planner.${term}`;
+let plannerTerm = "";
+
+function loadPlanner(term) {
+  plannerTerm = term;
+  let saved = null;
+  try { saved = JSON.parse(globalThis.localStorage?.getItem(PLANNER_KEY(term)) ?? "null"); } catch { saved = null; }
+  const fresh = { earliest: "", latest: "", excludeFull: true,
+    allowedModes: [...INSTRUCTION_MODES], weights: { ...DEFAULT_GENERATOR_WEIGHTS } };
+  const prefs = saved?.preferences && typeof saved.preferences === "object" ? saved.preferences : {};
+  generator.desired = Array.isArray(saved?.desired) ? saved.desired.filter((c) => c && typeof c === "object" && c.key) : [];
+  generator.preferences = { ...fresh, ...prefs, weights: { ...fresh.weights, ...(prefs.weights ?? {}) },
+    allowedModes: Array.isArray(prefs.allowedModes) ? prefs.allowedModes : fresh.allowedModes };
+  generator.pins = saved?.pins && typeof saved.pins === "object" ? saved.pins : {};
+  generator.results = [];
+  generator.phase = "idle";
+  generator.note = "";
+}
+
+function savePlanner(term) {
+  try {
+    globalThis.localStorage?.setItem(PLANNER_KEY(term), JSON.stringify({
+      desired: generator.desired, preferences: generator.preferences, pins: generator.pins,
+    }));
+  } catch { /* private mode or full storage: the planner still works for this visit */ }
+}
+
 function paintGenerator(term = els.term.value) {
+  if (term && term !== plannerTerm) loadPlanner(term);
+  else if (term) savePlanner(term);
   state.view = "generator";
   els.welcome.hidden = true;
   els.results.replaceChildren(renderGenerator({
@@ -1094,6 +1124,11 @@ function showWelcome(term) {
     ? "50+ reviews each · availability varies by term"
     : "";
 
+  document.querySelector("#w-head").hidden = !best.length;
+  // Saved sections are a tap away from the landing screen, not only after a search.
+  const saved = scheduleIds(schedule, term).length;
+  document.querySelector("#welcome-saved").hidden = !saved;
+  document.querySelector("#welcome-saved-note").textContent = `${saved} saved section${saved === 1 ? "" : "s"} for ${termName(term)}`;
   els.wList.replaceChildren(
     ...best.map((person) => {
       const name = `${person.firstName} ${person.lastName}`;
@@ -1326,6 +1361,11 @@ function hiddenNote(text, offer, extra = "") {
 /** Re-render from the last search. Filters never refetch. */
 function paint(term = els.term.value) {
   markSources(term);
+  // The one-tap chip above the results mirrors "Hide full sections" in Filters.
+  const quick = document.querySelector("#quick-full");
+  quick.checked = els.filters.hideFull.checked;
+  quick.disabled = els.filters.hideFull.disabled;
+  document.querySelector(".quick-full").hidden = state.view === "schedule" || state.view === "generator";
   els.scheduleCount.textContent = String(scheduleIds(schedule, term).length);
   if (state.view === "schedule") { paintSchedule(term); return; }
   if (state.view === "generator") { paintGenerator(term); return; }
@@ -1576,6 +1616,7 @@ async function init() {
   els.viewList.addEventListener("click", () => setView("list"));
   els.viewPlan.addEventListener("click", () => setView("generator"));
   // The landing screen hides the view tabs, so it carries its own way in.
+  document.querySelector("#welcome-saved").addEventListener("click", () => setView("schedule"));
   els.welcomePlan.addEventListener("click", () => {
     setView("generator");
     (els.results.querySelector("#gen-course") ?? els.results).focus();
@@ -1604,6 +1645,13 @@ async function init() {
   });
 
   els.busyAdd.addEventListener("click", addBusy);
+
+  document.querySelector("#quick-full").addEventListener("change", (event) => {
+    els.filters.hideFull.checked = event.target.checked;
+    captureFilters();
+    syncUrl();
+    paint();
+  });
 
   // Enter in a busy field adds. Making Add a submit button would do this for
   // free, but it would also make it the default button for the whole rail.

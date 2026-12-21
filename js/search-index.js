@@ -6,11 +6,18 @@ export const normalizeSearch = (value) => String(value ?? '').normalize('NFKD')
 function closeWord(a, b) {
   if (a === b || b.startsWith(a)) return true;
   if (a.length < 4 || Math.abs(a.length - b.length) > 1) return false;
-  // One edit or one adjacent transposition, bounded by word length.
+  // One edit or one adjacent transposition, bounded by word length. Plain loops:
+  // this runs for every word of every label that missed the cheap checks.
   if (a.length === b.length) {
-    const different = [...a].map((c, i) => c === b[i] ? -1 : i).filter((i) => i >= 0);
-    return different.length === 1 || (different.length === 2 && different[1] === different[0] + 1
-      && a[different[0]] === b[different[1]] && a[different[1]] === b[different[0]]);
+    let first = -1;
+    let second = -1;
+    for (let i = 0; i < a.length; i++) {
+      if (a[i] === b[i]) continue;
+      if (first < 0) first = i;
+      else if (second < 0) second = i;
+      else return false;
+    }
+    return second < 0 || (second === first + 1 && a[first] === b[second] && a[second] === b[first]);
   }
   const short = a.length < b.length ? a : b;
   const long = a.length < b.length ? b : a;
@@ -19,26 +26,62 @@ function closeWord(a, b) {
   return short.slice(i) === long.slice(i + 1);
 }
 
-export function searchScore(query, label, extra = '') {
-  const q = normalizeSearch(query);
-  const name = normalizeSearch(label);
-  if (!q) return 0;
-  if (name === q || name.replaceAll(' ', '') === q.replaceAll(' ', '')) return 1000;
-  if (/^[a-z]+\d/.test(q.replaceAll(' ', '')) && name.replaceAll(' ', '').startsWith(q.replaceAll(' ', ''))) return 825;
+/**
+ * Normalise every label once, so a keystroke only compares strings. The palette
+ * holds about 12,000 courses and people; normalising all of them on every key
+ * cost 0.2 to 1.3 s a keystroke on a slow phone.
+ */
+export function indexChoices(choices) {
+  return choices.map((choice) => {
+    const name = normalizeSearch(choice.label);
+    return { choice, name, flat: name.replaceAll(' ', ''), words: `${name} ${normalizeSearch(choice.extra)}`.split(' ') };
+  });
+}
+
+/** Everything about the query that doesn't depend on the label, worked out once. */
+function prepareQuery(q) {
+  const flat = q.replaceAll(' ', '');
+  return { q, flat, code: /^[a-z]+\d/.test(flat), tokens: q.split(' ') };
+}
+
+function scoreIndexed(query, item, fuzzy = true) {
+  const { q, flat: qFlat, code, tokens } = query;
+  const { name, flat, words } = item;
+  if (name === q || flat === qFlat) return 1000;
+  if (code && flat.startsWith(qFlat)) return 825;
   if (name.startsWith(q)) return 850 - name.length / 100;
-  const words = `${name} ${normalizeSearch(extra)}`.split(' ');
-  const tokens = q.split(' ');
   if (tokens.every((token) => words.some((word) => word.startsWith(token)))) return 650 - name.length / 100;
-  if (tokens.every((token) => words.some((word) => closeWord(token, word)))) return 350 - name.length / 100;
+  if (fuzzy && tokens.every((token) => words.some((word) => closeWord(token, word)))) return 350 - name.length / 100;
   return 0;
 }
 
+export function searchScore(query, label, extra = '') {
+  const q = normalizeSearch(query);
+  if (!q) return 0;
+  return scoreIndexed(prepareQuery(q), indexChoices([{ label, extra }])[0]);
+}
+
+/** Best matches first. Takes raw choices or the output of indexChoices. */
 export function searchChoices(query, choices, limit = 9) {
-  if (!normalizeSearch(query)) return [];
-  return choices.map((choice) => ({ ...choice, score: searchScore(query, choice.label, choice.extra) }))
-    .filter((choice) => choice.score > 0)
-    .sort((a, b) => b.score - a.score || a.label.localeCompare(b.label))
-    .slice(0, limit);
+  const normal = normalizeSearch(query);
+  if (!normal) return [];
+  const q = prepareQuery(normal);
+  const indexed = choices.length && 'choice' in choices[0] && 'words' in choices[0] ? choices : indexChoices(choices);
+  // Typo matches score 350 at most, below every exact or prefix match (650 and
+  // up). When those already fill the list, the typo pass can't change it.
+  let hits = [];
+  for (const item of indexed) {
+    const score = scoreIndexed(q, item, false);
+    if (score > 0) hits.push({ ...item.choice, score });
+  }
+  if (hits.length < limit) {
+    hits = [];
+    for (const item of indexed) {
+      const score = scoreIndexed(q, item);
+      if (score > 0) hits.push({ ...item.choice, score });
+    }
+  }
+  return hits.sort((a, b) => b.score - a.score || a.label.localeCompare(b.label)).slice(0, limit);
 }
 
 export function instructorMatches(name, query) {

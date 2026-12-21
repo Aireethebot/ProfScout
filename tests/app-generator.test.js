@@ -85,6 +85,28 @@ test("the schedule view generates and adopts a ranked multi-course schedule", as
   assert.match(page.el("#status").textContent, /Using generated schedule with 2 courses/);
 });
 
+test("the builder's courses come back after a reload", async (t) => {
+  t.after(serve());
+  const before = globalThis.localStorage;
+  const store = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  };
+  t.after(() => { globalThis.localStorage = before; });
+
+  const first = await mountApp({ url: "https://aireethebot.github.io/ProfScout/?view=generator" });
+  await until(() => first.el("#gen-course"), "the builder");
+  first.el("#gen-course").value = "CSE 2221";
+  fire(first.el(".gen-add"), "submit");
+  await until(() => first.all(".gen-course-chip").length === 1, "CSE 2221 to be added");
+
+  const again = await mountApp({ url: "https://aireethebot.github.io/ProfScout/?view=generator" });
+  await until(() => again.all(".gen-course-chip").length === 1, "the saved course after reload");
+  assert.match(again.el(".gen-course-chip").textContent, /CSE 2221/);
+});
+
 test("an unsuffixed course can select any decimal version, including asynchronous online sections", async (t) => {
   t.after(serve());
   const page = await mountApp();

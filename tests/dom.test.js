@@ -44,7 +44,7 @@ test("a search driven through the harness renders the sections it fetched", asyn
 
   assert.deepEqual(rows(page), ["1001", "1002"]);
   assert.match(page.el("#status").textContent, /1 course, 2 sections in Autumn 2026/);
-  assert.equal(page.el("#welcome").hidden, true);
+  assert.equal(page.el("#w-head").hidden, true);
   restore();
 });
 
@@ -125,7 +125,7 @@ test("the parser picks the controls up from index.html rather than a list", asyn
   assert.equal(page.all("#f-days .f-day").length, 5);
   assert.equal(page.el("#filters").hideFull.checked, false);
   assert.equal(page.el("#term").disabled, true);
-  assert.equal(page.el("#welcome").hidden, true);
+  assert.equal(page.el("#w-head").hidden, true);
 });
 
 // The reason the harness parses instead of listing. 62, 63, 66 and 68 each add a

@@ -70,6 +70,24 @@ test("the filters take three of the four sections off the page", async () => {
   restore();
 });
 
+test("the Hide full chip above the results drives the same filter as the rail", async () => {
+  const restore = serve();
+  const page = await painted();
+  const chip = page.el("#quick-full");
+  chip.checked = true;
+  fire(chip, "change");
+
+  assert.equal(page.el("#f-full").checked, true, "the rail checkbox follows the chip");
+  assert.equal(rows(page), 2, "both full sections are gone");
+  assert.match(page.location.search, /hideFull=1/);
+
+  page.el("#f-full").checked = false;
+  fire(page.el("#filters"), "change");
+  assert.equal(page.el("#quick-full").checked, false, "the chip follows the rail");
+  assert.equal(rows(page), 4);
+  restore();
+});
+
 // Regression, #78. Showing the hidden sections used to override the filters
 // instead of clearing them, which left the rail, the status line and the URL
 // describing a result set that was no longer on screen. Reloading the URL then

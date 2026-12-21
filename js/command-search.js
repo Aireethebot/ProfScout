@@ -4,7 +4,7 @@ import { loadRatings } from './ratings.js';
 import { loadHeadshots, faceFor, initials } from './headshots.js';
 import { searchAllPages } from './api.js';
 import { instructorsOf } from './format.js';
-import { searchChoices, searchScore } from './search-index.js';
+import { indexChoices, searchChoices, searchScore } from './search-index.js';
 import { icon } from './icons.js';
 import { loadInstructorAssignments, recoveredPeople } from './instructors.js';
 
@@ -19,6 +19,9 @@ export function initCommandSearch() {
   const options = document.querySelector('#search-options');
   const feedback = document.querySelector('#search-feedback');
   const people = new Map();
+  // Each person's search fields, kept in step with `people` one entry at a time.
+  const peopleIndex = new Map();
+  let peopleVersion = 0;
   let catalog = null, prepared = null, preparing = false, active = -1, current = [], generation = 0, timer = 0;
   let returnFocus = launch, closing = false, navigated = false;
 
@@ -42,9 +45,12 @@ export function initCommandSearch() {
     const key = gradeNameKey(person.name);
     if (!key) return;
     const old = people.get(key);
-    people.set(key, { ...old, kind: 'person', label: person.name,
+    peopleVersion += 1;
+    const entry = { ...old, kind: 'person', label: person.name,
       extra: person.department ?? old?.extra ?? '', email: person.email ?? old?.email,
-      detail: person.department || source || old?.detail || 'Professor' });
+      detail: person.department || source || old?.detail || 'Professor' };
+    people.set(key, entry);
+    peopleIndex.set(key, indexChoices([entry])[0]);
   }
 
   async function prepare() {
@@ -68,23 +74,42 @@ export function initCommandSearch() {
         prepared = null;
         feedback.textContent = 'Some suggestions are unavailable. You can still search.';
       } else feedback.textContent = '';
+      // Build the search index now, while nobody is typing, not on the first key.
+      indexed();
       if (dialog.open) render();
     });
     return prepared;
   }
 
-  function choices() {
-    const courses = [];
-    for (const subject of catalog?.terms?.[term.value]?.subjects ?? []) {
-      for (const [number, title] of subject.courses ?? []) courses.push({ kind: 'course',
-        label: `${subject.code} ${number}`, extra: `${title} ${subject.name}`, detail: title });
+  // Courses are indexed once per term. People are indexed as they arrive, so a
+  // lookup that adds three professors doesn't re-index 12,000 labels.
+  let courseIndex = null;
+  let courseKey = '';
+  let merged = null;
+  let mergedKey = '';
+  function indexed() {
+    const key = `${term.value}|${catalog ? 1 : 0}`;
+    if (!courseIndex || key !== courseKey) {
+      const courses = [];
+      for (const subject of catalog?.terms?.[term.value]?.subjects ?? []) {
+        for (const [number, title] of subject.courses ?? []) courses.push({ kind: 'course',
+          label: `${subject.code} ${number}`, extra: `${title} ${subject.name}`, detail: title });
+      }
+      courseIndex = indexChoices(courses);
+      courseKey = key;
     }
-    const suggestions = new Map(people);
-    for (const person of recoveredPeople(term.value)) {
-      suggestions.set(gradeNameKey(person.name), { kind: 'person', label: person.name,
-        email: person.email, detail: 'OSU surname match this term' });
+    const recovered = recoveredPeople(term.value);
+    const allKey = `${key}|${peopleVersion}|${recovered.length}`;
+    if (!merged || allKey !== mergedKey) {
+      const persons = new Map(peopleIndex);
+      for (const person of recovered) {
+        persons.set(gradeNameKey(person.name), indexChoices([{ kind: 'person', label: person.name,
+          email: person.email, detail: 'OSU surname match this term' }])[0]);
+      }
+      merged = courseIndex.concat([...persons.values()]);
+      mergedKey = allKey;
     }
-    return [...courses, ...suggestions.values()];
+    return merged;
   }
 
   function setActive(index) {
@@ -108,7 +133,7 @@ export function initCommandSearch() {
   function render(preserveSelection = false) {
     const selected = preserveSelection && navigated ? current[active] : null;
     const q = input.value.trim();
-    current = q ? searchChoices(q, choices()) : [
+    current = q ? searchChoices(q, indexed()) : [
       { kind: 'course', label: 'CSE 2221', detail: 'Software I: Software Components' },
       { kind: 'course', label: 'MATH 1151', detail: 'Calculus I' },
       { kind: 'course', label: 'ENGLISH 1110', detail: 'First-Year English Composition' },

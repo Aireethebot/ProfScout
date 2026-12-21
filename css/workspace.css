@@ -44,7 +44,12 @@ kbd { border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 5p
 .rail-toggle[aria-expanded="true"] { background: var(--sunk); border-color: var(--field); color: var(--ink); }
 .centre { grid-column: 1; grid-row: 2; padding: 28px 40px 60px; }
 .results, .view-bar, .status { max-width: 1060px; margin-left: auto; margin-right: auto; }
-.view-bar { margin-bottom: 22px; }
+.view-bar { margin-bottom: 22px; align-items: center; gap: 10px; flex-wrap: wrap; }
+.quick-full { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; padding: 7px 12px; border: 1px solid var(--rule); border-radius: 999px; font: 500 12px var(--body); color: var(--mute); cursor: pointer; user-select: none; }
+.quick-full:has(input:checked) { color: var(--ink); border-color: var(--scarlet); background: var(--scarlet-soft); }
+.quick-full:has(input:disabled) { opacity: 0.5; cursor: default; }
+.quick-full input { accent-color: var(--scarlet); margin: 0; }
+.quick-full[hidden] { display: none; }
 .view-toggle { display: flex; gap: 4px; border: 0; background: var(--sunk); padding: 4px; border-radius: 10px; }
 .view-toggle button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 0; background: transparent; color: var(--mute); font: 500 12px var(--body); padding: 7px 12px; border-radius: 7px; }
 .view-toggle button.is-on { background: var(--paper); color: var(--ink); box-shadow: 0 1px 4px #0000000b; }
@@ -180,6 +185,8 @@ kbd { border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 5p
 .welcome-plan { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; margin-top: 18px; padding: 11px 14px; border-radius: 8px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); font: 12px var(--body); text-align: left; cursor: pointer; }
 .welcome-plan strong { font-weight: 600; color: var(--scarlet); }
 .welcome-plan span { color: var(--mute); font-size: 11px; }
+.welcome-saved[hidden] { display: none; }
+.welcome-plan + .welcome-saved { margin-top: 8px; }
 .welcome-plan:hover { border-color: var(--field); }
 .w-stats { display: none; }
 .w-head { font: 600 16px var(--display); margin: 8px 0; letter-spacing: -0.2px; }
@@ -246,7 +253,9 @@ kbd { border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 5p
   .topbar { gap: 10px; padding: 0 16px; }
   .wordmark { font-size: 23px; }
   .search-launch { width: 38px; height: 38px; padding: 8px; flex: none; margin-left: auto; justify-content: center; background: transparent; border: 0; }
-  .search-launch #search-label, .search-launch kbd { display: none; }
+  .search-launch kbd { display: none; }
+  /* Hidden from sight but still the button's name, since the icon alone has none. */
+  .search-launch #search-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; flex: none; }
   .term-select { order: 0; padding: 7px 2px; max-width: 124px; font-size: 12px; }
   .rail-toggle { font-size: 0; gap: 0; padding: 8px; border: 0; }
   .rail-toggle .icon { width: 19px; }
