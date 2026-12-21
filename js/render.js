@@ -15,6 +15,7 @@ import { faceFor, initials } from "./headshots.js";
 import { gradesFor } from "./grades.js";
 import { icon } from "./icons.js";
 import { assignmentNote } from "./instructors.js";
+import { renderCompare } from "./compare.js";
 
 export const ROW_CHIPS = 2;
 export const COURSE_COLLAPSE_AT = 50;
@@ -295,6 +296,18 @@ export function renderCourse({ course, sections }, term, sort = "", { forceOpen 
   const actions = el("span", "course-actions");
   actions.append(el("span", "course-meta", units ? `${units} · ${count}` : count));
 
+  // Compare instructors: only worth a button when there is a choice to make.
+  const lectureGroups = groupByInstructor(
+    sections.filter((section) => !SUPPORT_COMPONENTS.has(section.component)), sort, term,
+  ).filter((group) => group.key !== UNLISTED);
+  let compareButton = null;
+  if (lectureGroups.length >= 2) {
+    compareButton = el("button", "course-compare", `Compare ${lectureGroups.length} profs`);
+    compareButton.type = "button";
+    compareButton.setAttribute("aria-expanded", "false");
+    actions.append(compareButton);
+  }
+
   const body = el("div", "course-body");
   const bodyId = `course-${term}-${course.subject}-${course.catalogNumber}`.replace(/[^a-zA-Z0-9_-]+/g, "-");
   body.setAttribute("id", bodyId);
@@ -311,6 +324,20 @@ export function renderCourse({ course, sections }, term, sort = "", { forceOpen 
   actions.append(toggle);
   head.append(actions);
   article.append(head);
+
+  if (compareButton) {
+    let panel = null;
+    compareButton.addEventListener("click", () => {
+      const opening = compareButton.getAttribute("aria-expanded") !== "true";
+      if (opening && !panel) {
+        panel = renderCompare(lectureGroups, course, term);
+        head.after(panel);
+      }
+      if (panel) panel.hidden = !opening;
+      compareButton.setAttribute("aria-expanded", String(opening));
+      compareButton.textContent = opening ? "Hide comparison" : `Compare ${lectureGroups.length} profs`;
+    });
+  }
 
   let built = false;
   const build = () => {

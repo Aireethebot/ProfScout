@@ -1,3 +1,5 @@
+import { scheduleToIcs, downloadIcs } from "./ics.js";
+import { mountThemeToggle } from "./theme.js";
 import { fetchTerms, defaultTerm, searchAllPages, GEN_CATEGORIES, ApiError } from "./api.js";
 import { filterCourses, filterInstructorCourses } from "./rank.js";
 import { initCommandSearch } from "./command-search.js";
@@ -437,7 +439,7 @@ function toggleSchedule(found, term) {
 function shareSchedule() {
   const url = planUrl().href;
   if (navigator.share) {
-    navigator.share({ title: `Finder schedule for ${termName(els.term.value)}`, url }).catch(() => {});
+    navigator.share({ title: `ProfScout schedule for ${termName(els.term.value)}`, url }).catch(() => {});
   } else if (navigator.clipboard) {
     navigator.clipboard.writeText(url).then(
       () => { scheduleNote = "Schedule link copied."; paintSchedule(); },
@@ -566,6 +568,11 @@ function paintSchedule(term = els.term.value) {
       els.results.focus();
     },
     onShare: shareSchedule,
+    onExport: () => {
+      const text = scheduleToIcs(scheduleEntries(schedule, term).flatMap((entry) => entry.sections.map((section) => ({ course: entry.course, section }))));
+      if (text) downloadIcs(text, `profscout-${term}.ics`);
+      else { scheduleNote = "None of these sections has a set meeting time to export."; paintSchedule(term); }
+    },
     onGenerate: () => {
       setView("generator");
       els.results.focus();
@@ -1621,6 +1628,7 @@ async function init() {
 
   els.clear.addEventListener("click", () => { clearFilters(); focusResults(); });
 
+  mountThemeToggle(els.railToggle);
   els.railToggle.addEventListener("click", () => {
     openRail(els.app.dataset.rail !== "open");
   });

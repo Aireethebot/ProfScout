@@ -141,7 +141,7 @@ function conflictText(conflict) {
   return `${courseCode(conflict.a)} and ${courseCode(conflict.b)} overlap on ${days}.`;
 }
 
-export function renderSchedule(items, term, { calendar, onRemove, onClear, onShare, onChoose, onGenerate }) {
+export function renderSchedule(items, term, { calendar, onRemove, onClear, onShare, onChoose, onGenerate, onExport }) {
   const current = items.filter((item) => String(item.term) === String(term));
   const wrap = el("section", "plan");
 
@@ -163,6 +163,14 @@ export function renderSchedule(items, term, { calendar, onRemove, onClear, onSha
   share.disabled = !current.length;
   share.addEventListener("click", onShare);
   actions.append(share);
+  if (onExport) {
+    const exportButton = el("button", "plan-action", "Add to calendar");
+    exportButton.type = "button";
+    exportButton.disabled = !current.length;
+    exportButton.title = "Download an .ics file for Google Calendar, Apple Calendar or Outlook";
+    exportButton.addEventListener("click", onExport);
+    actions.append(exportButton);
+  }
   const clear = el("button", "plan-action", "Clear");
   clear.type = "button";
   clear.disabled = !current.length;

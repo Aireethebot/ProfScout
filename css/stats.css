@@ -19,7 +19,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --paper: #131417;
     --wash: #1a1c20;
     --sunk: #232529;
@@ -28,6 +28,15 @@
     --rule: #2c2f35;
     --scarlet: #ff5c4d;
   }
+}
+:root[data-theme="dark"] {
+  --paper: #131417;
+  --wash: #1a1c20;
+  --sunk: #232529;
+  --ink: #eceef2;
+  --mute: #9aa1ab;
+  --rule: #2c2f35;
+  --scarlet: #ff5c4d;
 }
 
 * { box-sizing: border-box; }
@@ -95,8 +104,9 @@ body {
 }
 
 @media (prefers-color-scheme: dark) {
-  .ranges button.on { color: var(--wash); }
+  :root:not([data-theme="light"]) .ranges button.on { color: var(--wash); }
 }
+:root[data-theme="dark"] .ranges button.on { color: var(--wash); }
 
 .status { color: var(--mute); font-family: var(--data); font-size: 0.9rem; margin: 0; }
 

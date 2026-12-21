@@ -23,7 +23,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --paper: #131417;
     --wash: #1a1c20;
     --sunk: #232529;
@@ -36,6 +36,19 @@
     --wait: #e0a44a;
     --closed: #868d97;
   }
+}
+:root[data-theme="dark"] {
+  --paper: #131417;
+  --wash: #1a1c20;
+  --sunk: #232529;
+  --ink: #eceef2;
+  --mute: #9aa1ab;
+  --rule: #2c2f35;
+  --field: #6b7079;
+  --scarlet: #ff5c4d;
+  --open: #4cc38a;
+  --wait: #e0a44a;
+  --closed: #868d97;
 }
 
 * { box-sizing: border-box; }
@@ -184,8 +197,9 @@ body {
 .search button[aria-disabled="true"]:hover { filter: none; }
 
 @media (prefers-color-scheme: dark) {
-  .search button { color: #16171a; }
+  :root:not([data-theme="light"]) .search button { color: #16171a; }
 }
+:root[data-theme="dark"] .search button { color: #16171a; }
 
 /* Status ------------------------------------------------------------------ */
 

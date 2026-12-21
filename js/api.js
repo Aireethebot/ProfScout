@@ -89,6 +89,11 @@ export async function fetchTerms() {
  * well-formed code does not mean the API has data for it.
  */
 export function termCodeFor(date = new Date()) {
+  // Autumn finals end mid December, and from then on students are picking
+  // Spring classes, so the second half of December already means Spring.
+  if (date.getMonth() === 11 && date.getDate() >= 15) {
+    return `1${String((date.getFullYear() + 1) % 100).padStart(2, "0")}2`;
+  }
   const month = date.getMonth() + 1;
   const digit = month <= 4 ? "2" : month <= 7 ? "4" : "8";
   const year = String(date.getFullYear() % 100).padStart(2, "0");

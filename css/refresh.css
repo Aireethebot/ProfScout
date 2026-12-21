@@ -1,0 +1,157 @@
+/* ProfScout refresh: card layout, a stronger brand, a theme switch, and the
+   compare table. Loaded last, so it only adjusts what finder.css and
+   workspace.css already lay out. */
+
+:root {
+  --paper: #ffffff; --wash: #f4f4f1; --sunk: #ecebe6; --ink: #1b1c20;
+  --mute: #6b6e78; --rule: #e4e3dd; --field: #cfcec7;
+  --scarlet: #ba0c2f; --scarlet-soft: #ba0c2f14; --open: #127a52; --wait: #a86a12;
+  --gold: #c58a00;
+  --radius: 14px;
+  --card-shadow: 0 1px 2px #1b1c200d, 0 8px 28px #1b1c200a;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #16181d; --wash: #0e0f12; --sunk: #1f2128; --ink: #f1f1f4;
+    --mute: #9a9da8; --rule: #262932; --field: #3a3d48;
+    --scarlet: #ff6b6b; --scarlet-soft: #ff6b6b1c; --open: #5fd3a2; --wait: #f0b458; --gold: #ffc94d;
+    --card-shadow: 0 1px 2px #0006, 0 10px 30px #0005;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #16181d; --wash: #0e0f12; --sunk: #1f2128; --ink: #f1f1f4;
+  --mute: #9a9da8; --rule: #262932; --field: #3a3d48;
+  --scarlet: #ff6b6b; --scarlet-soft: #ff6b6b1c; --open: #5fd3a2; --wait: #f0b458; --gold: #ffc94d;
+  --card-shadow: 0 1px 2px #0006, 0 10px 30px #0005;
+  color-scheme: dark;
+}
+:root[data-theme="light"] { color-scheme: light; }
+
+body { transition: background-color .2s ease, color .2s ease; }
+
+/* Top bar ------------------------------------------------------------------ */
+.topbar {
+  background: color-mix(in srgb, var(--paper) 82%, transparent);
+  backdrop-filter: saturate(1.4) blur(14px);
+  -webkit-backdrop-filter: saturate(1.4) blur(14px);
+}
+.wordmark {
+  display: inline-flex; align-items: center; gap: 10px;
+  font-weight: 800;
+}
+.wordmark::before {
+  content: ""; width: 26px; height: 26px; border-radius: 8px; flex: none;
+  background:
+    radial-gradient(circle at 42% 42%, transparent 6px, #fff 6.5px, #fff 8.5px, transparent 9px),
+    linear-gradient(135deg, var(--scarlet), color-mix(in srgb, var(--scarlet) 60%, #000));
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--scarlet) 35%, transparent);
+}
+.search-launch {
+  border-radius: 999px; background: var(--sunk); border-color: transparent;
+  transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
+}
+.search-launch:hover { background: var(--paper); border-color: var(--field); box-shadow: var(--card-shadow); }
+.rail-toggle, .theme-toggle { border-radius: 999px; }
+
+.theme-toggle {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 38px; min-width: 38px; padding: 0 12px; flex: none;
+  border: 1px solid var(--rule); background: transparent; color: var(--ink);
+  font: 500 13px var(--body); cursor: pointer;
+  transition: background .15s ease, border-color .15s ease;
+}
+.theme-toggle:hover { background: var(--sunk); border-color: var(--field); }
+.theme-toggle svg { width: 16px; height: 16px; }
+.theme-toggle .theme-label { color: var(--mute); }
+@media (max-width: 64rem) { .theme-toggle .theme-label { display: none; } .theme-toggle { padding: 0; } }
+
+/* View switcher ------------------------------------------------------------ */
+.view-toggle { border-radius: 999px; padding: 4px; }
+.view-toggle button { border-radius: 999px; padding: 7px 14px; transition: background .15s ease, color .15s ease; }
+.view-toggle button:hover { color: var(--ink); }
+.view-toggle button.is-on { box-shadow: 0 1px 3px #0000001a, 0 4px 12px #00000010; }
+
+/* Course cards ------------------------------------------------------------- */
+.results { gap: 22px; }
+.course {
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
+  animation: card-in .28s ease both;
+}
+@keyframes card-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .course { animation: none; } }
+
+.course-head {
+  padding: 18px 22px 14px;
+  border-bottom: 1px solid var(--rule);
+  background: linear-gradient(180deg, var(--scarlet-soft), transparent 90%);
+}
+.course-code {
+  display: inline-block; padding: 3px 9px; border-radius: 999px;
+  background: var(--scarlet); color: #fff; font: 700 12px var(--body); letter-spacing: .02em;
+}
+:root[data-theme="dark"] .course-code { color: #1a0a0a; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .course-code { color: #1a0a0a; } }
+.course-title { font-size: 19px; }
+.course-actions { align-items: center; gap: 10px; }
+.course-actions .course-meta { margin-right: auto; }
+
+.course .teacher, .course .supporting { padding: 4px 22px 10px; }
+.course .teacher + .teacher, .course .teacher + .supporting { border-top: 1px solid var(--rule); }
+.teacher-name { padding-top: 14px; }
+.teacher-avatar { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3px var(--rule); }
+.teacher .section { border-radius: 10px; transition: background .12s ease; }
+.section:hover { background: var(--sunk); }
+.teacher-gpa { border-radius: 999px; }
+.score { color: var(--gold); }
+
+/* Compare ------------------------------------------------------------------ */
+.course-compare {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 12px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--scarlet) 40%, var(--rule));
+  background: var(--paper); color: var(--scarlet);
+  font: 600 12px var(--body); cursor: pointer;
+  transition: background .15s ease;
+}
+.course-compare::before { content: "⇆"; font-size: 13px; }
+.course-compare:hover, .course-compare[aria-expanded="true"] { background: var(--scarlet-soft); }
+
+.compare { padding: 14px 22px 18px; border-bottom: 1px solid var(--rule); background: var(--wash); }
+.compare[hidden] { display: none; }
+.compare-scroll { overflow-x: auto; border-radius: 12px; border: 1px solid var(--rule); background: var(--paper); }
+.compare-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.compare-table th, .compare-table td { padding: 10px 14px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--rule); }
+.compare-table thead th { font: 600 11px var(--body); color: var(--mute); text-transform: uppercase; letter-spacing: .05em; background: var(--sunk); }
+.compare-table tbody tr:last-child > * { border-bottom: 0; }
+.compare-table th:first-child { text-align: left; }
+.compare-table tbody tr:hover { background: var(--wash); }
+.compare-name { border: 0; background: none; padding: 0; font: 600 13px var(--body); color: var(--ink); cursor: pointer; text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 3px; }
+.compare-name:hover { text-decoration-color: var(--scarlet); }
+.compare-value { font: 600 13px var(--data); }
+.compare-note { display: block; font-size: 10.5px; color: var(--mute); }
+.compare-none { color: var(--field); }
+.compare-table td.is-best { background: color-mix(in srgb, var(--open) 12%, transparent); }
+.compare-table td.is-best .compare-value { color: var(--open); }
+.compare-table td.is-best .compare-value::after { content: " ★"; font-size: 10px; }
+.compare-foot { margin: 10px 2px 0; font-size: 11.5px; color: var(--mute); }
+
+/* Schedule ----------------------------------------------------------------- */
+.plan-action { border-radius: 999px; }
+
+/* Phones: everything in the top bar has to fit on one 390px line. */
+@media (max-width: 600px) {
+  .topbar { gap: 6px; padding: 0 12px; }
+  .wordmark { font-size: 20px; gap: 7px; }
+  .wordmark::before { width: 22px; height: 22px; border-radius: 7px; }
+  .search-launch, .search-launch:hover { background: transparent; border: 0; box-shadow: none; width: 36px; min-width: 36px; height: 36px; padding: 6px; }
+  .term-select { max-width: 104px; }
+  .theme-toggle { border: 0; height: 36px; min-width: 36px; }
+  .rail-toggle { flex: none; }
+  .course-head { padding: 16px 16px 12px; }
+  .course .teacher, .course .supporting { padding: 4px 14px 10px; }
+  .compare { padding: 12px 14px 14px; }
+}

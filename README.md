@@ -84,9 +84,9 @@ snapshot RateMyProfessors ratings, Barrett's per-section seats, the course
 catalog and the list of available OSU headshots. Grades come from the records
 release. Filters work locally; seats are a dated snapshot and can change.
 
-Opening the page is at most 38 requests across two hosts: 37 files from this repo
-and the term list from `content.osu.edu`. The budget includes HTML, three stylesheets,
-up to three font files, 25 modules, the ratings snapshot, two seat files,
+Opening the page is at most 42 requests across two hosts: 41 files from this repo
+and the term list from `content.osu.edu`. The budget includes HTML, four stylesheets,
+up to three font files, 28 modules, the ratings snapshot, two seat files,
 one instructor file and the favicon.
 
 Opening search adds the local catalog, grade identity index and photo index.
@@ -130,6 +130,7 @@ css/finder.css        shared calendar, schedule and filter primitives
 css/workspace.css     the workspace, command palette and responsive design
 css/fonts.css         the three families, self hosted
 css/stats.css         the /stats page
+css/refresh.css       card layout, brand, theme switch and compare table
 assets/fonts/         the woff2 files and their licenses
 js/
   app.js              wiring, state, URL sync
@@ -139,6 +140,9 @@ js/
   api.js              client for OSU's class API
   rank.js             merging, scoring, splitting results
   render.js           list view, grouped by instructor
+  compare.js          side-by-side instructor table for a course
+  ics.js              schedule export as an .ics calendar file
+  theme.js            light, dark or system theme switch
   calendar.js         week grid
   schedule.js         saved sections, sharing and conflict detection
   generator.js        linked packages, conflict search and schedule scoring

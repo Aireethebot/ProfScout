@@ -9,11 +9,15 @@
   --shadow: 0 20px 80px #20222b18, 0 3px 12px #20222b08;
 }
 @media (prefers-color-scheme: dark) {
-  :root { color-scheme: dark; --paper: #15161d; --wash: #101117; --sunk: #1e2029;
+  :root:not([data-theme="light"]) { color-scheme: dark; --paper: #15161d; --wash: #101117; --sunk: #1e2029;
     --ink: #eeedf4; --mute: #999ba9; --rule: #292b36; --field: #393c49;
     --scarlet: #f0847e; --open: #6cc5a3; --wait: #d7b16a;
     --shadow: 0 24px 100px #0008, 0 3px 16px #0004; }
 }
+:root[data-theme="dark"] { color-scheme: dark; --paper: #15161d; --wash: #101117; --sunk: #1e2029;
+  --ink: #eeedf4; --mute: #999ba9; --rule: #292b36; --field: #393c49;
+  --scarlet: #f0847e; --open: #6cc5a3; --wait: #d7b16a;
+  --shadow: 0 24px 100px #0008, 0 3px 16px #0004; }
 * { scrollbar-width: thin; scrollbar-color: var(--field) transparent; }
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }

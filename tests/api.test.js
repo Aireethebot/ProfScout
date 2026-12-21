@@ -305,3 +305,8 @@ test("searchAllPages leaves off a scope nobody picked", async () => {
   assert.equal(calls[0].searchParams.has("subject"), false);
   assert.equal(calls[0].searchParams.has("gen-categories"), false);
 });
+
+test("after Autumn finals, the default term is next Spring", () => {
+  assert.equal(termCodeFor(new Date(2026, 11, 20, 12)), "1272");
+  assert.equal(termCodeFor(new Date(2026, 11, 10, 12)), "1268");
+});
