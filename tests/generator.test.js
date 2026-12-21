@@ -140,6 +140,17 @@ test("generation rejects course conflicts, busy periods and full packages", () =
   assert.deepEqual(generated.results[0].packages.map((pkg) => pkg.sections[0].classNumber).sort(), [1001, 2002]);
 });
 
+test("a course the time limits rule out says the latest start it has", () => {
+  const eight = candidate("STAT", "3470", 3001, ["monday"], "8:00", "9:00");
+  const nine = candidate("STAT", "3470", 3002, ["monday"], "9:00", "10:00");
+  const generated = generateSchedules([{ key: "STAT 3470", label: "STAT 3470", course: eight.course, packages: [eight, nine] }],
+    { earliest: 10 * 60 });
+  const blocked = generated.diagnostics.blockedGroups[0];
+  assert.equal(blocked.removed.time, 2);
+  assert.equal(blocked.latestStart, 9 * 60, "the 9:00 choice is the latest start");
+  assert.equal(blocked.earliest, 10 * 60);
+});
+
 test("earliest and latest bounds apply to every linked meeting", () => {
   const early = candidate("CSE", "2221", 1001, ["monday"], "8:00", "9:00");
   const middle = candidate("CSE", "2221", 1002, ["monday"], "10:00", "11:00");

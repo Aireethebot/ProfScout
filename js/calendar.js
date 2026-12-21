@@ -243,8 +243,26 @@ export function renderCalendar(entries, term) {
   }
   grid.append(gutter);
 
+  // On a phone the week shows one day at a time; these buttons pick it. CSS
+  // hides them, and shows every column, on wider screens.
+  const picker = el("div", "cal-days");
+  picker.setAttribute("role", "group");
+  picker.setAttribute("aria-label", "Day to show");
+  const columns = [];
+  const show = (index) => {
+    columns.forEach((col, i) => col.classList.toggle("is-shown", i === index));
+    [...picker.children].forEach((button, i) => button.setAttribute("aria-pressed", String(i === index)));
+  };
+
   for (const { label, fullDay, blocks, split } of days) {
     const column = el("div", "cal-col");
+    const index = columns.length;
+    columns.push(column);
+    const pick = el("button", "cal-day", label);
+    pick.type = "button";
+    pick.setAttribute("aria-label", `${fullDay}, ${blocks.length} class time${blocks.length === 1 ? "" : "s"}`);
+    pick.addEventListener("click", () => show(index));
+    picker.append(pick);
     // Sizes this day's track and no other, so a Wednesday that splits three
     // ways does not widen a Monday holding one class into sideways scrolling.
     column.style.setProperty("--cal-split", split);
@@ -268,6 +286,8 @@ export function renderCalendar(entries, term) {
   // A week is two-dimensional, so it scrolls sideways rather than crushing its
   // columns. #38 measured the instructor name at 0-8px wide on every phone
   // width while the grid was squeezing to fit.
+  show(0);
+  wrap.append(picker);
   const scroll = el("div", "cal-scroll");
   scroll.tabIndex = 0;
   scroll.setAttribute("role", "group");

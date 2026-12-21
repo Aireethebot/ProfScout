@@ -826,10 +826,19 @@ body {
 
 .spread-cap { margin-bottom: 0.6rem; }
 
-.section:focus-visible {
+.section:focus-visible,
+.section:has(.section-open:focus-visible) {
   outline: 2px solid var(--scarlet);
   outline-offset: -2px;
 }
+
+/* The row's button sits under the row's text: it carries focus and the name
+   screen readers hear, while the text stays selectable (copy a class number)
+   and a click on it still reaches the same handler through the row. */
+.section { position: relative; }
+.section-open { position: absolute; inset: 0; z-index: 0; margin: 0; padding: 0; border: 0; border-radius: inherit; background: transparent; cursor: pointer; }
+.section-open:focus-visible { outline: none; }
+.section > :not(.section-open) { position: relative; z-index: 1; }
 
 /* Filter rail ------------------------------------------------------------- */
 
@@ -1329,6 +1338,17 @@ body {
 }
 
 .cal-scroll { overflow-x: auto; }
+.cal-days { display: none; }
+
+/* Phones: one day at a time, full width, instead of a week to scroll sideways. */
+@media (max-width: 34rem) {
+  .cal-days { display: flex; gap: 0.35rem; margin-bottom: 0.6rem; }
+  .cal-day { flex: 1; padding: 0.45rem 0; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--mute); font: 600 0.75rem var(--body); cursor: pointer; }
+  .cal-day[aria-pressed="true"] { color: var(--ink); border-color: var(--scarlet); background: var(--scarlet-soft); }
+  .cal { grid-template-columns: 3rem minmax(0, 1fr); width: 100%; }
+  .cal-col:not(.is-shown) { display: none; }
+  .cal-col { min-width: 0; }
+}
 .cal-scroll:focus-visible { outline: 2px solid var(--scarlet); outline-offset: 2px; }
 
 .cal {

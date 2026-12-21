@@ -211,7 +211,7 @@ test("regression #64: the pane's Back button closes it, unnames the section and 
   assert.equal(page.el(".app").dataset.view, "results");
   assert.doesNotMatch(page.location.search, /class=/, "a shut pane still names its section");
   assert.equal(selected(page)?.dataset.classNumber, "1001", "the row lost the selection focus was about to go back to");
-  assert.equal(page.document.activeElement.dataset.classNumber, "1001");
+  assert.equal(page.document.activeElement.closest(".section")?.dataset.classNumber, "1001");
 });
 
 // An entry is the whole URL, so Back has to put the rail back too. Only the

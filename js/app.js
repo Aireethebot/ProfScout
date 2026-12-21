@@ -5,7 +5,7 @@ import { filterCourses, filterInstructorCourses } from "./rank.js";
 import { initCommandSearch } from "./command-search.js";
 import { renderResults } from "./render.js";
 import { loadRatings, loadRatingCourses, topRated, ratedCount, profileUrl, ratingFor, ratingsFailed } from "./ratings.js";
-import { loadGrades, loadGradeCourse } from "./grades.js";
+import { loadGrades, loadGradeCourse, gradesFailed } from "./grades.js";
 import { linkedTo, loadSeats as loadSeatCounts, seatsFor, seatsTerm, seatsUpdated, seatsSectionCount, seatsFailed, withSeatInstructors } from "./seats.js";
 import { loadInstructorAssignments, recoveredCoursesFor } from "./instructors.js";
 import { loadTrend } from "./trend.js";
@@ -760,7 +760,16 @@ function generatorFailureNote(diagnostics) {
       pin: "the pinned section is no longer available",
       unknown: "it has no complete registration choices",
     };
-    return `${blocked.label} cannot be scheduled because ${messages[reason]}.`;
+    let hint = "";
+    if (reason === "time") {
+      const clock = (m) => { const h = Math.floor(m / 60); const mm = String(m % 60).padStart(2, "0"); return `${((h + 11) % 12) + 1}:${mm}${h < 12 ? "a" : "p"}`; };
+      if (Number.isFinite(blocked.earliest) && blocked.latestStart != null && blocked.latestStart < blocked.earliest) {
+        hint = ` Its latest choice starts at ${clock(blocked.latestStart)}, so set "No class before" to ${clock(blocked.latestStart)} or earlier.`;
+      } else if (Number.isFinite(blocked.latest) && blocked.earliestEnd != null && blocked.earliestEnd > blocked.latest) {
+        hint = ` Its earliest choice ends at ${clock(blocked.earliestEnd)}, so set "No class after" to ${clock(blocked.earliestEnd)} or later.`;
+      }
+    }
+    return `${blocked.label} cannot be scheduled because ${messages[reason]}.${hint}`;
   }
   const conflict = diagnostics?.conflicts?.[0];
   if (conflict) {
@@ -988,7 +997,7 @@ function closeDetail() {
   // Back to the row that opened the pane where possible, so a keyboard user
   // resumes where they left off instead of at the top of the results.
   const selected = els.results.querySelector(".is-selected");
-  (selected ?? els.results).focus();
+  (selected?.querySelector(".section-open") ?? selected ?? els.results).focus();
 }
 
 // Focus collapses to the body when a control removes itself, which drops a
@@ -1277,6 +1286,7 @@ const SORT_SOURCE = {
   rating: "ratings",
   difficulty: "ratings",
   seats: "seats",
+  gpa: "grades",
 };
 
 const SORT_UNKNOWN = {
@@ -1284,6 +1294,7 @@ const SORT_UNKNOWN = {
   difficulty: "too few ratings to rank",
   seats: "no seat count",
   start: "no meeting time",
+  gpa: "no grade history for that instructor",
 };
 
 /** The tail the sort cannot place in the list on screen, counted rather than left unexplained. */
@@ -1328,7 +1339,7 @@ function markSources(term) {
   // The orders read the same two snapshots the filters do. Left on, a sort with
   // nothing to read leaves the page in relevance order and blames every section
   // on screen for being unplaceable. #63.
-  const dead = { ratings, seats };
+  const dead = { ratings, seats, grades: gradesFailed() };
   for (const option of els.sort.options) option.disabled = Boolean(dead[SORT_SOURCE[option.value]]);
   if (dead[SORT_SOURCE[state.filters.sort]]) {
     els.sort.value = "";

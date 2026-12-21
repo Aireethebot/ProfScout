@@ -61,8 +61,8 @@ function byClassNumber(a, b) {
  * sections within a component rather than interleaving them. Sort is stable, so
  * the key goes on first and the component order over the top.
  */
-export function sortSections(sections, sort = "", term = "") {
-  return orderBy(sections, (section) => [section], sort, term, byClassNumber).sort(byComponent);
+export function sortSections(sections, sort = "", term = "", course = null) {
+  return orderBy(sections, (section) => [section], sort, term, byClassNumber, () => course).sort(byComponent);
 }
 
 /**
@@ -72,7 +72,7 @@ export function sortSections(sections, sort = "", term = "") {
  * co-taught section lands in exactly one block. Filing it under every teacher
  * would double-count sections and make a course look bigger than it is.
  */
-export function groupByInstructor(sections, sort = "", term = "") {
+export function groupByInstructor(sections, sort = "", term = "", course = null) {
   const groups = new Map();
   for (const section of sections ?? []) {
     const people = instructorsOf(section);
@@ -81,7 +81,7 @@ export function groupByInstructor(sections, sort = "", term = "") {
     groups.get(key).sections.push(section);
   }
 
-  return orderBy([...groups.values()], (group) => group.sections, sort, term, bySurname);
+  return orderBy([...groups.values()], (group) => group.sections, sort, term, bySurname, () => course);
 }
 
 function bySurname(a, b) {
@@ -175,10 +175,9 @@ function renderLinked(parent, term, reverse = false) {
 
 export function renderSection(section, term, { showInstructor = false } = {}) {
   const li = el("li", "section");
-  // Selecting a section is the primary action in the three-pane layout, so the
-  // row has to be a real control rather than a div with a click handler.
-  li.tabIndex = 0;
-  li.setAttribute("role", "button");
+  // Selecting a section is the primary action, so the row carries a real button
+  // stretched over it. The li stays a list item, so screen readers still hear a
+  // list of sections. Clicks and keys reach the same delegated handler.
   li.dataset.classNumber = String(section.classNumber ?? "");
   const meetings = distinctMeetings(section);
   const meeting = meetings[0] ?? null;
@@ -279,6 +278,11 @@ export function renderSection(section, term, { showInstructor = false } = {}) {
 
   if (seatCell.childNodes.length) li.append(seatCell);
 
+  const open = el("button", "section-open");
+  open.type = "button";
+  open.setAttribute("aria-label", [`Section ${section.classNumber ?? ""}`, formatWhen(meeting), section.component]
+    .filter(Boolean).join(", "));
+  li.append(open);
   return li;
 }
 
@@ -298,7 +302,7 @@ export function renderCourse({ course, sections }, term, sort = "", { forceOpen 
 
   // Compare instructors: only worth a button when there is a choice to make.
   const lectureGroups = groupByInstructor(
-    sections.filter((section) => !SUPPORT_COMPONENTS.has(section.component)), sort, term,
+    sections.filter((section) => !SUPPORT_COMPONENTS.has(section.component)), sort, term, course,
   ).filter((group) => group.key !== UNLISTED);
   let compareButton = null;
   if (lectureGroups.length >= 2) {
@@ -346,7 +350,7 @@ export function renderCourse({ course, sections }, term, sort = "", { forceOpen 
     const support = sections.filter((section) => SUPPORT_COMPONENTS.has(section.component));
     const primary = sections.filter((section) => !SUPPORT_COMPONENTS.has(section.component));
 
-    for (const group of groupByInstructor(primary, sort, term)) {
+    for (const group of groupByInstructor(primary, sort, term, course)) {
       const block = el("section", "teacher");
 
       const heading = el("h2", "teacher-name");
@@ -359,7 +363,7 @@ export function renderCourse({ course, sections }, term, sort = "", { forceOpen 
       block.append(heading);
 
       const list = el("ul", "sections");
-      for (const section of sortSections(group.sections, sort, term)) list.append(renderSection(section, term));
+      for (const section of sortSections(group.sections, sort, term, course)) list.append(renderSection(section, term));
       block.append(list);
 
       body.append(block);
@@ -369,7 +373,7 @@ export function renderCourse({ course, sections }, term, sort = "", { forceOpen 
       const block = el("section", "supporting");
       block.append(el("h3", "supporting-title", "Labs and recitations"));
       const list = el("ul", "sections");
-      for (const section of sortSections(support, sort, term)) {
+      for (const section of sortSections(support, sort, term, course)) {
         list.append(renderSection(section, term, { showInstructor: true }));
       }
       block.append(list);

@@ -246,17 +246,28 @@ export function generateSchedules(coursePackages, {
   const prepared = coursePackages.map((group) => {
     const removed = { full: 0, internal: 0, time: 0, busy: 0, mode: 0, pin: 0 };
     const wantedPin = pins[group.key];
+    // For a course the time limits rule out: the latest any choice starts its
+    // day and the earliest any choice ends it, so the note can say what to allow.
+    let bestStart = null;
+    let bestEnd = null;
     const packages = (group.packages ?? []).filter((pkg) => {
       if (wantedPin && packageKey(pkg.sections) !== wantedPin) { removed.pin += 1; return false; }
       if (excludeFull && (pkg.hasFull || pkg.minSeats === 0)) { removed.full += 1; return false; }
       if (hasInternalConflict(pkg.ranges)) { removed.internal += 1; return false; }
+      if (pkg.ranges.length) {
+        const first = Math.min(...pkg.ranges.map((range) => range.start));
+        const last = Math.max(...pkg.ranges.map((range) => range.end));
+        if (bestStart == null || first > bestStart) bestStart = first;
+        if (bestEnd == null || last < bestEnd) bestEnd = last;
+      }
       if (Number.isFinite(earliest) && pkg.ranges.some((range) => range.start < earliest)) { removed.time += 1; return false; }
       if (Number.isFinite(latest) && pkg.ranges.some((range) => range.end > latest)) { removed.time += 1; return false; }
       if (pkg.modes?.some((mode) => !allowed.has(mode))) { removed.mode += 1; return false; }
       if (hasConflict(pkg.ranges, busyRanges)) { removed.busy += 1; return false; }
       return true;
     });
-    if (!packages.length) blockedGroups.push({ key: group.key, label: group.label ?? group.key, total: group.packages?.length ?? 0, removed });
+    if (!packages.length) blockedGroups.push({ key: group.key, label: group.label ?? group.key, total: group.packages?.length ?? 0, removed,
+      latestStart: bestStart, earliestEnd: bestEnd, earliest, latest });
     return { ...group, packages };
   }).sort((a, b) => a.packages.length - b.packages.length);
 

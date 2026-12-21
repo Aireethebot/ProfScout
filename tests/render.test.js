@@ -186,7 +186,7 @@ test("the row carries the first two flags and the pane takes the rest", () => {
   assert.equal(chips[0].title, "You cannot register for this one yourself. It needs permission first.");
   assert.deepEqual(
     li.children.map((node) => node.className),
-    ["section-number", "section-when", "section-where", "flags", "seat-cell"]
+    ["section-number", "section-when", "section-where", "flags", "seat-cell", "section-open"]
   );
 });
 
@@ -209,7 +209,7 @@ test("regression #82: a second meeting gets its own line on the row", () => {
   // grid slides the seat count onto the Monday meeting's row.
   assert.deepEqual(
     li.children.map((node) => node.className),
-    ["section-number", "section-when", "section-where", "section-also", "seat-cell"]
+    ["section-number", "section-when", "section-where", "section-also", "seat-cell", "section-open"]
   );
 });
 

@@ -4,6 +4,7 @@
 import { instructorsOf } from "./format.js";
 import { toMinutes } from "./filters.js";
 import { ratingFor } from "./ratings.js";
+import { gradesFor } from "./grades.js";
 import { linkedTo, seatsFor, unreachable } from "./seats.js";
 
 const AGGREGATES = {
@@ -11,6 +12,7 @@ const AGGREGATES = {
   difficulty: { of: lowestDifficulty, order: "asc" },
   seats: { of: mostSeatsLeft, order: "desc" },
   start: { of: earliestStart, order: "asc" },
+  gpa: { of: bestGpa, order: "desc" },
 };
 
 // Own keys only. A plain lookup would answer "toString" with a function and
@@ -95,6 +97,19 @@ function mostSeatsLeft(sections, term) {
   return best;
 }
 
+/** The highest historical GPA in this course among the people teaching these sections. */
+function bestGpa(sections, term, course) {
+  if (!course) return null;
+  let best = null;
+  for (const section of sections) {
+    for (const person of instructorsOf(section)) {
+      const gpa = gradesFor(person, course)?.gpa;
+      if (Number.isFinite(gpa) && (best == null || gpa > best)) best = gpa;
+    }
+  }
+  return best;
+}
+
 function earliestStart(sections) {
   let best = null;
   for (const section of sections) {
@@ -114,9 +129,9 @@ function earliestStart(sections) {
  * enough ratings to rank, cannot be placed, and scoring it zero would rank "we
  * do not know" alongside "nobody can register".
  */
-export function sortValue(sections, key, term) {
+export function sortValue(sections, key, term, course = null) {
   const spec = specFor(key);
-  return spec ? spec.of(sections ?? [], term) : null;
+  return spec ? spec.of(sections ?? [], term, course) : null;
 }
 
 /**
@@ -126,12 +141,12 @@ export function sortValue(sections, key, term) {
  * tie both leave the list where it was. Items with no value keep that order
  * too, at the end.
  */
-export function orderBy(items, sectionsOf, key, term, tiebreak = () => 0) {
+export function orderBy(items, sectionsOf, key, term, tiebreak = () => 0, courseOf = () => null) {
   const list = [...(items ?? [])];
   const spec = specFor(key);
   if (!spec) return list.sort(tiebreak);
 
-  const values = new Map(list.map((item) => [item, spec.of(sectionsOf(item) ?? [], term)]));
+  const values = new Map(list.map((item) => [item, spec.of(sectionsOf(item) ?? [], term, courseOf(item))]));
   return list.sort((a, b) => {
     const av = values.get(a);
     const bv = values.get(b);
@@ -145,7 +160,7 @@ export function orderBy(items, sectionsOf, key, term, tiebreak = () => 0) {
 
 /** Course-level ordering, over the entries that survived the filters. */
 export function sortEntries(entries, key, term) {
-  return orderBy(entries, (entry) => entry.sections, key, term);
+  return orderBy(entries, (entry) => entry.sections, key, term, undefined, (entry) => entry.course);
 }
 
 /**
@@ -157,7 +172,7 @@ export function unknownSections(entries, key, term) {
   let count = 0;
   for (const entry of entries ?? []) {
     for (const section of entry.sections ?? []) {
-      if (sortValue([section], key, term) == null) count += 1;
+      if (sortValue([section], key, term, entry.course) == null) count += 1;
     }
   }
   return count;

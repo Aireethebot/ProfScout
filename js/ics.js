@@ -12,6 +12,25 @@ const DAYS = [
 
 const pad = (n) => String(n).padStart(2, "0");
 
+// University-wide days with no classes, so the calendar doesn't book a class on
+// them. From the registrar's 5-year calendar, checked 2026-12-21:
+// https://registrar.osu.edu/academic-calendar/academic-calendar-5-year-view-2023-2028/
+// Add a term's dates here when it opens.
+export const NO_CLASS_DAYS = [
+  "2027-01-18", // Martin Luther King Jr. Day
+  "2027-03-15", "2027-03-16", "2027-03-17", "2027-03-18", "2027-03-19", // Spring break
+];
+
+/** No-class days between `from` and `to` that land on one of `days` (getDay numbers). */
+function skippedDays(from, to, days) {
+  const lo = Date.UTC(from.y, from.m - 1, from.d);
+  const hi = Date.UTC(to.y, to.m - 1, to.d);
+  return NO_CLASS_DAYS.map(dateParts).filter((day) => {
+    const t = Date.UTC(day.y, day.m - 1, day.d);
+    return t >= lo && t <= hi && days.includes(new Date(t).getUTCDay());
+  });
+}
+
 function escapeText(text) {
   return String(text ?? "").replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/([,;])/g, "\\$1");
 }
@@ -87,7 +106,9 @@ export function scheduleToIcs(parts, { now = new Date() } = {}) {
       const from = dateParts(meeting.startDate ?? section.startDate);
       const to = dateParts(meeting.endDate ?? section.endDate);
       if (!from || !to) return;
-      const first = firstOn(from, days.map(([key]) => DAYS.findIndex(([k]) => k === key)));
+      const dayNumbers = days.map(([key]) => DAYS.findIndex(([k]) => k === key));
+      const first = firstOn(from, dayNumbers);
+      const skipped = skippedDays(from, to, dayNumbers);
       const code = `${course.subject} ${course.catalogNumber}`;
       const people = instructorsOf(section).map((p) => p.name).join(" & ");
       const where = meeting.buildingDescription || meeting.facilityDescription || "";
@@ -98,6 +119,7 @@ export function scheduleToIcs(parts, { now = new Date() } = {}) {
         `DTSTART;TZID=America/New_York:${stamp(first, start)}`,
         `DTEND;TZID=America/New_York:${stamp(first, end)}`,
         `RRULE:FREQ=WEEKLY;BYDAY=${days.map(([, d]) => d).join(",")};UNTIL=${to.y}${pad(to.m)}${pad(to.d)}T235959Z`,
+        ...(skipped.length ? [fold(`EXDATE;TZID=America/New_York:${skipped.map((day) => stamp(day, start)).join(",")}`)] : []),
         fold(`SUMMARY:${escapeText(`${code} ${section.component ?? ""}`.trim())}`),
         fold(`DESCRIPTION:${escapeText([course.title, `Section ${section.classNumber}`, people].filter(Boolean).join("\n"))}`),
       );

@@ -154,6 +154,16 @@ kbd { border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 5p
 .related > summary { font: 12px var(--body); }
 .rail { display: none; position: fixed; z-index: 30; left: 24px; top: 90px; bottom: 24px; width: 316px; padding: 22px; border: 1px solid var(--rule); border-radius: 14px; box-shadow: var(--shadow); background: var(--paper); }
 .app[data-rail="open"] .rail { display: block; animation: sheet-in 150ms ease-out; }
+/* Wide screens: the panel docks beside the results, which move over and stay
+   visible while filters change. Narrower: the page dims behind the panel, so it
+   reads as a sheet on top rather than something broken. Tapping the dim closes it. */
+@media (min-width: 1360px) {
+  .app[data-rail="open"] .centre { padding-left: 364px; transition: padding-left 150ms ease-out; }
+}
+@media (max-width: 1359px) {
+  .app[data-rail="open"]::after { content: ""; position: fixed; inset: 0; z-index: 29; background: #080b1866; animation: fade-in 150ms ease-out; }
+}
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 .filter-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
 .filter-heading h2 { font: 600 18px var(--display); margin: 0; }
 .icon-button { background: transparent; border: 0; border-radius: 6px; width: 28px; height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }

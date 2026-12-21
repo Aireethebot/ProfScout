@@ -109,7 +109,8 @@ test("an order whose snapshot never arrived is offered to nobody", async () => {
   const page = await painted([], "https://aireethebot.github.io/ProfScout/?sort=rating");
 
   const disabled = Object.fromEntries(page.all("#f-sort option").map((o) => [o.value, o.disabled]));
-  assert.deepEqual(disabled, { "": false, rating: true, difficulty: true, seats: false, start: false });
+  // This stub serves no grades file either, so the GPA order is off for the same reason.
+  assert.deepEqual(disabled, { "": false, rating: true, difficulty: true, seats: false, start: false, gpa: true });
   assert.equal(page.el("#f-sort").value, "", "the order the link asked for cannot be honoured");
   assert.doesNotMatch(page.location.search, /sort=/, "the link still asks for an order the page is not applying");
   assert.equal(page.el("#f-sort-note").hidden, true);
