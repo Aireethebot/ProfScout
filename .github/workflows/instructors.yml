@@ -1,8 +1,11 @@
 name: Instructor assignments
 
 on:
-  schedule:
-    - cron: '20 13 * * *'
+  workflow_call:
+    inputs:
+      max_minutes:
+        type: string
+        default: '45'
   workflow_dispatch:
     inputs:
       term:
@@ -22,7 +25,7 @@ concurrency:
 jobs:
   snapshot:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,6 +37,7 @@ jobs:
         env:
           TERM_INPUT: ${{ inputs.term }}
           SUBJECT_INPUT: ${{ inputs.subjects }}
+          MAX_MINUTES: ${{ inputs.max_minutes }}
         shell: python
         run: |
           import os, re, subprocess
@@ -46,6 +50,10 @@ jobs:
           if subjects:
               if not all(re.fullmatch(r'[A-Z][A-Z0-9]{1,9}', s) for s in subjects): raise ValueError('Invalid subject')
               args += ['--subjects', *subjects]
+          minutes = os.environ.get('MAX_MINUTES', '').strip()
+          if minutes:
+              if not re.fullmatch(r'\d{1,3}', minutes): raise ValueError('Invalid minutes')
+              args += ['--max-minutes', minutes]
           subprocess.run(args, check=True)
       - name: Commit successful subjects
         if: ${{ !cancelled() }}

@@ -3,8 +3,7 @@ name: GE categories
 # Weekly rather than on every push: the catalog does not change hourly, and a
 # check against a university's API has no business gating a pull request.
 on:
-  schedule:
-    - cron: '10 9 * * 2'
+  workflow_call:
   workflow_dispatch:
 
 concurrency:

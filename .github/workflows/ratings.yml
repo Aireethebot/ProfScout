@@ -1,10 +1,7 @@
 name: Ratings snapshot
 
 on:
-  schedule:
-    # 07:20 UTC, a little after the hour so the run does not land in GitHub's
-    # busiest scheduling window and get delayed.
-    - cron: "20 7 * * *"
+  workflow_call:
   workflow_dispatch:
     inputs:
       force:

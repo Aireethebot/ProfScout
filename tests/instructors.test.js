@@ -25,7 +25,7 @@ test("recovered assignments require the exact term, subject, catalog, class and 
   assert.deepEqual(mod.recoveredInstructors({ ...course, subject: "MATH" }, section, "1272"), []);
   assert.deepEqual(mod.recoveredInstructors({ ...course, catalogNumber: "2422" }, section, "1272"), []);
   assert.deepEqual(mod.recoveredInstructors(course, { classNumber: "9999" }, "1272"), []);
-  assert.deepEqual(mod.recoveredInstructors(course, section, "1272", Date.parse(checkedAt) + 11 * 86400000), []);
+  assert.deepEqual(mod.recoveredInstructors(course, section, "1272", Date.parse(checkedAt) + 141 * 86400000), []);
   assert.deepEqual(mod.recoveredCoursesFor("Kelley", "1272"), ["CSE 2421"]);
   assert.deepEqual(mod.recoveredCoursesFor("Kelley", "1268"), []);
   assert.deepEqual(mod.recoveredCoursesFor("CSE 2421", "1272"), []);

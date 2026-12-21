@@ -6,8 +6,7 @@ name: Course index
 # top of the hour so the run does not sit in GitHub's busiest scheduling window.
 # Dispatch it by hand when a term rolls over and the new one should appear early.
 on:
-  schedule:
-    - cron: '40 8 * * 1'
+  workflow_call:
   workflow_dispatch:
     inputs:
       force:

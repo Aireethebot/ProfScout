@@ -1,0 +1,57 @@
+name: New term
+
+# Data is refreshed once per semester, not daily. Every Monday this checks
+# whether OSU has opened a new term for class search. When it has, every
+# snapshot runs once, one after another so their commits never race.
+# Run it by hand with "force" to refresh everything now.
+on:
+  schedule:
+    - cron: '0 12 * * 1'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Refresh everything even when no new term has appeared'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: new-term
+  cancel-in-progress: false
+
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      new: ${{ steps.check.outputs.new }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - id: check
+        run: node scripts/check-new-term.mjs >> "$GITHUB_OUTPUT"
+
+  courses:
+    needs: detect
+    if: needs.detect.outputs.new == 'true' || inputs.force
+    uses: ./.github/workflows/courses.yml
+  seats:
+    needs: courses
+    uses: ./.github/workflows/seats.yml
+  ratings:
+    needs: seats
+    uses: ./.github/workflows/ratings.yml
+  headshots:
+    needs: ratings
+    uses: ./.github/workflows/headshots.yml
+  instructors:
+    needs: headshots
+    uses: ./.github/workflows/instructors.yml
+    with:
+      max_minutes: '330'
+  categories:
+    needs: instructors
+    uses: ./.github/workflows/gen-categories.yml

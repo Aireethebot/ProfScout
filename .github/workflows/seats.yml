@@ -1,10 +1,9 @@
 name: Seats snapshot
 
-# Barrett rebuilds the schedule files once a day around 06:50 Eastern, which is
-# 10:50 UTC in summer and 11:50 UTC in winter. 12:30 UTC lands after both.
+# Runs once per term from new-term.yml, or by hand. Barrett rebuilds its
+# schedule files once a day around 06:50 Eastern.
 on:
-  schedule:
-    - cron: '30 12 * * *'
+  workflow_call:
   workflow_dispatch:
     inputs:
       term:

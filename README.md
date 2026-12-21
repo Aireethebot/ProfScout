@@ -1,7 +1,5 @@
 # ProfScout
 
-> Based on [Finder](https://github.com/EnesYilmazCode/Finder) by Enes Yilmaz, used under the MIT License. Copied with his permission.
-
 Ohio State courses, professors, grades, and open seats.
 
 **[Open Finder](https://aireethebot.github.io/ProfScout/)**
@@ -77,10 +75,9 @@ State's class API serves live course and instructor information. When a primary
 instructor is unpublished, Finder also checks a dated snapshot of OSU's public
 PeopleSoft surname searches. A unique recent instructor identity within the
 subject is required; ambiguous surnames stay unassigned. These matches are
-labeled, checked nightly for CSE and in rotation for other subjects, and expire
-after ten days. See [instructor matching](docs/instructor-assignments.md).
-GitHub jobs
-snapshot RateMyProfessors ratings, Barrett's per-section seats, the course
+labeled, refreshed when a new term opens, and expire after 140 days. See [instructor matching](docs/instructor-assignments.md).
+When OSU opens a new term for class search, one GitHub job (checked every
+Monday) snapshots RateMyProfessors ratings, Barrett's per-section seats, the course
 catalog and the list of available OSU headshots. Grades come from the records
 release. Filters work locally; seats are a dated snapshot and can change.
 

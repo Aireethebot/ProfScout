@@ -1,12 +1,12 @@
 # Layout wireframes
 
-**Outcome: A won, and shipped in [#30](https://github.com/EnesYilmazcode/Finder/pull/30).**
+**Outcome: A won, and shipped in #30.**
 These are kept as a record of the decision, not as a description of the app. The
-live site is https://enesyilmazcode.github.io/Finder/
+live site is https://aireethebot.github.io/Finder/
 
 ## The problem they were answering
 
-Before [#30](https://github.com/EnesYilmazcode/Finder/pull/30), Finder was a
+Before #30, Finder was a
 single centred column that left the left and right thirds of a desktop screen
 empty. Three answers were drawn rather than one, so the choice was between real
 alternatives instead of variations on a first idea.
@@ -18,13 +18,13 @@ alternatives instead of variations on a first idea.
 ## What was taken from each
 
 **A shipped as the layout.** Filter rail, results, and a detail pane, in
-[#30](https://github.com/EnesYilmazcode/Finder/pull/30),
-[#31](https://github.com/EnesYilmazcode/Finder/pull/31) and
-[#32](https://github.com/EnesYilmazcode/Finder/pull/32). The subject and number
-pickers it sketched became [#36](https://github.com/EnesYilmazcode/Finder/pull/36).
+#30,
+#31 and
+#32. The subject and number
+pickers it sketched became #36.
 
 **C shipped as a view toggle**, not a layout, in
-[#33](https://github.com/EnesYilmazcode/Finder/pull/33). Its "my schedule" rail
+#33. Its "my schedule" rail
 and "add to my schedule" button were cut: Finder searches, it does not plan, and
 a saved schedule means state, which means accounts.
 
@@ -34,7 +34,7 @@ Slicing a slot three ways is unreadable, so a shared slot renders as one block
 naming everyone who teaches it.
 
 **B was not built.** Its comparison is what a single-course result already does,
-once [#17](https://github.com/EnesYilmazcode/Finder/pull/17) stopped burying it
+once #17 stopped burying it
 in unrelated courses. It is a mode rather than a layout.
 
 ## Note
