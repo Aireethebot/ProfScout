@@ -106,7 +106,7 @@ test("a link to a requirement that no longer exists says so", async (t) => {
   await until(() => page.el("#status").textContent !== "Loading terms...", "init to settle");
 
   assert.deepEqual(asked, [], "an unknown requirement searched for nothing");
-  assert.match(page.el("#status").textContent, /^Finder has no requirement called GEN Theme: Sustainable Vibes\./);
+  assert.match(page.el("#status").textContent, /^ProfScout has no requirement called GEN Theme: Sustainable Vibes\./);
   assert.equal(page.el("#p-gen").value, "");
   assert.equal(page.location.search.includes("gen="), false, "the dead value stayed in the URL to be reshared");
 });

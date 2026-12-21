@@ -105,7 +105,7 @@ function surname(name) {
 /**
  * Instructor heading, with a rating when we have one.
  *
- * Names open the instructor's first section in Finder. Ratings and historical
+ * Names open the instructor's first section in ProfScout. Ratings and historical
  * course GPA sit alongside, without inventing numbers for unmatched people.
  */
 function renderTeacher(group, course) {
@@ -349,7 +349,7 @@ export function renderCourse({ course, sections }, term, sort = "", { forceOpen 
     for (const group of groupByInstructor(primary, sort, term)) {
       const block = el("section", "teacher");
 
-      const heading = el("h3", "teacher-name");
+      const heading = el("h2", "teacher-name");
       if (group.key === UNLISTED) {
         heading.classList.add("is-unlisted");
         heading.textContent = group.key;

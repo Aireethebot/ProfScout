@@ -32,7 +32,7 @@ const MAX_RETRY_AFTER_MS = 30000;
 const MAX_PAGES = 50;
 
 const USER_AGENT =
-  'Finder-headshots/1.0 (+https://github.com/Aireethebot/ProfScout) weekly headshot sweep';
+  'ProfScout-headshots/1.0 (+https://github.com/Aireethebot/ProfScout) weekly headshot sweep';
 
 // The sweep reads the subject list out of the committed catalog rather than
 // rediscovering it, so it never repeats the facet walk fetch-courses.mjs does. The

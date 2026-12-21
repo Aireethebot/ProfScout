@@ -2,11 +2,11 @@
 
 **Outcome: A won, and shipped in #30.**
 These are kept as a record of the decision, not as a description of the app. The
-live site is https://aireethebot.github.io/Finder/
+live site is https://aireethebot.github.io/ProfScout/
 
 ## The problem they were answering
 
-Before #30, Finder was a
+Before #30, ProfScout was a
 single centred column that left the left and right thirds of a desktop screen
 empty. Three answers were drawn rather than one, so the choice was between real
 alternatives instead of variations on a first idea.
@@ -25,7 +25,7 @@ pickers it sketched became #36.
 
 **C shipped as a view toggle**, not a layout, in
 #33. Its "my schedule" rail
-and "add to my schedule" button were cut: Finder searches, it does not plan, and
+and "add to my schedule" button were cut: ProfScout searches, it does not plan, and
 a saved schedule means state, which means accounts.
 
 C also raised the design problem worth remembering. Several instructors teach the

@@ -8,7 +8,7 @@ pending and is not represented by the grade charts or RateMyProfessors ratings.
 ## Coverage
 
 The original workbooks contain 121,196 instructor/class rows across six campuses.
-Finder searches Columbus, so the published archive retains 103,398 Columbus
+ProfScout searches Columbus, so the published archive retains 103,398 Columbus
 instructor/class rows: **92,242 distinct classes and 8,419 normalized instructor
 names**, across 231 subjects. A name is not a verified unique person.
 
@@ -74,7 +74,7 @@ conflicting copies abort import. Team-taught classes count once for each listed
 instructor, and the card discloses how many included classes were shared.
 There are 7,154 distinct team-taught Columbus classes. Do not sum instructor
 enrollment totals to estimate unique student enrollments across the university.
-Current sections with multiple instructors retain Finder's existing behavior
+Current sections with multiple instructors retain ProfScout's existing behavior
 of not presenting a combined instructor curve.
 
 ## Rebuild and provenance

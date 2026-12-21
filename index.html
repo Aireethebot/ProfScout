@@ -27,6 +27,32 @@
   <link rel="stylesheet" href="css/finder.css">
   <link rel="stylesheet" href="css/workspace.css">
   <link rel="stylesheet" href="css/refresh.css">
+  <link rel="modulepreload" href="js/analytics.js">
+  <link rel="modulepreload" href="js/api.js">
+  <link rel="modulepreload" href="js/calendar.js">
+  <link rel="modulepreload" href="js/command-search.js">
+  <link rel="modulepreload" href="js/compare.js">
+  <link rel="modulepreload" href="js/courses.js">
+  <link rel="modulepreload" href="js/deeplink.js">
+  <link rel="modulepreload" href="js/detail.js">
+  <link rel="modulepreload" href="js/filters.js">
+  <link rel="modulepreload" href="js/format.js">
+  <link rel="modulepreload" href="js/generator-render.js">
+  <link rel="modulepreload" href="js/generator.js">
+  <link rel="modulepreload" href="js/grades.js">
+  <link rel="modulepreload" href="js/headshots.js">
+  <link rel="modulepreload" href="js/icons.js">
+  <link rel="modulepreload" href="js/ics.js">
+  <link rel="modulepreload" href="js/instructors.js">
+  <link rel="modulepreload" href="js/rank.js">
+  <link rel="modulepreload" href="js/ratings.js">
+  <link rel="modulepreload" href="js/render.js">
+  <link rel="modulepreload" href="js/schedule.js">
+  <link rel="modulepreload" href="js/search-index.js">
+  <link rel="modulepreload" href="js/seats.js">
+  <link rel="modulepreload" href="js/sort.js">
+  <link rel="modulepreload" href="js/theme.js">
+  <link rel="modulepreload" href="js/trend.js">
   <script>try{var t=localStorage.getItem("profscout.theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
@@ -35,7 +61,7 @@
     <header class="topbar">
       <h1 class="wordmark">ProfScout</h1>
       <span class="school-mark">Ohio State</span>
-      <button class="search-launch" id="search-launch" type="button" aria-label="Search courses and professors" aria-haspopup="dialog" aria-controls="search-dialog">
+      <button class="search-launch" id="search-launch" type="button" aria-haspopup="dialog" aria-controls="search-dialog">
         <span class="search-launch-icon" aria-hidden="true">⌕</span>
         <span id="search-label">Search courses & professors</span><kbd>Ctrl K</kbd>
       </button>
@@ -206,7 +232,7 @@
       <input id="q" name="q" type="search" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search"
         placeholder="Course, professor, or a little of either…" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-options" aria-describedby="search-feedback">
       <button id="go" class="palette-submit" type="submit" aria-label="Search">↵</button>
-      <button id="search-close" type="button" class="palette-close" aria-label="Close search">Esc</button>
+      <button id="search-close" type="button" class="palette-close" aria-label="Esc, close search">Esc</button>
     </form>
     <div id="search-feedback" class="search-feedback" role="status" aria-live="polite"></div>
     <div id="search-options" class="search-options" role="listbox" aria-label="Suggestions"></div>

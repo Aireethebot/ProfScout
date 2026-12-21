@@ -244,7 +244,7 @@ export function sectionBadges(section) {
  * Short badge text for an attribute.
  *
  * `GE2` is the current curriculum and `GE` the one it replaced. Which of them
- * a student can count is decided by their catalog year, which Finder has no
+ * a student can count is decided by their catalog year, which ProfScout has no
  * way to know, so both are shown and the old one is marked as old.
  */
 export function attributeLabel(attribute) {

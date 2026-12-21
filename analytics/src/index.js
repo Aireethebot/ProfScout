@@ -1,4 +1,4 @@
-// Finder's own analytics collector. /hit takes one beacon per page load from the site,
+// ProfScout's own analytics collector. /hit takes one beacon per page load from the site,
 // /stats.json hands back aggregates for the public dashboard at /ProfScout/stats.
 
 const SITE = 'https://aireethebot.github.io';

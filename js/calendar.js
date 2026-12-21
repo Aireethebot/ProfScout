@@ -1,5 +1,5 @@
 // Week grid. Plots the sections of whatever you searched, and nothing else.
-// There is no saved schedule and no course planning here on purpose: Finder is
+// There is no saved schedule and no course planning here on purpose: ProfScout is
 // a search tool, so the grid answers "when is this taught and by whom".
 
 import { instructorsOf } from "./format.js";
@@ -57,7 +57,7 @@ function clock(minutes) {
  *
  * Several instructors routinely teach the same course at the same hour. CSE
  * 2321 has three sections at MoWeFr 3:00p. Slicing that column three ways is
- * unreadable, and since the point of Finder is comparing instructors, one
+ * unreadable, and since the point of ProfScout is comparing instructors, one
  * block naming all three is both clearer and more useful.
  */
 export function buildSlots(entries, term) {

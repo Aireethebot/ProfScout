@@ -151,7 +151,7 @@ test("a course whose sections failed to load is read again on the next run", asy
 const pressed = (page) => ["#view-list", "#view-cal", "#view-schedule", "#view-plan"]
   .filter((id) => page.el(id).getAttribute("aria-pressed") === "true");
 
-// Finder plans as well as searches, so the builder has a tab of its own rather
+// ProfScout plans as well as searches, so the builder has a tab of its own rather
 // than living two clicks deep inside the saved schedule.
 test("the Plan tab opens the schedule builder and is the tab shown pressed", async (t) => {
   t.after(serve());

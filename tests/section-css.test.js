@@ -51,7 +51,9 @@ test("the seat count holds the section's own line", () => {
   assert.equal(seat["grid-column"], "3", "the seat cell owns the last column outright");
   // Without a row of its own the cell auto-places after the last extra placed
   // ahead of it, which drops the seat count next to an unrelated meeting.
-  assert.equal(seat["grid-row"], "1", "the seat cell has to name the row its section's time is on");
+  // It may span down into the next row, so a two-line count doesn't push the room
+  // onto a line of its own, but it has to start on the time's row.
+  assert.match(seat["grid-row"], /^1(\s*\/|$)/, "the seat cell has to start on the row its section's time is on");
   // The other half: an extra goes under the time it belongs to, never beside it.
   assert.equal(rule(".section-where")["grid-column"], "2", "row extras land in column 2");
   assert.equal(rule(".flags")["grid-column"], "2", "the flag strip is an extra like the rest, not a column of its own");

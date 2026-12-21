@@ -252,7 +252,7 @@ function linksFor(term) {
  * `enrolls` is what signing up for this section also signs you up for, and
  * `enrolledBy` is the sections that sign you up for this one. OSU's own API
  * cannot answer this: every CSE 2221 section claims the same partner, so
- * Barrett's autoenroll column is the pairing Finder reads.
+ * Barrett's autoenroll column is the pairing ProfScout reads.
  *
  * Null is unknown, exactly as in seatsFor. A term still loading, a snapshot
  * written before groups existed, and a section Barrett names no partner for all

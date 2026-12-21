@@ -110,7 +110,7 @@ export function renderGenerator({
   back.addEventListener("click", onBack);
   head.append(heading, back);
   wrap.append(head);
-  wrap.append(el("p", "gen-intro", "Add each course you want. Finder keeps linked lectures, labs and recitations together, applies busy times from Filters, then ranks complete schedules using your priorities."));
+  wrap.append(el("p", "gen-intro", "Add each course you want. ProfScout keeps linked lectures, labs and recitations together, applies busy times from Filters, then ranks complete schedules using your priorities."));
 
   const addForm = el("form", "gen-add");
   const label = el("label", "f-label", "Desired course");

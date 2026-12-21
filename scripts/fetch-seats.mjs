@@ -58,7 +58,7 @@ const RETRY_STATUS = new Set([408, 425, 429]);
 // Retry-After can name an hour, longer than the run will spend on one request.
 const MAX_RETRY_AFTER_MS = 30000;
 const USER_AGENT =
-  'Finder-seats/1.0 (+https://github.com/Aireethebot/ProfScout) daily snapshot';
+  'ProfScout-seats/1.0 (+https://github.com/Aireethebot/ProfScout) daily snapshot';
 
 // Residue measured across a whole term. A term that fails the layout check this
 // badly is a format change, not a stray line, so it is held back rather than

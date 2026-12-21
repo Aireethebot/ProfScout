@@ -1,7 +1,7 @@
 # Unpublished instructor assignments
 
 Some sections have an assigned instructor whose name is not printed on the
-public schedule. Finder's normal sources, `content.osu.edu` and Barrett's
+public schedule. ProfScout's normal sources, `content.osu.edu` and Barrett's
 schedule, can both return no instructor for these sections.
 
 The university's public PeopleSoft search still filters those sections by an
@@ -13,7 +13,7 @@ It does not independently reveal a first name or the instructor's role.
 The source is [OSU's public class search](https://courses.erppub.osu.edu/psc/ps/EMPLOYEE/PUB/c/COMMUNITY_ACCESS.CLASS_SEARCH.GBL).
 OSU documents the [instructor surname filter](https://it.osu.edu/student-information-system-sis/sis-room-class-scheduling/2-search-for-classes)
 and the separate [Print setting for instructor names](https://it.osu.edu/student-information-system-sis/sis-room-class-scheduling/3-schedule-new-course).
-BuckeyeRegi's creator describes the same approach. Finder obtains its matches
+BuckeyeRegi's creator describes the same approach. ProfScout obtains its matches
 directly from OSU; no BuckeyeRegi pages or data are imported.
 
 ## Matching
@@ -23,7 +23,7 @@ sequential import using Python's standard library. It requires no account,
 password, saved browser session, or external Python packages.
 
 1. Read all of the subject's sections in the selected term and the immediately
-   preceding term present in Finder's course index, in catalog-number order.
+   preceding term present in ProfScout's course index, in catalog-number order.
 2. Collect instructor identities from the live API. Include all named roles when
    checking surname ambiguity; only identities previously listed as primary
    instructors can supply assignments.

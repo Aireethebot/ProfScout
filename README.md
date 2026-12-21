@@ -2,7 +2,7 @@
 
 Ohio State courses, professors, grades, and open seats.
 
-**[Open Finder](https://aireethebot.github.io/ProfScout/)**
+**[Open ProfScout](https://aireethebot.github.io/ProfScout/)**
 
 ## One search
 
@@ -17,7 +17,7 @@ It does not promote unrelated instructors who share one part of a name. Selectin
 a course searches that exact code. The term stays next to search; there is no
 second search form in the filters.
 
-![Finder in dark mode, with a flat instructor comparison list and a wider grade
+![ProfScout in dark mode, with a flat instructor comparison list and a wider grade
 history panel.](docs/screenshots/finder-desktop.png)
 
 ## Compare, then open
@@ -46,7 +46,7 @@ Transitions respect reduced-motion preferences.
 ## The records
 
 Ohio State fulfilled public records request **27-0272** on November 4, 2026:
-25 Excel workbooks, **Spring 2018 through Spring 2026**. Finder includes
+25 Excel workbooks, **Spring 2018 through Spring 2026**. ProfScout includes
 92,242 distinct Columbus classes associated with 8,419 normalized instructor
 names. SEI evaluation data is still pending.
 
@@ -70,9 +70,9 @@ SHA-256 hashes, row counts and coverage. See [grade methodology](docs/osu-grades
 
 ## Sources and network behavior
 
-Finder runs on GitHub Pages, with no application server or build step. Ohio
+ProfScout runs on GitHub Pages, with no application server or build step. Ohio
 State's class API serves live course and instructor information. When a primary
-instructor is unpublished, Finder also checks a dated snapshot of OSU's public
+instructor is unpublished, ProfScout also checks a dated snapshot of OSU's public
 PeopleSoft surname searches. A unique recent instructor identity within the
 subject is required; ambiguous surnames stay unassigned. These matches are
 labeled, refreshed when a new term opens, and expire after 140 days. See [instructor matching](docs/instructor-assignments.md).
@@ -101,7 +101,7 @@ shared from the optional schedule view.
 
 ## For AI agents
 
-Finder also runs as an MCP server, so Claude Code or any other agent can search classes, read grade history and ratings, and build conflict-free schedules for you. Setup and tools are in [mcp/README.md](mcp/README.md).
+ProfScout also runs as an MCP server, so Claude Code or any other agent can search classes, read grade history and ratings, and build conflict-free schedules for you. Setup and tools are in [mcp/README.md](mcp/README.md).
 
 ## Run locally
 
@@ -182,7 +182,7 @@ stats/                the page that reads the counter
 - A section listed in two rooms of the same building at the same hour shows
   one of them.
 
-Finder is not affiliated with or endorsed by The Ohio State University.
+ProfScout is not affiliated with or endorsed by The Ohio State University.
 
 ## License
 

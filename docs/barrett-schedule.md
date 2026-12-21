@@ -120,7 +120,7 @@ the counts, and the waitlist without assuming fixed widths.
 ## The autoenroll column
 
 Columns 33..48 hold the sections a registration drags in with it, `( 4818)` for
-one and `(30558,30559)` for two. This is the pairing Finder uses, because the
+one and `(30558,30559)` for two. This is the pairing ProfScout uses, because the
 API has its own version and it is wrong: all 22 CSE 2221 sections report
 `autoEnrollSection1: "0006"` and `associatedClass: "5"`, which would mean eleven
 lectures sharing one lab. Verified live on 2026-08-20.

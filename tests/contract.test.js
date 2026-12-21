@@ -177,7 +177,7 @@ test("ordinary drift and growth still write", () => {
 
 // Regression, #59. The rate used to be measured once over every subject of every
 // term, so a small file could fail wholesale and vanish under the total. Those
-// sections then render as "No seat data for this section.", the sentence Finder
+// sections then render as "No seat data for this section.", the sentence ProfScout
 // uses for a section Barrett genuinely does not carry.
 test("regression #59: a subject file that fails wholesale is refused", () => {
   const published = parseSubjectFile("AVIATN", "1268", BARRETT_SUBJECT);

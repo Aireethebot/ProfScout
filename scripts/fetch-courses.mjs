@@ -38,7 +38,7 @@ const RETRY_STATUS = new Set([408, 425, 429]);
 // Retry-After can name an hour, longer than the run will spend on one request.
 const MAX_RETRY_AFTER_MS = 30000;
 const USER_AGENT =
-  'Finder-courses/1.0 (+https://github.com/Aireethebot/ProfScout) weekly course index';
+  'ProfScout-courses/1.0 (+https://github.com/Aireethebot/ProfScout) weekly course index';
 
 // Search pages 200 sections at a time and refuses to go past 10000, so 50 is
 // the real ceiling. Nothing observed comes close: the widest subject in Autumn

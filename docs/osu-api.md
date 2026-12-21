@@ -2,7 +2,7 @@
 
 Ohio State runs a public JSON API that serves course, section, instructor, and
 enrollment data. It is undocumented publicly, requires no authentication, and is
-what powers [classes.osu.edu](https://classes.osu.edu). Everything Finder shows
+what powers [classes.osu.edu](https://classes.osu.edu). Everything ProfScout shows
 comes from it.
 
 This document exists so the project never has to rediscover it.
@@ -26,7 +26,7 @@ Access-Control-Allow-Origin: *
 Access-Control-Allow-Methods: GET, OPTIONS, HEAD
 ```
 
-That header is the reason Finder needs no backend. A browser can call this API
+That header is the reason ProfScout needs no backend. A browser can call this API
 directly from any origin, including a GitHub Pages site.
 
 ## Endpoints
@@ -134,7 +134,7 @@ than a count. A full catalog pull has to iterate by subject.
 **There is no enrollment cap field.** Sections carry `enrollmentTotal`,
 `waitlistTotal`, `waitlistCapacity`, and `minimumEnrollment`, but nothing giving
 the section's own limit. `facilityCapacity` is the room's capacity and is not the
-same number. So Finder shows enrolled counts and `enrollmentStatus`, and does not
+same number. So ProfScout shows enrolled counts and `enrollmentStatus`, and does not
 draw a percent-full meter it cannot honestly compute.
 
 **The autoenroll fields do not identify a section.** `autoEnrollSection1`,
@@ -143,7 +143,7 @@ with which, but they carry a section *number within the course*, not a class
 number, and they are stamped course-wide. All 22 CSE 2221 sections for Autumn
 2026 report `autoEnrollSection1: "0006"` and `associatedClass: "5"`, which read
 literally would mean eleven lectures sharing one lab. Verified 2026-08-20. The
-lecture-to-lab pairing Finder uses comes from Barrett's autoenroll column
+lecture-to-lab pairing ProfScout uses comes from Barrett's autoenroll column
 instead, which names real class numbers; see docs/barrett-schedule.md.
 
 **Paged search is not deterministic in its default order.** Pulling the identical
@@ -507,6 +507,6 @@ read `data/seats.json`, rather than slicing columns by hand.
 ## Courtesy
 
 This API is public but undocumented, and it is a university's, not a vendor's.
-Finder issues one request per user search from the user's own browser, which is
+ProfScout issues one request per user search from the user's own browser, which is
 the same load pattern as using OSU's own site. Bulk pulls should stay
 rate-limited and infrequent.

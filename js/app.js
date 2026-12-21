@@ -790,7 +790,7 @@ async function runGenerator(preferences) {
     });
     generator.results = generated.results;
     generator.phase = "ready";
-    const suffix = generated.truncated ? " Finder stopped after checking 100,000 choices, so this is the best set checked rather than every possible schedule." : "";
+    const suffix = generated.truncated ? " ProfScout stopped after checking 100,000 choices, so this is the best set checked rather than every possible schedule." : "";
     generator.note = generated.results.length
       ? `${generated.results.length} best conflict-free schedules from ${generated.visited.toLocaleString()} compatible choices.${suffix}`
       : generatorFailureNote(generated.diagnostics);
@@ -1774,7 +1774,7 @@ async function init() {
     // once they land rather than showing an empty frame. The term's own seats
     // are another 69 KB and nothing on this screen shows a seat count, so they
     // are started but not waited on.
-    setStatus(staleGen ? `Finder has no requirement called ${staleGen}. Pick one under Fulfills.` : "");
+    setStatus(staleGen ? `ProfScout has no requirement called ${staleGen}. Pick one under Fulfills.` : "");
     const term = els.term.value;
     // A search started while these are in flight owns all three lines below and
     // may have moved the term, so a late describe puts the landing screen back

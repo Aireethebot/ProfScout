@@ -136,7 +136,7 @@ test("a term the index does not list is settled, not pending", () => {
   assert.equal(seats.seatsFor("1001", "9999"), null);
 });
 
-// #67. Barrett's autoenroll column is what Finder pairs on, because OSU's own
+// #67. Barrett's autoenroll column is what ProfScout pairs on, because OSU's own
 // API gives all 22 CSE 2221 sections the same autoEnrollSection1, which would
 // mean eleven lectures sharing one lab.
 test("linkedTo reads a package in both directions", () => {

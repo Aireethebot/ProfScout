@@ -95,7 +95,7 @@ class Client:
     def fetch(self, url, data=None):
         time.sleep(self.delay)
         req = urllib.request.Request(url, data=urllib.parse.urlencode(data).encode() if data is not None else None,
-                                     headers={'User-Agent': 'Finder-instructors/1.0 (+https://github.com/Aireethebot/ProfScout)'})
+                                     headers={'User-Agent': 'ProfScout-instructors/1.0 (+https://github.com/Aireethebot/ProfScout)'})
         with self.opener.open(req, timeout=40) as response:
             return response.read().decode('utf-8', errors='strict')
 
@@ -266,14 +266,14 @@ def refresh_subjects(offered, subjects, attempts, requested=None, now=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--term', help='Defaults to the newest term in Finder’s course index')
+    parser.add_argument('--term', help='Defaults to the newest term in ProfScout’s course index')
     parser.add_argument('--subjects', nargs='+', help='Default: CSE, then the oldest subjects first')
     parser.add_argument('--max-minutes', type=float, default=45)
     args = parser.parse_args()
     catalog = json.loads((ROOT / 'data/courses.json').read_text(encoding='utf-8'))['terms']
     term = args.term or max(catalog)
     if term not in catalog:
-        raise ValueError('term is not present in Finder’s course index')
+        raise ValueError('term is not present in ProfScout’s course index')
     data = json.loads(OUTPUT.read_text(encoding='utf-8')) if OUTPUT.exists() else dict(version=1, source=URL, terms={})
     subjects = data['terms'].setdefault(term, {})
     attempts = data.setdefault('attempts', {}).setdefault(term, {})

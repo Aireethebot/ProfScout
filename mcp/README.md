@@ -1,8 +1,8 @@
-# Finder for AI agents
+# ProfScout for AI agents
 
-An MCP server that gives an agent (Claude Code, Codex, anything that speaks MCP) everything Finder knows, so it can plan an Ohio State schedule for you.
+An MCP server that gives an agent (Claude Code, Codex, anything that speaks MCP) everything ProfScout knows, so it can plan an Ohio State schedule for you.
 
-It runs Finder's own code from `js/`, so names, seats and grades match the site exactly.
+It runs ProfScout's own code from `js/`, so names, seats and grades match the site exactly.
 
 | Tool | What it answers |
 | --- | --- |
@@ -24,7 +24,7 @@ Needs Node 18 or newer.
 
 ```text
 git clone https://github.com/Aireethebot/ProfScout.git
-cd Finder/mcp && npm install && cd ../..
+cd ProfScout/mcp && npm install && cd ../..
 claude mcp add -s user finder -- node <full path>/ProfScout/mcp/server.mjs
 ```
 
@@ -34,4 +34,4 @@ Restart Claude Code, then ask things like:
 - "Who's the easiest grader for CSE 2231, going by the last few years?"
 - "Which ML classes still have seats?"
 
-By default it reads Finder's data from the live site, so it is always as fresh as the nightly jobs. Set `FINDER_DATA=local` to read this checkout's `data/` instead.
+By default it reads ProfScout's data from the live site, so it is always as fresh as the nightly jobs. Set `FINDER_DATA=local` to read this checkout's `data/` instead.

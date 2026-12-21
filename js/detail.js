@@ -74,7 +74,6 @@ function sectionHead(section, course, shareUrl, scheduled, onSchedule) {
   if (onSchedule) {
     const plan = el("button", "d-act d-plan", scheduled ? "Saved" : "Save");
     plan.prepend(icon(scheduled ? "check" : "plus", 15));
-    plan.setAttribute("aria-label", scheduled ? "Remove from schedule" : "Add to schedule");
     plan.title = scheduled ? "Remove from schedule" : "Save to your schedule";
     plan.type = "button";
     plan.setAttribute("aria-pressed", String(Boolean(scheduled)));

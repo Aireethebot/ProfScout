@@ -1,4 +1,4 @@
-/* Finder. Scarlet is structural here, not decorative: it marks the course
+/* ProfScout. Scarlet is structural here, not decorative: it marks the course
    record and nothing else, so the eye learns one meaning for it. */
 
 :root {
@@ -197,9 +197,9 @@ body {
 .search button[aria-disabled="true"]:hover { filter: none; }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .search button { color: #16171a; }
+  :root:not([data-theme="light"]) .search button:not(.palette-close, .palette-submit) { color: #16171a; }
 }
-:root[data-theme="dark"] .search button { color: #16171a; }
+:root[data-theme="dark"] .search button:not(.palette-close, .palette-submit) { color: #16171a; }
 
 /* Status ------------------------------------------------------------------ */
 
@@ -548,7 +548,8 @@ body {
    count stays on the line the section's own time and place are on. */
 .seat-cell {
   grid-column: 3;
-  grid-row: 1;
+  grid-row: 1 / span 2;
+  align-self: start;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -570,8 +571,7 @@ body {
 /* The count and how old it is, on one line. */
 .seat-line { display: inline-flex; align-items: baseline; justify-content: flex-end; gap: 0.35rem; }
 
-/* How old the seat snapshot is. Small and muted while it is fresh, scarlet
-   once it is more than a day old or a frozen term's. */
+/* How old the seat snapshot is. Small and muted. */
 .seat-age {
   padding: 0 0.3rem;
   border: 1px solid var(--rule);
@@ -582,7 +582,9 @@ body {
   color: var(--mute);
   white-space: nowrap;
 }
-.seat-age[data-stale="true"] { color: var(--scarlet); border-color: currentColor; }
+/* Data refreshes once per term, so an old date is normal, not an alarm. The
+   status line carries the date; the badge stays quiet. */
+.seat-age[data-stale="true"] { color: var(--mute); }
 
 /* Went from full to open in last night's snapshot. Quiet on purpose. */
 .opened {
@@ -728,7 +730,7 @@ body {
 }
 
 .d-row > span:first-child { color: var(--mute); }
-.d-val { font-family: var(--data); font-size: 0.8rem; text-align: right; }
+.d-val { font-family: var(--body); font-variant-numeric: tabular-nums; font-size: 0.8rem; text-align: right; }
 .d-val.is-full { color: var(--scarlet); font-weight: 500; }
 .d-val.is-open { color: var(--open); }
 .d-val.is-none { color: var(--mute); }
@@ -1015,6 +1017,12 @@ body {
 }
 
 .plan-actions { display: flex; gap: 0.4rem; }
+.plan-action { white-space: nowrap; }
+
+@media (max-width: 37.5rem) {
+  .plan-head { flex-direction: column; align-items: stretch; }
+  .plan-actions { flex-wrap: wrap; }
+}
 
 .plan-action,
 .plan-remove {
@@ -1174,7 +1182,7 @@ body {
   cursor: pointer;
 }
 
-.gen-generate:disabled { opacity: 0.5; cursor: default; }
+.gen-generate:disabled { background: var(--sunk); color: var(--mute); border-color: var(--rule); cursor: default; }
 
 .gen-courses {
   display: flex;
@@ -1216,6 +1224,8 @@ body {
 
 .gen-bounds .f-label { margin: 0; }
 .gen-bounds .f-ctl { display: block; margin-top: 0.3rem; }
+
+.gen-check input { accent-color: var(--scarlet); }
 
 .gen-check {
   display: flex;
@@ -1434,7 +1444,8 @@ body {
 .cal-item.is-selected { outline: 2px solid var(--scarlet); outline-offset: -1px; border-radius: 2px; }
 
 .cal-who { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.cal-rate { font-family: var(--data); font-size: 0.62rem; color: var(--scarlet); flex: none; }
+.cal-rate { font-family: var(--data); font-size: 0.62rem; color: var(--mute); flex: none; }
+.cal-rate::before { content: "★ "; color: var(--wait); }
 .cal-seats { font-family: var(--data); font-size: 0.62rem; color: var(--mute); margin-left: auto; flex: none; }
 .cal-seats.is-full { color: var(--scarlet); }
 

@@ -1,9 +1,9 @@
-// Finder as MCP tools, so an AI agent can search OSU classes, read historical
+// ProfScout as MCP tools, so an AI agent can search OSU classes, read historical
 // grades and ratings, and build conflict-free schedules for a student.
 //
-// It runs Finder's own modules (js/), so matching, seat and grade rules are the
+// It runs ProfScout's own modules (js/), so matching, seat and grade rules are the
 // same as the site's. Live class data comes from Ohio State's API; seats,
-// ratings, grades and trends come from Finder's nightly snapshots on the live
+// ratings, grades and trends come from ProfScout's nightly snapshots on the live
 // site (or a local checkout with FINDER_DATA=local).
 
 import { readFile } from "node:fs/promises";
@@ -17,7 +17,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = "https://aireethebot.github.io/ProfScout/";
 const LOCAL = process.env.FINDER_DATA === "local";
 
-// Finder's modules fetch "data/x.json" relative to the page. Point those at the
+// ProfScout's modules fetch "data/x.json" relative to the page. Point those at the
 // live site, or at this checkout when FINDER_DATA=local.
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (input, init) => {
@@ -161,7 +161,7 @@ async function guarded(fn) {
 
 const server = new McpServer({ name: "finder", version: "1.0.0" }, {
   instructions: [
-    "Finder answers questions about Ohio State (Columbus) classes.",
+    "ProfScout answers questions about Ohio State (Columbus) classes.",
     "Live sections, times, rooms and instructors come from Ohio State's class API.",
     "Seat counts come from Barrett's schedule, refreshed nightly; OSU's own seat numbers are wrong per section and are not used.",
     "Ratings are RateMyProfessors (about a third of instructors have one). Grades are historical distributions from a public records request, Spring 2018 to Spring 2026, per instructor and course.",
@@ -261,7 +261,7 @@ server.registerTool("finder_instructor", {
 }));
 
 server.registerTool("finder_schedule", {
-  description: "Build the best conflict-free schedules for a list of courses. Uses Finder's generator: it handles linked lecture/lab/recitation packages, skips full sections, respects busy times and time limits, and ranks by open seats, instructor rating, start/end times and gaps. Each result lists every section with times, instructors, ratings and historical grades.",
+  description: "Build the best conflict-free schedules for a list of courses. Uses ProfScout's generator: it handles linked lecture/lab/recitation packages, skips full sections, respects busy times and time limits, and ranks by open seats, instructor rating, start/end times and gaps. Each result lists every section with times, instructors, ratings and historical grades.",
   inputSchema: {
     courses: z.array(z.string()).min(1).max(8).describe("Course codes, e.g. ['CSE 2421', 'CSE 2331', 'MATH 3345']"),
     term: z.string().optional(),
