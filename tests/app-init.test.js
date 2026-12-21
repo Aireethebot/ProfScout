@@ -98,8 +98,20 @@ test("a query typed over a shared link's is the one that runs when the terms lan
   assert.match(page.el("#results").textContent, /MATH\s*1151/, "the shared link's query ran instead of the typed one");
 });
 
-test("Enter stays on the page and says why when the term list fails", async (t) => {
+test("a dead term list falls back to the saved terms and search still works", async (t) => {
   t.after(serve({ terms: { ok: false, status: 503 } }));
+  const page = await mountApp({ query: "CSE 2221", term: "1268" });
+  await until(() => page.all(".section").length > 0, "the search to run on the saved terms");
+
+  assert.deepEqual([...page.el("#term").options].map((o) => [o.value, o.textContent]),
+    [["1268", "Autumn 2026"], ["1262", "Spring 2026"]], "the picker is not the saved terms, newest first");
+  assert.equal(page.el("#term").value, "1268");
+  assert.doesNotMatch(status(page), /503/);
+});
+
+test("Enter stays on the page and says why when the term list and the saved terms both fail", async (t) => {
+  const down = { ok: false, status: 503 };
+  t.after(stubFetch([["data/ratings.json", RATINGS], ["data/seats.json", down], [(url) => url.includes(TERMS), down]]));
   const page = await mountApp();
   await until(() => /503/.test(status(page)), "the terms request to fail");
 

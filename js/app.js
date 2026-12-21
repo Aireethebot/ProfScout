@@ -33,6 +33,14 @@ import {
 } from "./generator.js";
 import { renderGenerator } from "./generator-render.js";
 
+/** The terms in data/seats.json, newest first. Empty if that file is down too. */
+async function savedTerms() {
+  const index = await loadSeatCounts().catch(() => null);
+  return (index?.terms ?? [])
+    .map((t) => ({ code: String(t.term), name: t.termName ?? String(t.term) }))
+    .sort((a, b) => b.code.localeCompare(a.code));
+}
+
 async function loadSeats(term) {
   const [seats] = await Promise.allSettled([
     loadSeatCounts(term),
@@ -1793,9 +1801,14 @@ async function init() {
   try {
     terms = await fetchTerms();
   } catch (error) {
-    termsError = error instanceof ApiError ? error.message : "Could not load terms.";
-    setStatus(termsError, "error");
-    return;
+    // OSU's term list can be down while its search still works, so fall back to
+    // the terms named in our own seats index before giving up.
+    terms = await savedTerms();
+    if (!terms.length) {
+      termsError = error instanceof ApiError ? error.message : "Could not load terms.";
+      setStatus(termsError, "error");
+      return;
+    }
   }
 
   if (!terms.length) {

@@ -5,9 +5,25 @@ import { readFileSync } from 'node:fs';
 
 const API = 'https://content.osu.edu/v2/classes/searchableTermsV2';
 
-const res = await fetch(API, { headers: { accept: 'application/json' } });
-if (!res.ok) throw new Error(`searchableTermsV2 answered ${res.status}`);
-const body = await res.json();
+// OSU's endpoint answers 503 now and then, so wait and ask again before failing.
+// Seconds between tries, about 15 minutes in total.
+const WAITS = (process.env.TERM_RETRY_SECONDS ?? '30,60,120,240,450').split(',').map(Number);
+
+async function getTerms() {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await fetch(API, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(30000) });
+      if (!res.ok) throw new Error(`searchableTermsV2 answered ${res.status}`);
+      return await res.json();
+    } catch (err) {
+      if (attempt >= WAITS.length) throw err;
+      console.error(`${err.message}; trying again in ${WAITS[attempt]}s`);
+      await new Promise((done) => setTimeout(done, WAITS[attempt] * 1000));
+    }
+  }
+}
+
+const body = await getTerms();
 const searchable = (Array.isArray(body?.data?.data) ? body.data.data : [])
   .filter((t) => t && typeof t === 'object' && t.classSearch === 'Y' && /^\d{4}$/.test(t.strm ?? ''))
   .map((t) => t.strm)
