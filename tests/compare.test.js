@@ -1,0 +1,29 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { winners, sortRows, isClosed } from "../js/compare.js";
+
+const rows = [
+  { name: "Full but easy", open: 0, gpa: 3.08, rating: 4.5, ratingCount: 20, difficulty: 2, again: 90, sections: 2 },
+  { name: "Open", open: 25, gpa: 2.44, rating: 3.0, ratingCount: 149, difficulty: 3.5, again: 60, sections: 1 },
+  { name: "Open, no grades", open: 3, gpa: null, rating: 3.2, ratingCount: 5, difficulty: 3, again: 70, sections: 1 },
+];
+
+test("an instructor with no open seats can't be best while others have seats", () => {
+  assert.equal(isClosed(rows[0], rows), true);
+  const best = winners(rows);
+  assert.equal(best.gpa, undefined, "only one open instructor has a GPA, so nobody wins it");
+  assert.equal(best.rating, 3.2);
+  assert.equal(best.open, 25);
+});
+
+test("when every section is full, nobody is marked closed", () => {
+  const allFull = rows.map((r) => ({ ...r, open: 0 }));
+  assert.equal(isClosed(allFull[0], allFull), false);
+  assert.equal(winners(allFull).gpa, 3.08);
+});
+
+test("sorting puts the best first and unknowns last", () => {
+  assert.deepEqual(sortRows(rows, "gpa").map((r) => r.name), ["Full but easy", "Open", "Open, no grades"]);
+  assert.deepEqual(sortRows(rows, "difficulty").map((r) => r.name), ["Full but easy", "Open, no grades", "Open"]);
+  assert.deepEqual(sortRows(rows, "open").map((r) => r.name), ["Open", "Open, no grades", "Full but easy"]);
+});

@@ -538,6 +538,26 @@ function refreshStillCurrent(request, term) {
   return request === scheduleRefresh && state.view === "schedule" && els.term.value === term;
 }
 
+/** A bar above a shared schedule that puts back the sections it replaced. */
+function offerRestore(replaced, term) {
+  const bar = document.createElement("p");
+  bar.className = "plan-restore";
+  const n = replaced.length;
+  bar.append(`This link replaced your ${n} saved section${n === 1 ? "" : "s"} for this term. `);
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "plan-action";
+  button.textContent = `Add my ${n} back`;
+  button.addEventListener("click", () => {
+    for (const item of replaced) schedule = addScheduleItem(schedule, item);
+    storeSchedule();
+    paintSchedule(term);
+    els.results.focus();
+  });
+  bar.append(button);
+  els.results.prepend(bar);
+}
+
 function paintSchedule(term = els.term.value) {
   state.view = "schedule";
   const entries = scheduleEntries(schedule, term);
@@ -1739,8 +1759,11 @@ async function init() {
     selectView("schedule");
     // The link is the sender's schedule for this term, not an instruction to
     // merge it with whichever sections the recipient already saved locally.
-    schedule = schedule.filter((item) => String(item.term) !== String(els.term.value)
-      || sharedPlan.includes(String(item.section.classNumber)));
+    // It still never deletes them silently: the ones it set aside get a button
+    // that adds them back.
+    const replaced = schedule.filter((item) => String(item.term) === String(els.term.value)
+      && !sharedPlan.includes(String(item.section.classNumber)));
+    schedule = schedule.filter((item) => !replaced.includes(item));
     const term = els.term.value;
     const request = ++scheduleRefresh;
     setStatus("Refreshing the shared schedule...");
@@ -1756,6 +1779,7 @@ async function init() {
     scheduleNote = note;
     storeSchedule();
     paintSchedule(term);
+    if (replaced.length) offerRestore(replaced, term);
     return;
   }
 

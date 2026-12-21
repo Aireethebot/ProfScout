@@ -101,6 +101,27 @@ test("a shared class-number plan is refreshed and opens in schedule view", async
   assert.match(page.el("#status").textContent, /refreshed/i);
 });
 
+test("a shared plan that replaces saved sections offers them back", async (t) => {
+  t.after(serve());
+  const before = globalThis.localStorage;
+  globalThis.localStorage = memoryStorage();
+  t.after(() => { globalThis.localStorage = before; });
+
+  const mine = await mountApp({ url: `https://aireethebot.github.io/ProfScout/?term=${TERM}&q=CSE+2221` });
+  await until(() => mine.el('.section[data-class-number="1001"]'), "the section row");
+  mine.el('.section[data-class-number="1001"]').click();
+  mine.el("#detail-body .d-plan").click();
+  assert.equal(mine.el("#schedule-count").textContent, "1");
+
+  const page = await mountApp({ url: `https://aireethebot.github.io/ProfScout/?term=${TERM}&plan=1012` });
+  await until(() => page.el(".plan-restore"), "the restore bar");
+  assert.match(page.el(".plan-restore").textContent, /replaced your 1 saved section/);
+  page.el(".plan-restore button").click();
+  await until(() => page.all(".plan-item").length === 2 || /1001/.test(page.location.search), "my section back");
+  assert.match(page.location.search, /1001/);
+  assert.equal(page.el(".plan-restore"), null);
+});
+
 test("submitting a course search from the schedule opens its list results", async (t) => {
   t.after(serve());
   const page = await mountApp();

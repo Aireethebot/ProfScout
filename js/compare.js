@@ -45,25 +45,48 @@ export function compareRows(groups, course, term) {
 }
 
 // Best value per column, and which way is better. Thin ratings (under 5) never win.
+// Open seats comes first: it decides whether the rest matters at all.
 const COLUMNS = [
+  { key: "open", label: "Open seats", better: "high", fmt: (r) => String(r.open) },
   { key: "gpa", label: "Avg GPA", better: "high", fmt: (r) => r.gpa.toFixed(2), note: (r) => `${r.gradeCount.toLocaleString()} grades` },
   { key: "rating", label: "Rating", better: "high", fmt: (r) => `${r.rating.toFixed(1)}`, note: (r) => `${r.ratingCount} reviews`, eligible: (r) => r.ratingCount >= 5 },
   { key: "difficulty", label: "Difficulty", better: "low", fmt: (r) => r.difficulty.toFixed(1), eligible: (r) => r.ratingCount >= 5 },
   { key: "again", label: "Take again", better: "high", fmt: (r) => `${r.again}%`, eligible: (r) => r.ratingCount >= 5 },
   { key: "sections", label: "Sections", better: null, fmt: (r) => String(r.sections) },
-  { key: "open", label: "Open seats", better: "high", fmt: (r) => String(r.open) },
 ];
 
-function winners(rows) {
+/** No open seats, while someone else teaching the course has some. */
+export function isClosed(row, rows) {
+  return row.open === 0 && rows.some((r) => r.open > 0);
+}
+
+/**
+ * The best value in each column. An instructor whose sections are all full
+ * can't win while another one still has seats: the best GPA is no use to a
+ * student who can't get in.
+ */
+export function winners(rows) {
   const best = {};
   for (const col of COLUMNS) {
     if (!col.better) continue;
-    const pool = rows.filter((r) => r[col.key] != null && (!col.eligible || col.eligible(r)));
+    const pool = rows.filter((r) => r[col.key] != null && (!col.eligible || col.eligible(r)) && !isClosed(r, rows));
     if (pool.length < 2) continue;
     const pick = col.better === "high" ? Math.max(...pool.map((r) => r[col.key])) : Math.min(...pool.map((r) => r[col.key]));
     best[col.key] = pick;
   }
   return best;
+}
+
+/** Rows sorted best-first on one column. Unknown values go last. */
+export function sortRows(rows, key) {
+  const col = COLUMNS.find((c) => c.key === key);
+  if (!col) return rows;
+  const sign = col.better === "low" ? 1 : -1;
+  return [...rows].sort((a, b) => {
+    if (a[key] == null) return b[key] == null ? 0 : 1;
+    if (b[key] == null) return -1;
+    return sign * (a[key] - b[key]);
+  });
 }
 
 export function renderCompare(groups, course, term) {
@@ -76,40 +99,67 @@ export function renderCompare(groups, course, term) {
   const head = el("thead");
   const hr = el("tr");
   hr.append(el("th", null, "Instructor"));
-  for (const col of COLUMNS) hr.append(el("th", null, col.label));
+  const body = el("tbody");
+  let sortedBy = "";
+
+  const paintBody = () => {
+    const ordered = sortedBy ? sortRows(rows, sortedBy) : rows;
+    body.replaceChildren(...ordered.map((row) => {
+      const tr = el("tr");
+      if (isClosed(row, rows)) {
+        tr.classList.add("is-closed");
+        tr.title = "No open seats";
+      }
+      const nameCell = el("th");
+      nameCell.setAttribute("scope", "row");
+      const open = el("button", "teacher-open compare-name", row.name);
+      open.type = "button";
+      open.dataset.openClass = row.firstClass;
+      nameCell.append(open);
+      tr.append(nameCell);
+      for (const col of COLUMNS) {
+        const td = el("td");
+        if (row[col.key] == null) {
+          td.append(el("span", "compare-none", "–"));
+        } else {
+          td.append(el("span", "compare-value", col.fmt(row)));
+          if (col.note) td.append(el("span", "compare-note", col.note(row)));
+          if (col.key in best && row[col.key] === best[col.key] && (!col.eligible || col.eligible(row)) && !isClosed(row, rows)) {
+            td.classList.add("is-best");
+            td.title = "Best in this course";
+          }
+        }
+        tr.append(td);
+      }
+      return tr;
+    }));
+  };
+
+  for (const col of COLUMNS) {
+    const th = el("th");
+    if (col.better) {
+      const sort = el("button", "compare-sort", col.label);
+      sort.type = "button";
+      sort.title = `Sort by ${col.label.toLowerCase()}, best first`;
+      sort.addEventListener("click", () => {
+        sortedBy = col.key;
+        for (const other of hr.children) other.removeAttribute("aria-sort");
+        th.setAttribute("aria-sort", col.better === "low" ? "ascending" : "descending");
+        paintBody();
+      });
+      th.append(sort);
+    } else {
+      th.textContent = col.label;
+    }
+    hr.append(th);
+  }
   for (const th of hr.children) th.setAttribute("scope", "col");
   head.append(hr);
   table.append(head);
-
-  const body = el("tbody");
-  for (const row of rows) {
-    const tr = el("tr");
-    const nameCell = el("th");
-    nameCell.setAttribute("scope", "row");
-    const open = el("button", "teacher-open compare-name", row.name);
-    open.type = "button";
-    open.dataset.openClass = row.firstClass;
-    nameCell.append(open);
-    tr.append(nameCell);
-    for (const col of COLUMNS) {
-      const td = el("td");
-      if (row[col.key] == null) {
-        td.append(el("span", "compare-none", "–"));
-      } else {
-        td.append(el("span", "compare-value", col.fmt(row)));
-        if (col.note) td.append(el("span", "compare-note", col.note(row)));
-        if (col.key in best && row[col.key] === best[col.key] && (!col.eligible || col.eligible(row))) {
-          td.classList.add("is-best");
-          td.title = "Best in this course";
-        }
-      }
-      tr.append(td);
-    }
-    body.append(tr);
-  }
+  paintBody();
   table.append(body);
   scroller.append(table);
   wrap.append(scroller);
-  wrap.append(el("p", "compare-foot", "Highlighted is the best in each column. Ratings with fewer than 5 reviews can't win. GPA is this course's historical average for that instructor."));
+  wrap.append(el("p", "compare-foot", "Highlighted is the best in each column among instructors with open seats. Click a heading to sort. Ratings with fewer than 5 reviews can't win. GPA is this course's historical average for that instructor."));
   return wrap;
 }

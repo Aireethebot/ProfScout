@@ -211,6 +211,7 @@ export function layOutWeek(slots) {
 
 export function renderCalendar(entries, term) {
   const { slots, unscheduled } = buildSlots(entries, term);
+  const multiCourse = new Set((entries ?? []).map((e) => `${e.course?.subject} ${e.course?.catalogNumber}`)).size > 1;
   const wrap = el("div", "cal-wrap");
 
   if (!slots.length) {
@@ -258,7 +259,7 @@ export function renderCalendar(entries, term) {
     }
 
     for (const block of blocks) {
-      body.append(renderSlot(block, first, fullDay));
+      body.append(renderSlot(block, first, fullDay, multiCourse));
     }
     column.append(body);
     grid.append(column);
@@ -277,7 +278,7 @@ export function renderCalendar(entries, term) {
   return wrap;
 }
 
-function renderSlot({ slot, column, columns, span }, first, fullDay) {
+function renderSlot({ slot, column, columns, span }, first, fullDay, multiCourse = false) {
   const box = el("div", `cal-slot ${slotTone(slot.items)}`);
   const height = Math.max((slot.end - slot.start) * PX_PER_MIN, MIN_SLOT);
   box.style.top = `${(slot.start - first) * PX_PER_MIN}px`;
@@ -307,12 +308,16 @@ function renderSlot({ slot, column, columns, span }, first, fullDay) {
     line.type = "button";
     line.dataset.classNumber = String(item.section.classNumber);
 
-    line.append(el("span", "cal-who", name));
+    // With several courses on one grid (a schedule), a name alone doesn't say
+    // which class this is, so the course code goes first.
+    const code = multiCourse && item.entry?.course
+      ? `${item.entry.course.subject} ${item.entry.course.catalogNumber}` : "";
+    line.append(el("span", "cal-who", code ? `${code} · ${name}` : name));
 
     // Spoken, "Paolo Bucci 3.0 32/40" is three numbers with no units, and the
     // day and time exist only as a position in the grid. The label says all of
     // it out loud.
-    const said = [`${fullDay} ${clock(slot.start)} to ${clock(slot.end)}`, name];
+    const said = [`${fullDay} ${clock(slot.start)} to ${clock(slot.end)}`, ...(code ? [code] : []), name];
 
     const rating = people.length === 1 ? ratingFor(people[0].name) : null;
     if (rating) {
