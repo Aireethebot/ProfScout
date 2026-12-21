@@ -40,11 +40,9 @@ body { transition: background-color .2s ease, color .2s ease; }
   font-weight: 800;
 }
 .wordmark::before {
-  content: ""; width: 26px; height: 26px; border-radius: 8px; flex: none;
-  background:
-    radial-gradient(circle at 42% 42%, transparent 6px, #fff 6.5px, #fff 8.5px, transparent 9px),
-    linear-gradient(135deg, var(--scarlet), color-mix(in srgb, var(--scarlet) 60%, #000));
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--scarlet) 35%, transparent);
+  content: ""; width: 34px; height: 34px; border-radius: 8px; flex: none;
+  background: url("../favicon.svg") center / contain no-repeat;
+  box-shadow: 0 0 0 1px var(--rule);
 }
 .search-launch {
   border-radius: 999px; background: var(--sunk); border-color: transparent;
@@ -155,7 +153,7 @@ body { transition: background-color .2s ease, color .2s ease; }
 @media (max-width: 600px) {
   .topbar { gap: 6px; padding: 0 12px; }
   .wordmark { font-size: 20px; gap: 7px; }
-  .wordmark::before { width: 22px; height: 22px; border-radius: 7px; }
+  .wordmark::before { width: 28px; height: 28px; border-radius: 7px; }
   .search-launch, .search-launch:hover { background: transparent; border: 0; box-shadow: none; width: 36px; min-width: 36px; height: 36px; padding: 6px; }
   .term-select { max-width: 104px; }
   .theme-toggle { border: 0; height: 36px; min-width: 36px; }

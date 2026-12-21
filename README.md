@@ -1,49 +1,110 @@
-# ProfScout
+<p align="center"><img src="favicon.svg" width="96" alt="ProfScout logo: a buckeye nut with a green leaf"></p>
 
-Ohio State courses, professors, grades, and open seats.
+<h1 align="center">ProfScout</h1>
 
-**[Open ProfScout](https://aireethebot.github.io/ProfScout/)**
+<p align="center"><b>Pick your Ohio State classes knowing who teaches them.</b><br>
+Real grade history, student ratings and seat counts, all in one search.</p>
 
-## One search
+<p align="center">
+  <a href="https://aireethebot.github.io/ProfScout/"><img src="docs/screenshots/demo.gif" width="820" alt="Searching CSE 2221, opening a professor's grade history, then switching to the calendar"></a><br>
+  <a href="https://aireethebot.github.io/ProfScout/"><b>Open ProfScout</b></a>
+</p>
 
-Click the search field or press **Ctrl+K / Cmd+K**. Type a course number, course
-title, subject, or professor. Suggestions tolerate small spelling mistakes and
-partial words. Arrow keys navigate; Enter opens; Escape closes and returns focus.
-Course suggestions show the title. Professor suggestions show a photo when an
-OSU address and a verified photo are available, and initials otherwise.
+## What is this?
 
-Selecting a professor searches that person and keeps only sections naming them.
-It does not promote unrelated instructors who share one part of a name. Selecting
-a course searches that exact code. The term stays next to search; there is no
-second search form in the filters.
+When you sign up for classes at Ohio State, the information you want is spread
+across different sites. Class times are in one place, professor ratings are in
+another, and past grades are hard to find at all.
 
-![ProfScout in dark mode, with a flat instructor comparison list and a wider grade
-history panel.](docs/screenshots/finder-desktop.png)
+ProfScout puts them on one page. Search a class and you can see:
 
-## Compare, then open
+- **Who teaches it**, and how students rated them
+- **What grades** past students got with that professor, where records exist
+- **How many seats** were open at the last update
+- **Which sections fit together** without overlapping
 
-Results group classes under their instructors, with ratings, available seat
-counts, and historical course GPA where records match. Click an instructor or
-section to open details. Grade history comes first: select a term, inspect the
-letter-grade chart, expand the exact grade breakdown or compare terms. Courses
-using S/U or pass marks show those outcomes instead of a misleading zero GPA.
+It is free, and you don't need an account.
 
-Student reviews, methodology and supporting detail use progressive disclosure.
-Copying a class number is a small labeled icon; **Save** adds the section to the
-optional schedule. **Filters** opens a compact panel for days, time, availability,
-ratings and GE requirements. **Plan** builds conflict-free schedules from the
-courses you pick, keeping linked labs and recitations together, and ranks them by
-your priorities; it is also on the landing screen. List, calendar, saved schedule
-and plan views share the same data. Linked labs and recitations are preserved in
-registration packages.
+## How to use it
 
-![The single search palette with professor suggestions and keyboard navigation.](docs/screenshots/finder-search.png)
+1. **Search.** Press Ctrl+K (Cmd+K on a Mac) and type a class like `CSE 2221`, a subject, or a professor's name. Small typos are fine.
+2. **Compare.** Sections are grouped by professor. Click one to see their grades, ratings and seats.
+3. **Save.** Press **Save** on the sections you like. They go into your schedule, which stays in your browser.
+4. **Plan.** Or list the classes you need and let ProfScout build schedules for you.
 
-On phones, details replace results and the close button returns to the selected
-section. The palette, filters and scrollbars follow the system light/dark theme.
-Transitions respect reduced-motion preferences.
+## See the week and the grades together
 
-## The records
+![The calendar view of CSE 2221 next to one professor's grade history, with a bar for each letter grade.](docs/screenshots/calendar-and-grades.png)
+
+The calendar shows every section of a class. A green edge means open seats, and
+red means full. The panel on the right shows the professor's average GPA, how
+many students got an A or A-, and the share of every letter grade.
+
+## Let it build your schedule
+
+![The schedule builder with three courses added, showing the best of 25 schedules with no conflicts.](docs/screenshots/plan-builder.png)
+
+Add your classes, say when you don't want class, and move the sliders for what
+matters to you: open seats, ratings, later starts, earlier finishes or shorter
+gaps. ProfScout keeps lectures with their labs and ranks the schedules that work.
+
+## Check your final week
+
+![A saved schedule of three classes laid out Monday to Friday with no time conflicts.](docs/screenshots/my-schedule.png)
+
+Your saved classes appear on one calendar, with a warning if any overlap. You can
+share it as a link or add it to your own calendar app.
+
+## How it works
+
+ProfScout is a plain website with no server of its own. Your browser does the work.
+
+```mermaid
+flowchart LR
+  A["Ohio State class search<br>(live)"] --> D["ProfScout<br>in your browser"]
+  B["Grades<br>(public records)"] --> D
+  C["Ratings and seats<br>(saved snapshots)"] --> D
+  D --> E["Search and compare"]
+  D --> F["Calendar"]
+  D --> G["Schedule builder"]
+```
+
+| What you see | Where it comes from | How fresh it is |
+|---|---|---|
+| Class times, rooms, professors | Ohio State's public class search | Live |
+| Grades | Public records request 27-0272 | Spring 2018 through Spring 2026 |
+| Ratings | RateMyProfessors | Saved once per term |
+| Seats | Barrett's OSU schedule pages | Saved once per term, with the date shown |
+
+The grades cover **92,242 classes** and **8,419 instructor names**. For a tour of the
+code in plain English, read [How ProfScout works](docs/HOW-IT-WORKS.md).
+
+## Good to know
+
+- **Seat counts are not live.** Check Ohio State's site before you enroll.
+- **Past grades are not a prediction.** They show how earlier classes went, not how you will do.
+- **Some professors have no rating or grades.** That means we don't have the data, not that they are bad.
+- **Columbus campus only**, for the terms Ohio State has open for search.
+
+## Run it yourself
+
+```bash
+git clone https://github.com/Aireethebot/ProfScout.git
+cd ProfScout
+python -m http.server 8000   # then open http://localhost:8000
+npm test                     # optional, needs Node 22 and Python 3
+```
+
+There is nothing to install and it costs nothing to run.
+
+## Use it with an AI agent
+
+ProfScout also runs as an MCP server, so Claude Code or another agent can search classes, read grades and ratings, and build schedules for you. See [mcp/README.md](mcp/README.md).
+
+# For developers
+
+<details>
+<summary><b>Where the grade records come from</b></summary>
 
 Ohio State fulfilled public records request **27-0272** on November 4, 2026:
 25 Excel workbooks, **Spring 2018 through Spring 2026**. ProfScout includes
@@ -68,7 +129,10 @@ python scripts/import-grade-records.py .local/grade-records
 Original files remain preserved locally. The committed provenance records their
 SHA-256 hashes, row counts and coverage. See [grade methodology](docs/osu-grades.md).
 
-## Sources and network behavior
+</details>
+
+<details>
+<summary><b>Data sources and network requests</b></summary>
 
 ProfScout runs on GitHub Pages, with no application server or build step. Ohio
 State's class API serves live course and instructor information. When a primary
@@ -99,25 +163,19 @@ The production site sends a page-view ping to the first-party analytics worker.
 Local browser checks skip it. Schedules stay in this browser unless explicitly
 shared from the optional schedule view.
 
-## For AI agents
+</details>
 
-ProfScout also runs as an MCP server, so Claude Code or any other agent can search classes, read grade history and ratings, and build conflict-free schedules for you. Setup and tools are in [mcp/README.md](mcp/README.md).
-
-## Run locally
-
-```bash
-python -m http.server 8000
-```
-
-Open <http://localhost:8000>. Run the offline suite with Node 22 and Python 3:
-
-```bash
-npm test
-```
+<details>
+<summary><b>Tests</b></summary>
 
 No npm dependencies or Python packages are required. Optional live tests run only
 with `FINDER_LIVE=1`. Snapshot jobs refuse unexpectedly small or malformed data
 instead of replacing a healthy snapshot.
+
+</details>
+
+<details>
+<summary><b>Repo layout</b></summary>
 
 ## Repo layout
 
@@ -168,9 +226,12 @@ analytics/            the page-view counter, a Cloudflare Worker
 stats/                the page that reads the counter
 ```
 
-## Limits
+</details>
 
-- Seats are a morning snapshot, so a section can fill before you search.
+<details>
+<summary><b>Known limits</b></summary>
+
+- Seats are a dated snapshot, so a section can fill before you search.
 - Barrett covers fewer sections than the API, so some rows never show seats.
 - Back steps through searches and closes the section pane. Filter changes
   and the saved plan update the current entry rather than adding one.
@@ -184,6 +245,14 @@ stats/                the page that reads the counter
 
 ProfScout is not affiliated with or endorsed by The Ohio State University.
 
-## License
+</details>
 
-MIT. See [LICENSE](LICENSE).
+## Credits
+
+Class data from [Ohio State](https://classes.osu.edu/), seat counts from
+[Barrett's schedule](https://www.asc.ohio-state.edu/barrett.3/schedule/), ratings from
+[RateMyProfessors](https://www.ratemyprofessors.com/). Font licenses are in [assets/fonts](assets/fonts).
+
+ProfScout is not affiliated with or endorsed by The Ohio State University.
+
+MIT license. See [LICENSE](LICENSE).
