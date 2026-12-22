@@ -111,7 +111,7 @@ function candidate(subject, number, classNumber, days, start, end, metrics = {})
   return {
     course: found.course,
     sections: found.sections,
-    ranges: found.sections.flatMap((section) => section.meetings.flatMap((meeting) => days.map((day) => ({
+    ranges: found.sections.flatMap((section) => section.meetings.flatMap(() => days.map((day) => ({
       day,
       start: Number(start.split(":")[0]) * 60,
       end: Number(end.split(":")[0]) * 60,

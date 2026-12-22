@@ -8,7 +8,7 @@ import { fetchTerms, defaultTerm, searchAllPages, GEN_CATEGORIES, ApiError } fro
 import { filterCourses, filterInstructorCourses } from "./rank.js";
 import { initCommandSearch } from "./command-search.js";
 import { renderResults } from "./render.js";
-import { loadRatings, loadRatingCourses, loadFavorites, favoritesFor, favoritesSettled, topRated, ratedCount, profileUrl, ratingFor, ratingsFailed, samePerson, surnameKey } from "./ratings.js";
+import { loadRatings, loadRatingCourses, loadFavorites, favoritesFor, favoritesSettled, topRated, ratedCount, ratingFor, ratingsFailed, samePerson, surnameKey } from "./ratings.js";
 import { loadGrades, loadGradeCourse, gradesFailed } from "./grades.js";
 import { linkedTo, loadSeats as loadSeatCounts, seatsFor, seatsTerm, seatsUpdated, seatsSectionCount, seatsFailed, withSeatInstructors } from "./seats.js";
 import { loadInstructorAssignments, recoveredCoursesFor } from "./instructors.js";
@@ -1052,7 +1052,7 @@ let plannerTerm = "";
 function loadPlanner(term) {
   plannerTerm = term;
   generatorRequest += 1;
-  let saved = null;
+  let saved;
   try { saved = JSON.parse(globalThis.localStorage?.getItem(PLANNER_KEY(term)) ?? "null"); } catch { saved = null; }
   const fresh = { earliest: "", latest: "", excludeFull: true,
     allowedModes: [...INSTRUCTION_MODES], weights: { ...DEFAULT_GENERATOR_WEIGHTS } };
@@ -1720,7 +1720,7 @@ function paint(term = els.term.value) {
   resetDetail();
   els.app.dataset.view = "results";
 
-  const missed = wanted ? openLinked(wanted, term) : "";
+  const missed = wanted ? openLinked(wanted) : "";
   if (kept) keepSelection(kept, wasDetail);
 
   if (hiddenSections || hiddenCourses) {
@@ -1809,7 +1809,7 @@ function keepSelection(classNumber, wasDetail) {
  * that back to paint, since the note is not in a live region and the status is.
  * Returns "" when the link landed.
  */
-function openLinked(classNumber, term) {
+function openLinked(classNumber) {
   const row = els.results.querySelector(`[data-class-number="${classNumber}"]`);
   if (row) { applySelection(row); return ""; }
 

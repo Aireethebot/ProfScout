@@ -34,7 +34,7 @@ test("favorites are there when the visit started on another view", async (t) => 
   assert.deepEqual(names(page), ["Pat Here", "Pat Also"]);
 });
 
-test("a late file does not put the home page over the planner", async (t) => {
+test("a late file does not put the home page over the planner", async () => {
   for (const slow of ["data/favorites.json", "data/ratings.json"]) {
     let land;
     const gate = new Promise((resolve) => { land = resolve; });

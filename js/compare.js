@@ -5,7 +5,6 @@
 // which section to take. Built from the same lookups the rows use, so nothing
 // here can disagree with the list under it.
 
-import { instructorsOf } from "./format.js";
 import { ratingFor } from "./ratings.js";
 import { gradesFor } from "./grades.js";
 import { openSeats } from "./seats.js";

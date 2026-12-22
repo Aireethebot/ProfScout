@@ -6,6 +6,12 @@
 Real grade history, student ratings and seat counts, all in one search.</p>
 
 <p align="center">
+  <a href="https://github.com/Aireethebot/ProfScout/actions/workflows/test.yml"><img src="https://github.com/Aireethebot/ProfScout/actions/workflows/test.yml/badge.svg?branch=main" alt="Test status"></a>
+  <a href="https://aireethebot.github.io/ProfScout/"><img src="https://img.shields.io/badge/site-live-2ea44f" alt="Live site"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+</p>
+
+<p align="center">
   <a href="https://aireethebot.github.io/ProfScout/"><img src="docs/screenshots/demo.gif" width="820" alt="Searching CSE 2221, opening a professor's grade history, then switching to the calendar"></a><br>
   <a href="https://aireethebot.github.io/ProfScout/"><b>Open ProfScout</b></a>
 </p>
@@ -101,7 +107,68 @@ There is nothing to install and it costs nothing to run.
 
 ProfScout also runs as an MCP server, so Claude Code or another agent can search classes, read grades and ratings, and build schedules for you. See [mcp/README.md](mcp/README.md).
 
-# For developers
+## For developers
+
+- **No build step.** Plain HTML, CSS and JavaScript modules, hosted on GitHub Pages.
+- **No dependencies on the site.** No framework, icon CDN or outside scripts.
+- **Data updates itself.** GitHub Actions refreshes the saved snapshots and refuses data that looks broken.
+- **Checked on every push.** Over 850 tests run with Node's built-in test runner, and ESLint checks the code.
+
+New to the code? Start with [How ProfScout works](docs/HOW-IT-WORKS.md). Commits follow
+[Conventional Commits](https://www.conventionalcommits.org/), for example
+`fix(planner): skip linked sections osu does not list`.
+
+### Repo layout
+
+```
+index.html            the whole page
+css/finder.css        shared calendar, schedule and filter primitives
+css/workspace.css     the workspace, command palette and responsive design
+css/fonts.css         the three families, self hosted
+css/stats.css         the /stats page
+css/refresh.css       card layout, brand, theme switch and compare table
+assets/fonts/         the woff2 files and their licenses
+js/
+  app.js              wiring, state, URL sync
+  command-search.js   Ctrl/Cmd+K palette, live professor photo enrichment
+  search-index.js     bounded fuzzy ranking and deliberate name matching
+  icons.js            local SVG icons
+  api.js              client for OSU's class API
+  rank.js             merging, scoring, splitting results
+  render.js           list view, grouped by instructor
+  compare.js          side-by-side instructor table for a course
+  ics.js              schedule export as an .ics calendar file
+  theme.js            light, dark or system theme switch
+  calendar.js         week grid
+  schedule.js         saved sections, sharing and conflict detection
+  generator.js        linked packages, conflict search and schedule scoring
+  generator-render.js automatic builder controls and ranked choices
+  detail.js           right pane
+  filters.js          client-side filtering
+  sort.js             ordering by rating, difficulty, seats or start time
+  deeplink.js         the page state a link carries, and its section
+  ratings.js          RMP snapshot and name matching
+  grades.js           historical grades, full-name matching and subject archives
+  headshots.js        which instructors have a photo, and the initials fallback
+  seats.js            Barrett snapshot and the term guard
+  instructors.js      dated PeopleSoft surname matches and professor discovery
+  trend.js            what moved between two seat snapshots
+  courses.js          lazily loaded course index
+  format.js           days, times, units, names
+  hit.js              one page-view ping, skipped on localhost
+  analytics.js        the one place the worker URL lives
+  stats.js            the /stats dashboard
+scripts/              the snapshot jobs, and the records import
+mcp/                  the MCP server for AI agents
+data/                 the snapshots, committed
+docs/                 what OSU's API, Barrett's schedule and the records get wrong
+tests/                node:test, zero dependencies
+wireframes/           three layouts considered first
+analytics/            the page-view counter, a Cloudflare Worker
+stats/                the page that reads the counter
+```
+
+### Details
 
 <details>
 <summary><b>Where the grade records come from</b></summary>
@@ -170,63 +237,10 @@ shared from the optional schedule view.
 <details>
 <summary><b>Tests</b></summary>
 
-No npm dependencies or Python packages are required. Optional live tests run only
-with `FINDER_LIVE=1`. Snapshot jobs refuse unexpectedly small or malformed data
+The tests need no npm or Python packages. Optional live tests run only
+with `FINDER_LIVE=1`. The linter is the one development tool to install:
+`npm ci`, then `npm run lint`. Snapshot jobs refuse unexpectedly small or malformed data
 instead of replacing a healthy snapshot.
-
-</details>
-
-<details>
-<summary><b>Repo layout</b></summary>
-
-## Repo layout
-
-```
-index.html            the whole page
-css/finder.css        shared calendar, schedule and filter primitives
-css/workspace.css     the workspace, command palette and responsive design
-css/fonts.css         the three families, self hosted
-css/stats.css         the /stats page
-css/refresh.css       card layout, brand, theme switch and compare table
-assets/fonts/         the woff2 files and their licenses
-js/
-  app.js              wiring, state, URL sync
-  command-search.js   Ctrl/Cmd+K palette, live professor photo enrichment
-  search-index.js     bounded fuzzy ranking and deliberate name matching
-  icons.js            local SVG icons
-  api.js              client for OSU's class API
-  rank.js             merging, scoring, splitting results
-  render.js           list view, grouped by instructor
-  compare.js          side-by-side instructor table for a course
-  ics.js              schedule export as an .ics calendar file
-  theme.js            light, dark or system theme switch
-  calendar.js         week grid
-  schedule.js         saved sections, sharing and conflict detection
-  generator.js        linked packages, conflict search and schedule scoring
-  generator-render.js automatic builder controls and ranked choices
-  detail.js           right pane
-  filters.js          client-side filtering
-  sort.js             ordering by rating, difficulty, seats or start time
-  deeplink.js         the page state a link carries, and its section
-  ratings.js          RMP snapshot and name matching
-  grades.js           historical grades, full-name matching and subject archives
-  headshots.js        which instructors have a photo, and the initials fallback
-  seats.js            Barrett snapshot and the term guard
-  instructors.js      dated PeopleSoft surname matches and professor discovery
-  trend.js            what moved between two seat snapshots
-  courses.js          lazily loaded course index
-  format.js           days, times, units, names
-  hit.js              one page-view ping, skipped on localhost
-  analytics.js        the one place the worker URL lives
-  stats.js            the /stats dashboard
-scripts/              the four snapshot jobs, and the records import
-data/                 the snapshots, committed
-docs/                 what OSU's API, Barrett's schedule and the records get wrong
-tests/                node:test, zero dependencies
-wireframes/           three layouts considered first
-analytics/            the page-view counter, a Cloudflare Worker
-stats/                the page that reads the counter
-```
 
 </details>
 
@@ -244,8 +258,6 @@ stats/                the page that reads the counter
 - Columbus only, and only the three terms OSU's API exposes at a time.
 - A section listed in two rooms of the same building at the same hour shows
   one of them.
-
-ProfScout is not affiliated with or endorsed by The Ohio State University.
 
 </details>
 

@@ -6,7 +6,7 @@ import {
   parsePlan, removeScheduleItem, saveSchedule, scheduleConflicts, scheduleEntries,
   mergeScheduleItem, savedWith, shareIds,
 } from "../js/schedule.js";
-import { entry, meeting, section, taught } from "./fixtures.js";
+import { entry, meeting, taught } from "./fixtures.js";
 
 const TERM = "1268";
 const MWF = ["monday", "wednesday", "friday"];

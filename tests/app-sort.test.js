@@ -53,7 +53,7 @@ const order = (page) => page.all(".section").map((li) => li.dataset.classNumber)
 const courses = (page) => page.all(".course-code").map((el) => el.textContent);
 const note = (page) => page.el("#f-sort-note").textContent;
 
-async function painted(over = [], url) {
+async function painted(url) {
   const page = await mountApp({ query: "CSE 2221", term: TERM, url });
   await until(() => order(page).length === 3, "the three sections to paint");
   return page;
@@ -106,7 +106,7 @@ test("clearing the filters puts the order back to relevance", async () => {
 // control blames every section on screen for being unplaceable.
 test("an order whose snapshot never arrived is offered to nobody", async () => {
   const restore = serve([["data/ratings.json", { ok: false, status: 503, json: async () => null }]]);
-  const page = await painted([], "https://aireethebot.github.io/ProfScout/?sort=rating");
+  const page = await painted("https://aireethebot.github.io/ProfScout/?sort=rating");
 
   const disabled = Object.fromEntries(page.all("#f-sort option").map((o) => [o.value, o.disabled]));
   // This stub serves no grades file either, so the GPA order is off for the same reason.

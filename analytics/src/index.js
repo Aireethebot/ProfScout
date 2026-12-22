@@ -159,7 +159,7 @@ function refHost(raw) {
 // Edge and Opera also say Chrome, and Chrome also says Safari.
 function parseAgent(ua) {
   const ver = (re) => (ua.match(re) || [])[1] || '';
-  let browser = '';
+  let browser;
   if (/Edg(e|A|iOS)?\//.test(ua)) browser = `Edge ${ver(/Edg(?:e|A|iOS)?\/(\d+)/)}`;
   else if (/OPR\/|Opera/.test(ua)) browser = `Opera ${ver(/OPR\/(\d+)/)}`;
   else if (/SamsungBrowser\//.test(ua)) browser = `Samsung Internet ${ver(/SamsungBrowser\/(\d+)/)}`;

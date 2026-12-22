@@ -9,7 +9,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { renderDetail } from "../js/detail.js";
-import { entry, person, meeting, section, taught, SEATS_TERMS } from "./fixtures.js";
+import { meeting, section, taught } from "./fixtures.js";
 import { setupDom } from "./dom.js";
 import { withGrades, withRatings, withSeats } from "./helpers.js";
 

@@ -36,7 +36,7 @@ async function search(q, term) {
       if (found.pagesFailed) throw new Error(`${found.pagesFailed} pages did not arrive`);
       return found.courses;
     } catch (error) {
-      if (attempt >= RETRIES) throw new Error(`search for ${q} in ${term}: ${error.message}`);
+      if (attempt >= RETRIES) throw new Error(`search for ${q} in ${term}: ${error.message}`, { cause: error });
       await sleep(1000 * 2 ** attempt);
     }
   }

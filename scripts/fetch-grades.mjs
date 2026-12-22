@@ -120,7 +120,7 @@ export function parseCsv(text) {
   let field = "";
   let quoted = false;
 
-  const body = String(text ?? "").replace(/^﻿/, ""); // Excel writes a BOM
+  const body = String(text ?? "").replace(/^\uFEFF/, ""); // Excel writes a BOM
   for (let i = 0; i < body.length; i++) {
     const ch = body[i];
     if (quoted) {
