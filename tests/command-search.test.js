@@ -90,3 +90,9 @@ test("a name with an apostrophe is found with it, without it and with a space", 
   }
   assert.equal(instructorMatches("Brienne Olsen", "obrien"), false);
 });
+
+test('a surname typed with a space for its apostrophe is still a whole surname', () => {
+  const hits = [{ kind: 'person', label: "Erin O'Brien", extra: 'English' }];
+  for (const typed of ['o brien', 'obrien', "o'brien"]) assert.equal(isWholeQuery(typed, hits), true, typed);
+  assert.equal(isWholeQuery('o bri', hits), false);
+});

@@ -13,7 +13,7 @@ const MAX_AGE_MS = 140 * 24 * 60 * 60 * 1000;
 export async function loadInstructorAssignments(url = "data/instructors.json") {
   if (snapshot) return snapshot;
   loading ??= (async () => {
-    const response = await fetch(url, { signal: AbortSignal.timeout(12000) });
+    const response = await fetch(url, { signal: AbortSignal.timeout?.(12000) });
     if (!response.ok) throw new Error(`instructors ${response.status}`);
     const value = await response.json();
     if (value?.version !== 1 || !value.terms) throw new Error("Invalid instructor snapshot");

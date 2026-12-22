@@ -322,3 +322,12 @@ test("a full name with its middle name picks out one of two namesakes", async ()
   assert.equal(mod.ratingFor("Tae Kim"), null, "either of them");
   assert.equal(mod.ratingFor("Tae Min Kim"), null, "neither of them");
 });
+
+test("a profile belongs to the listed person only under exactly the chosen name", async () => {
+  const mod = await import("../js/ratings.js?named");
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({ professors: [{ firstName: "Ted", lastName: "Clark", legacyId: 1, numRatings: 213 }] }) });
+  await mod.loadRatings();
+  assert.equal(mod.hasProfileNamed({ name: "Ted M Clark" }, "Ted Clark"), true);
+  assert.equal(mod.hasProfileNamed({ name: "Ted Clark" }, "Ted M Clark"), false, "the profile does not say which Ted");
+  assert.equal(mod.hasProfileNamed({ name: "Ann Clark" }, "Ted Clark"), false);
+});

@@ -195,17 +195,27 @@ function sameSurnameAndWords(listed, chosen) {
 /** "Lin Lin" says too little to match on loosely: it is every Lin. */
 const sameWord = (words) => new Set(words).size === 1;
 
+// Grade records under one name, classes under another. Checked by hand: in each
+// pair both names teach the same courses.
+const ALSO_KNOWN_AS = new Map([
+  ["mary elizabeth cole", "mary beth cole"],
+  ["allison c davis", "allison pitinii pitinii davis"],
+]);
+
 /** Tae Hoon Kim is not Tae Eun Kim. A missing middle name rules nothing out. */
 function middlesClash(a, b) {
+  if (ALSO_KNOWN_AS.get(b.words.join(" ")) === a.words.join(" ")) return false;
   return a.middles.length > 0 && b.middles.length > 0 && !a.middles.some((initial) => b.middles.includes(initial));
 }
 
 /**
  * A chosen professor means that person, including only their own sections.
  * The closest kind of match that finds anyone wins, so a namesake never joins
- * someone who is listed by exactly the chosen name.
+ * someone who is listed by exactly the chosen name. The one exception is a rated
+ * professor listed with a middle name, whose namesake is listed without one:
+ * the rating says who was meant, so `hasProfile` keeps them.
  */
-export function filterInstructorCourses(entries, name, samePerson = () => false) {
+export function filterInstructorCourses(entries, name, samePerson = () => false, hasProfile = () => false) {
   const merged = mergeCourses(entries);
   const taughtBy = (matches) => merged.map((entry) => ({ ...entry,
     sections: entry.sections.filter((section) => instructorsOf(section).some(matches)),
@@ -217,7 +227,7 @@ export function filterInstructorCourses(entries, name, samePerson = () => false)
   const emails = new Set(merged.flatMap((entry) => entry.sections.flatMap(instructorsOf))
     .filter((person) => person.email && isExact(person)).map((person) => person.email));
   const kinds = [
-    (person) => isExact(person) || emails.has(person.email),
+    (person) => isExact(person) || emails.has(person.email) || hasProfile(person, name),
     (person) => sameSurnameAndWords(nameParts(person.name), chosen),
     // RateMyProfessors says Satya, Ohio State says Satyanarayana.
     (person) => samePerson(person.name, name) && !middlesClash(nameParts(person.name), chosen),

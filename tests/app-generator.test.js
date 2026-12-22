@@ -390,3 +390,15 @@ test("text typed in the course box survives the schedules arriving", async (t) =
   await until(() => page.el(".gen-result"), "the schedules");
   assert.equal(page.el("#gen-course").value, "ENGL");
 });
+
+test("focus stays in the course box when schedules arrive while typing", async (t) => {
+  t.after(serve());
+  const page = await mountApp();
+  await twoCourses(page);
+  page.el(".gen-generate").focus();
+  fire(page.el(".gen-preferences"), "submit");
+  page.el("#gen-course").focus();
+  page.el("#gen-course").value = "ENGL";
+  await until(() => page.el(".gen-result"), "the schedules");
+  assert.equal(page.document.activeElement.id, "gen-course");
+});

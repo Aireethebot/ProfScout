@@ -6,6 +6,7 @@
 // The snapshot is built nightly by scripts/fetch-ratings.mjs because RMP sends
 // no CORS headers and a browser can never call it directly.
 
+
 const SCHOOL_LEGACY_ID = 724;
 const SUFFIXES = new Set(["jr", "sr", "ii", "iii", "iv", "v"]);
 
@@ -104,7 +105,7 @@ export async function loadRatings(baseUrl = "data/ratings.json") {
 
   loading = (async () => {
     // Every search waits for this file, so one that stalls has to give up.
-    const response = await fetch(baseUrl, { signal: AbortSignal.timeout(20000) });
+    const response = await fetch(baseUrl, { signal: AbortSignal.timeout?.(20000) });
     if (!response.ok) throw new Error(`ratings ${response.status}`);
     const data = await response.json();
 
@@ -209,6 +210,13 @@ export function samePerson(a, b) {
   if (nameKey(a).includes(" ") && nameKey(a) === nameKey(b)) return true;
   const one = ratingFor(a);
   return Boolean(one) && one === ratingFor(b);
+}
+
+/** Does this listed person have the RateMyProfessors profile that goes by exactly the chosen name? */
+export function hasProfileNamed(person, name) {
+  const profile = ratingFor(name);
+  return Boolean(profile) && joinedName(`${profile.firstName} ${profile.lastName}`) === joinedName(name)
+    && ratingFor(person) === profile;
 }
 
 /**
@@ -325,7 +333,7 @@ let teachingSettled = false;
 export async function loadFavorites(baseUrl = "data/favorites.json") {
   if (teaching) return teaching;
   teachingLoading ??= (async () => {
-    const response = await fetch(baseUrl, { signal: AbortSignal.timeout(8000) });
+    const response = await fetch(baseUrl, { signal: AbortSignal.timeout?.(8000) });
     if (!response.ok) throw new Error(`favorites ${response.status}`);
     return (await response.json()).terms ?? {};
   })().catch((error) => { teachingLoading = null; throw error; }).finally(() => { teachingSettled = true; });

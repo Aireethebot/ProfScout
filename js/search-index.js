@@ -111,7 +111,7 @@ export function isWholeQuery(query, hits) {
   const tokens = normalizeSearch(query).split(' ').filter(Boolean);
   if (tokens.some((token) => /^\d{4}$/.test(token))) return true;
   return hits.some((hit) => {
-    const words = `${normalizeSearch(hit.label)} ${normalizeSearch(hit.extra)}`.split(' ');
+    const words = [...nameWords(hit.label), ...normalizeSearch(hit.extra).split(' ')];
     return tokens.every((token) => words.includes(token));
   });
 }

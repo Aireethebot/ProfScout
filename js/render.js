@@ -289,6 +289,14 @@ export function renderSection(section, term, { showInstructor = false } = {}) {
   return li;
 }
 
+// What fills in a drawn course's grades once their file arrives.
+const gradeRefreshers = new WeakMap();
+
+/** Fill in one course's grades where it stands, leaving everything opened, focused or scrolled alone. */
+export function refreshGrades(article) {
+  gradeRefreshers.get(article)?.();
+}
+
 export function renderCourse({ course, sections }, term, sort = "", { forceOpen = false } = {}) {
   const article = el("article", "course");
 
@@ -332,8 +340,8 @@ export function renderCourse({ course, sections }, term, sort = "", { forceOpen 
   head.append(actions);
   article.append(head);
 
+  let panel = null;
   if (compareButton) {
-    let panel = null;
     compareButton.addEventListener("click", () => {
       const opening = compareButton.getAttribute("aria-expanded") !== "true";
       if (opening && !panel) {
@@ -347,6 +355,7 @@ export function renderCourse({ course, sections }, term, sort = "", { forceOpen 
   }
 
   let built = false;
+  const teachers = new Map();
   const build = () => {
     if (built) return;
     built = true;
@@ -364,6 +373,7 @@ export function renderCourse({ course, sections }, term, sort = "", { forceOpen 
         heading.append(...renderTeacher(group, course));
       }
       block.append(heading);
+      teachers.set(group.key, { block, heading, group });
 
       const list = el("ul", "sections");
       for (const section of sortSections(group.sections, sort, term, course)) list.append(renderSection(section, term));
@@ -395,6 +405,29 @@ export function renderCourse({ course, sections }, term, sort = "", { forceOpen 
   });
 
   article.append(body);
+
+  gradeRefreshers.set(article, () => {
+    const focused = document.activeElement;
+    let back = article.contains(focused) ? focused : null;
+    for (const { heading, group } of teachers.values()) {
+      const inHeading = heading.contains(focused);
+      if (group.key !== UNLISTED) heading.replaceChildren(...renderTeacher(group, course));
+      if (inHeading) back = heading.querySelector(".teacher-open");
+    }
+    if (panel) {
+      const next = renderCompare(lectureGroups, course, term);
+      next.hidden = panel.hidden;
+      const at = [...panel.querySelectorAll("button")].indexOf(focused);
+      if (at >= 0) back = next.querySelectorAll("button")[at];
+      panel.replaceWith(next);
+      panel = next;
+    }
+    if (sort === "gpa" && teachers.size > 1) {
+      const order = groupByInstructor([...teachers.values()].flatMap(({ group }) => group.sections), sort, term, course);
+      body.prepend(...order.map((group) => teachers.get(group.key).block));
+    }
+    if (back && document.activeElement !== back) back.focus({ preventScroll: true });
+  });
 
   return article;
 }

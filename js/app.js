@@ -7,8 +7,8 @@ import { mountThemeToggle } from "./theme.js";
 import { fetchTerms, defaultTerm, searchAllPages, GEN_CATEGORIES, ApiError } from "./api.js";
 import { filterCourses, filterInstructorCourses } from "./rank.js";
 import { initCommandSearch } from "./command-search.js";
-import { renderResults } from "./render.js";
-import { loadRatings, loadRatingCourses, loadFavorites, favoritesFor, favoritesSettled, topRated, ratedCount, ratingFor, ratingsFailed, samePerson, surnameKey } from "./ratings.js";
+import { refreshGrades, renderResults } from "./render.js";
+import { loadRatings, loadRatingCourses, loadFavorites, favoritesFor, favoritesSettled, topRated, ratedCount, ratingFor, ratingsFailed, hasProfileNamed, samePerson, surnameKey } from "./ratings.js";
 import { gradeLoadState, loadGrades, loadGradeCourse, gradesFailed } from "./grades.js";
 import { linkedTo, loadSeats as loadSeatCounts, seatsFor, seatsTerm, seatsUpdated, seatsSectionCount, seatsFailed, withSeatInstructors } from "./seats.js";
 import { loadInstructorAssignments, recoveredCoursesFor } from "./instructors.js";
@@ -454,14 +454,15 @@ function planUrl() {
   }, location.origin + location.pathname);
 }
 
-const NOT_STORED = "This browser could not store your schedule, so it will be gone when you close this page. Use Share on the Schedule tab to keep a copy.";
+const NOT_STORED = "This browser could not store your schedule change, so it will be gone when you close this page. Use Share on the Schedule tab to keep a copy.";
 
 function storeSchedule() {
   // An edit makes the schedule on screen the student's own answer to the link.
   unopened = null;
   if (!saveSchedule(schedule) && !scheduleNote.includes(NOT_STORED)) scheduleNote = `${scheduleNote} ${NOT_STORED}`.trim();
   els.scheduleCount.textContent = String(scheduleIds(schedule, els.term.value).length);
-  writeUrl({ ...urlState(), plan: planParam(els.term.value), classNumber: "" });
+  // The term too: a refused link's is still in the address.
+  writeUrl({ ...urlState(), term: els.term.value, plan: planParam(els.term.value), classNumber: "" });
 }
 
 /**
@@ -469,15 +470,24 @@ function storeSchedule() {
  * own old copy would erase what the other added.
  */
 function followOtherTab(event) {
-  if (event.key === SET_ASIDE_KEY || event.key === null) setAside = loadSetAside();
-  if (event.key !== SCHEDULE_STORAGE_KEY && event.key !== null) return;
+  // A null key is the whole of storage being cleared.
+  const savedAgain = event.key === SCHEDULE_STORAGE_KEY || event.key === null;
+  const asideAgain = event.key === SET_ASIDE_KEY || event.key === null;
+  if (!savedAgain && !asideAgain) return;
   const term = els.term.value;
   const before = planIds(term);
-  schedule = loadSchedule();
+  if (asideAgain) setAside = loadSetAside();
+  if (savedAgain) schedule = loadSchedule();
   els.scheduleCount.textContent = String(scheduleIds(schedule, term).length);
-  if (state.view !== "schedule" || planIds(term) === before) return;
-  writeUrl({ ...urlState(), plan: planParam(term), classNumber: "" });
-  paintSchedule(term);
+  if (state.view === "schedule") {
+    if (!asideAgain && planIds(term) === before) return;
+    writeUrl({ ...urlState(), term, plan: planParam(term), classNumber: "" });
+    paintSchedule(term);
+    return;
+  }
+  // The open section's button would still say Save, and pressing it would remove.
+  const row = els.results.querySelector(".is-selected");
+  if (row) keepingSaveFocus(() => applySelection(row, { quiet: true }));
 }
 
 /**
@@ -875,6 +885,7 @@ async function packagesForExactCourse(code, term) {
   return {
     code,
     packages: expanded.packages.map((pkg) => describePackage(pkg, term, { seatsFor, ratingFor })),
+    unmatched: expanded.unmatched,
     missingCourse: false,
     missingLinked: unresolved,
     // A result page that failed may have carried sections of this course.
@@ -895,6 +906,7 @@ async function coursePackages(choice, term) {
     label: choice.family ? `${choice.code} (any version)` : choice.code,
     course: packages[0]?.course,
     packages,
+    unmatched: [...new Set(variants.flatMap((variant) => variant.unmatched ?? []))],
     missingCourse: variants.every((variant) => variant.missingCourse),
     missingLinked: choice.family && packages.length
       ? []
@@ -934,8 +946,11 @@ function generatorFailureNote(diagnostics) {
     // student can change.
     const reason = count ? top : full ? "full" : "unknown";
     const every = blocked.pinned ? "the choice you pinned" : full ? "every choice that still has seats" : "every choice";
+    const unmatched = blocked.unmatched?.join(" and ");
     const messages = {
-      full: blocked.pinned ? "the choice you pinned is full" : "all of its registration choices are full",
+      full: blocked.pinned ? "the choice you pinned is full"
+        : unmatched ? `every choice ProfScout can match up is full. It also has ${unmatched} sections that Ohio State's data does not link to the rest, so check those yourself`
+        : "all of its registration choices are full",
       internal: "its linked sections overlap each other",
       time: `${every} falls outside your time limits`,
       busy: `${every} overlaps one of your busy times`,
@@ -1172,7 +1187,8 @@ function paintGenerator(term = els.term.value) {
   // While it loads the result cards are gone, and the page is too short to stay
   // where it was, so the place is kept until they are back.
   const place = generator.place;
-  const target = (generator.phase !== "loading" && place?.focus) || focused;
+  // Someone typing the next course by then is not pulled back to the button.
+  const target = focused === "#gen-course" ? focused : (generator.phase !== "loading" && place?.focus) || focused;
   if (target) (els.results.querySelector(target) ?? els.results.querySelector(".gen-generate"))?.focus({ preventScroll: true });
   if (generator.phase !== "loading" && place) {
     document.querySelector("#centre").scrollTop = place.top;
@@ -1214,8 +1230,9 @@ function applySelection(row, { quiet = false } = {}) {
   const link = sectionLink(row.dataset.classNumber);
   // The term these rows were fetched for, not the one in the selector, which can
   // already have moved on while the next search is still running. Read once, so
-  // the redraw below cannot land on a different term than the first paint.
-  const term = lastResult?.term ?? els.term.value;
+  // the redraw below cannot land on a different term than the first paint. The
+  // schedule is drawn for the selector's term at once, so its rows are that term's.
+  const term = standsAlone() ? els.term.value : lastResult?.term ?? els.term.value;
   const draw = () => renderDetail({
     ...found, term, entries: currentEntries, formatDate, shareUrl: link,
     scheduled: Boolean(savedWith(schedule, term, found.section.classNumber)),
@@ -1555,19 +1572,19 @@ async function runSearch(search) {
       if (requestId !== latestRequest) return;
     }
     if (requestId !== latestRequest) return;
-    let lookups = extra.length;
-    let lost = extra.reduce((n, result) => n + (result.status === "fulfilled" ? result.value.pagesFailed : 1), 0);
+    // A lookup that failed outright is one page asked for and one lost.
+    const pages = [{ pagesFetched, pagesFailed },
+      ...extra.map((result) => (result.status === "fulfilled" ? result.value : { pagesFetched: 1, pagesFailed: 1 }))];
     const additions = extra.flatMap((result) => result.status === "fulfilled" ? result.value.courses : []);
     const roster = withSeatInstructors([...courses, ...additions], term);
-    let filtered = selectedPerson ? filterInstructorCourses(roster, selectedPerson, samePerson) : filterCourses(roster, q);
+    let filtered = selectedPerson ? filterInstructorCourses(roster, selectedPerson, samePerson, hasProfileNamed) : filterCourses(roster, q);
     if (selectedPerson && !filtered.primary.length) {
       // Ohio State matches the full name it holds, so a short first name finds
       // nobody. The surname finds everyone who could be them.
       const wider = await searchAllPages({ q: surnameKey(selectedPerson), term, genCategory: gen }).catch(() => null);
       if (requestId !== latestRequest) return;
-      lookups += 1;
-      lost += wider ? wider.pagesFailed : 1;
-      if (wider) filtered = filterInstructorCourses(withSeatInstructors(wider.courses, term), selectedPerson, samePerson);
+      pages.push(wider ?? { pagesFetched: 1, pagesFailed: 1 });
+      if (wider) filtered = filterInstructorCourses(withSeatInstructors(wider.courses, term), selectedPerson, samePerson, hasProfileNamed);
     }
     // Every subject in the results, or a requirement spanning thirty of them
     // sorts by the GPA of the first few and calls the rest unknown.
@@ -1583,8 +1600,9 @@ async function runSearch(search) {
     await loadAll(subjects);
     if (requestId !== latestRequest) return;
     if (requestId !== latestRequest) return;
+    const total = (key) => pages.reduce((n, page) => n + page[key], 0);
     lastResult = { ...filtered, totalItems, term, instructor: selectedPerson, requestId,
-      pagesFetched: pagesFetched + lookups, pagesFailed: pagesFailed + lost };
+      pagesFetched: total("pagesFetched"), pagesFailed: total("pagesFailed") };
     paint(term);
     if (later.length) {
       loadAll(later).then(() => {
@@ -1704,15 +1722,20 @@ async function loadRelatedGrades(pile, related, term) {
   for (let i = 0; i < subjects.length && pile.isConnected; i += 8) {
     await Promise.allSettled(subjects.slice(i, i + 8).map((subject) => loadGradeCourse({ subject })));
   }
-  // Redrawn, filtered away, folded up again or left behind by a new search.
-  if (!pile.isConnected || !pile.open) return;
-  const focused = document.activeElement === pile.querySelector("summary");
-  paint(term, { showRelated: true });
-  if (focused) els.results.querySelector(".related summary")?.focus({ preventScroll: true });
+  // Redrawn, filtered away or left behind by a new search.
+  if (!pile.isConnected) return;
+  // In place: a redraw closed open tables and moved the page under the reader.
+  const cards = pile.querySelectorAll(".course");
+  for (const card of cards) refreshGrades(card);
+  if (sortKey() !== "gpa") return;
+  const focused = document.activeElement;
+  const order = sortEntries(related, "gpa", term);
+  pile.append(...order.map((entry) => cards[related.indexOf(entry)]));
+  if (pile.contains(focused)) focused.focus({ preventScroll: true });
 }
 
 /** Re-render from the last search. Filters never refetch. */
-function paint(term = els.term.value, { showRelated = false } = {}) {
+function paint(term = els.term.value) {
   markSources(term);
   // The one-tap chip above the results mirrors "Hide full sections" in Filters.
   const quick = document.querySelector("#quick-full");
@@ -1788,7 +1811,7 @@ function paint(term = els.term.value, { showRelated = false } = {}) {
   } else {
     // A related course stays folded away until it is asked for, so a link into
     // one has to ask for it here rather than after the render.
-    const openRelated = showRelated || (Boolean(wanted) && hasSection(related, wanted));
+    const openRelated = Boolean(wanted) && hasSection(related, wanted);
     renderResults(els.results, { primary, related, openRelated, openClass: wanted || kept }, term, sort);
     const pile = els.results.querySelector(".related");
     pile?.addEventListener("toggle", () => { if (pile.open) loadRelatedGrades(pile, related, term); });

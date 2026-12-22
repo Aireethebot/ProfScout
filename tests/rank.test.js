@@ -345,3 +345,18 @@ test("different middle names are different people, and a repeated first name is 
   assert.deepEqual(picked("Mike J. Wade", ["Michael Michael Wade"], always), ["Michael Michael Wade"]);
   assert.deepEqual(picked("Hesham El-Gamal", ["Hesham M. Elgamal"], always), ["Hesham M. Elgamal"]);
 });
+
+test("a rated professor is kept beside a namesake listed by exactly their name", () => {
+  const one = (number, name) => taught(number, ["monday"], "9:00 AM", "9:55 AM", [name]);
+  const rated = (person) => person.name === "Ted M Clark";
+  const found = filterInstructorCourses([
+    entry("MUSIC", "2201", "Choir", [one(1, "Ted Clark")]),
+    entry("CHEM", "1210", "Chemistry", [one(2, "Ted M Clark"), one(3, "Ted Z Clark")]),
+  ], "Ted Clark", () => false, rated).primary;
+  assert.deepEqual(found.flatMap((e) => e.sections.map((s) => s.classNumber)).sort(), [1, 2]);
+});
+
+test("a professor recorded under two middle names is still found", () => {
+  assert.deepEqual(picked("Mary Elizabeth Cole", ["Mary Beth Cole"], () => true), ["Mary Beth Cole"]);
+  assert.deepEqual(picked("Allison C. Davis", ["Allison Pitinii Pitinii Davis"], () => true), ["Allison Pitinii Pitinii Davis"]);
+});

@@ -319,6 +319,7 @@ server.registerTool("finder_schedule", {
     groups.push({
       key: code,
       label: code,
+      unmatched: expanded.unmatched,
       packages: expanded.packages.map((pkg) => ({
         ...describePackage(pkg, t, { seatsFor, ratingFor }),
         desiredKey: code,

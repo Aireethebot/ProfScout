@@ -264,3 +264,15 @@ test("loadTrend caches, so a second call does not fetch again", async () => {
   }
   assert.equal(trend.trendFor("1001", "1268").change, 6, "still the first load, not the second");
 });
+
+test("a browser without AbortSignal.timeout still loads its files, with no limit", async (t) => {
+  const { timeout } = AbortSignal;
+  const { fetch } = globalThis;
+  t.after(() => { AbortSignal.timeout = timeout; globalThis.fetch = fetch; });
+  AbortSignal.timeout = undefined;
+  let asked = 0;
+  globalThis.fetch = async () => { asked += 1; return { ok: false }; };
+  const old = await import("../js/trend.js?old-browser");
+  await old.loadTrend("1272");
+  assert.equal(asked, 1);
+});

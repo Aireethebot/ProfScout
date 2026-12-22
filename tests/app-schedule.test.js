@@ -480,3 +480,44 @@ test("a link that failed to load stays in the address after Schedule is tapped",
   page.el(".plan-remove").click();
   assert.doesNotMatch(page.location.search, /plan=1011/, "an edit makes the address the student's own again");
 });
+
+test("Save in this tab is not Remove after another tab saved the same class", async (t) => {
+  t.after(serve());
+  const before = globalThis.localStorage;
+  globalThis.localStorage = memoryStorage();
+  t.after(() => { globalThis.localStorage = before; });
+  const page = await mountApp({ query: "CSE 2221", term: TERM });
+  await until(() => page.el('.section[data-class-number="1011"]'), "the section row");
+  page.el('.section[data-class-number="1011"]').click();
+  page.el("#detail-body .d-plan").click();
+  const saved = globalThis.localStorage.getItem("finder.schedule.v1");
+  page.el("#detail-body .d-plan").click();
+  assert.equal(page.el("#detail-body .d-plan").textContent, "Save");
+
+  globalThis.localStorage.setItem("finder.schedule.v1", saved);
+  fire(page.window, "storage", { key: "finder.schedule.v1" });
+  assert.equal(page.el("#detail-body .d-plan").textContent, "Saved", "the button says what pressing it will do");
+});
+
+test("a link opened in another tab offers the replaced classes back here too", async (t) => {
+  const page = await withSaved(t, 1012);
+  page.el("#view-schedule").click();
+  await until(() => page.el(".plan-item"), "the schedule");
+  const [mine] = JSON.parse(globalThis.localStorage.getItem("finder.schedule.v1")).items;
+  const theirs = JSON.parse(JSON.stringify(mine).replaceAll("1012", "1011"));
+  // The order the other tab writes them in.
+  globalThis.localStorage.setItem("finder.schedule.v1", JSON.stringify({ version: 1, items: [theirs] }));
+  fire(page.window, "storage", { key: "finder.schedule.v1" });
+  globalThis.localStorage.setItem("profscout.setaside.v1", JSON.stringify({ [TERM]: { kind: "link", items: [mine], now: "1011" } }));
+  fire(page.window, "storage", { key: "profscout.setaside.v1" });
+  assert.match(page.el(".plan-restore").textContent, /replaced your 1 saved section/);
+});
+
+test("an edit after a refused link puts the right term in the address", async (t) => {
+  await withSaved(t, 1012);
+  const page = await mountApp({ url: "https://aireethebot.github.io/ProfScout/?term=1258&plan=1011&view=schedule" });
+  await until(() => /not available/.test(page.el("#status").textContent), "the note");
+  assert.match(page.location.search, /term=1258/, "a reload can still try the link");
+  page.el(".plan-remove").click();
+  assert.match(page.location.search, new RegExp(`term=${TERM}`));
+});

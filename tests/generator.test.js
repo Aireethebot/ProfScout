@@ -300,3 +300,35 @@ test("a complete package names nothing more to add", () => {
   assert.equal(packages.length, 1);
   assert.deepEqual(packages[0].alsoOffers, []);
 });
+
+test("an unlinked lab of a lab course still names the lectures it leaves out", () => {
+  const found = entry("ACCTMIS", "2200", "Accounting", [
+    taught(1001, ["monday"], "9:00 AM", "9:55 AM", ["Ada Teacher"]),
+    taught(1011, ["tuesday"], "9:00 AM", "9:55 AM", ["Ada Teacher"], { component: "Laboratory" }),
+    taught(1012, ["friday"], "9:00 AM", "9:55 AM", ["Ada Teacher"], { component: "Laboratory" }),
+  ]);
+  found.course.component = "Laboratory";
+  const { packages } = expandCoursePackages(found, TERM, linked({
+    1001: { enrolledBy: ["1011"], enrolls: [] }, 1011: { enrolls: ["1001"], enrolledBy: [] },
+  }));
+  const alone = packages.find((pkg) => pkg.sections.length === 1);
+  assert.equal(alone.sections[0].classNumber, 1012);
+  assert.deepEqual(alone.alsoOffers, ["Lecture"]);
+  assert.deepEqual(packages.find((pkg) => pkg.sections.length === 2).alsoOffers, []);
+});
+
+test("a course whose matched choices are full names the sections it could not match", () => {
+  const found = entry("ECE", "3047", "Devices", [
+    taught(1001, ["monday"], "9:00 AM", "9:55 AM", ["Ada Teacher"]),
+    taught(1011, ["tuesday"], "9:00 AM", "9:55 AM", ["Ada Teacher"], { component: "Laboratory" }),
+    taught(1012, ["friday"], "9:00 AM", "9:55 AM", ["Ada Teacher"], { component: "Laboratory" }),
+  ]);
+  found.course.component = "Lecture";
+  const expanded = expandCoursePackages(found, TERM, linked({
+    1001: { enrolledBy: ["1011"], enrolls: [] }, 1011: { enrolls: ["1001"], enrolledBy: [] },
+  }));
+  assert.deepEqual(expanded.unmatched, ["Laboratory"]);
+  const packages = expanded.packages.map((pkg) => describePackage(pkg, TERM, providers({ 1001: { enrolled: 30, limit: 40 }, 1011: { enrolled: 12, limit: 12, full: true } })));
+  const { diagnostics } = generateSchedules([{ key: "ECE 3047", packages, unmatched: expanded.unmatched }]);
+  assert.deepEqual(diagnostics.blockedGroups[0].unmatched, ["Laboratory"]);
+});

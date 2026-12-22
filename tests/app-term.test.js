@@ -304,3 +304,23 @@ test("switching term on Schedule takes the old term's classes off before the sea
   await settle(5);
   assert.equal(page.el("#view-schedule").getAttribute("aria-pressed"), "true");
 });
+
+test("a class opened on Schedule during a term change belongs to the new term", async (t) => {
+  const values = new Map();
+  const before = globalThis.localStorage;
+  globalThis.localStorage = { getItem: (key) => values.get(key), setItem: (key, value) => values.set(key, value) };
+  t.after(() => { globalThis.localStorage = before; });
+  const mine = { term: SPRING, course: COURSES[SPRING][0].course, section: COURSES[SPRING][0].sections[0], included: [], choice: null, choices: [] };
+  values.set("finder.schedule.v1", JSON.stringify({ version: 1, items: [mine] }));
+  const slow = holdTerm(SPRING);
+  const page = await mountApp({ query: "CSE 2221", term: AUTUMN, fetch: serve({ slow }) });
+  await searched(page);
+  page.el("#view-schedule").click();
+  switchTerm(page, SPRING);
+  page.el(".plan-open").click();
+  assert.equal(page.el("#detail-body .d-plan").textContent, "Saved");
+  page.el("#detail-body .d-plan").click();
+  assert.deepEqual(JSON.parse(values.get("finder.schedule.v1")).items, [], "removed, not saved again under Autumn");
+  slow.release();
+  await settle(5);
+});

@@ -283,3 +283,13 @@ test("a professor whose extra lookups failed is not shown as complete", async (t
   await until(() => page.all(".section").length === 1, "the one section that arrived");
   assert.match(page.el("#results").textContent, /did not load/);
 });
+
+test("the lost page note never counts more pages than were asked for", async (t) => {
+  const { state, restore } = serve();
+  t.after(restore);
+  state.lostPage = true;
+  const page = await mountApp({ url: "https://aireethebot.github.io/ProfScout/?q=Bob+Smith&person=Bob+Smith&term=1268" });
+  await until(() => /did not return/.test(page.el("#status").textContent), "the lost page note");
+  // Two for the name and two for the surname alone, each missing its second.
+  assert.match(page.el("#status").textContent, /did not return 2 of 4 result pages/);
+});

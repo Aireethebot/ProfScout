@@ -13,6 +13,7 @@
 // Term code to that term's trend, or null where the term has no trend file. A
 // term with no file is a settled answer and is stored, a fetch that failed is
 // not, so a blip can be retried the way seats.js retries its index.
+
 const loaded = new Map();
 const loading = new Map();
 
@@ -37,7 +38,7 @@ export async function loadTrend(term, dir = "data/") {
 
   let pending = loading.get(key);
   if (!pending) {
-    pending = fetch(`${dir}trend-${key}.json`, { signal: AbortSignal.timeout(8000) })
+    pending = fetch(`${dir}trend-${key}.json`, { signal: AbortSignal.timeout?.(8000) })
       .then((response) => (response.ok ? response.json() : null))
       .then((data) => loaded.set(key, normalise(data)))
       .catch(() => {})

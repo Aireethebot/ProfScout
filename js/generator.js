@@ -83,7 +83,8 @@ export function instructionModeOf(section) {
  * Barrett leaves many courses unlinked. A lab of one of those is not the whole
  * course, so only packages with the course's main component are kept, and
  * `alsoOffers` names what the student may still have to add. Which lab goes
- * with which lecture is unknown there, so none is picked for them.
+ * with which lecture is unknown there, so none is picked for them. `unmatched`
+ * names the components of the packages left out.
  */
 export function expandCoursePackages(entry, term, linkedFor) {
   const sections = entry?.sections ?? [];
@@ -139,13 +140,16 @@ export function expandCoursePackages(entry, term, linkedFor) {
     const row = links.get(String(section.classNumber));
     return !row.enrolls.length && !row.enrolledBy.length;
   });
-  const packages = [...complete.values()]
-    .filter((pkg) => !offersMain || has(pkg, main))
-    .map((pkg) => ({
-      ...pkg,
-      alsoOffers: [...new Set(unlinked.map((section) => section.component))].filter((component) => component && !has(pkg, component)),
-    }));
-  return { packages, missing: [...missing].sort() };
+  const componentsOf = (from) => [...new Set(from.map((section) => section.component).filter(Boolean))];
+  const whole = (pkg) => !offersMain || has(pkg, main);
+  const all = [...complete.values()];
+  const packages = all.filter(whole).map((pkg) => {
+    // Nothing is known about a lone unlinked section, so anything else may go with it.
+    const alone = pkg.sections.length === 1 && unlinked.includes(pkg.sections[0]);
+    return { ...pkg, alsoOffers: componentsOf(alone ? sections : unlinked).filter((component) => !has(pkg, component)) };
+  });
+  const unmatched = componentsOf(all.filter((pkg) => !whole(pkg)).flatMap((pkg) => pkg.sections));
+  return { packages, missing: [...missing].sort(), unmatched };
 }
 
 function knownAverage(values) {
@@ -291,7 +295,7 @@ export function generateSchedules(coursePackages, {
       if (hasConflict(pkg.ranges, busyRanges)) { removed.busy += 1; return false; }
       return true;
     });
-    if (!packages.length) blockedGroups.push({ key: group.key, pinned: pinOffered, label: group.label ?? group.key, total: group.packages?.length ?? 0, removed,
+    if (!packages.length) blockedGroups.push({ key: group.key, pinned: pinOffered, label: group.label ?? group.key, unmatched: group.unmatched ?? [], total: group.packages?.length ?? 0, removed,
       latestStart: bestStart, earliestEnd: bestEnd, earliest, latest });
     // Best first, so a search that has to stop early has seen the good ones.
     const own = new Map(packages.map((pkg) => [pkg, scoreCombination([pkg], weights).score]));

@@ -106,6 +106,8 @@ class Element extends Listeners {
   get id() { return this.attrs.get("id") ?? ""; }
   get className() { return this.attrs.get("class") ?? ""; }
   set className(value) { this.attrs.set("class", String(value)); }
+  get isConnected() { return root(this) === root(document.body); }
+  contains(node) { for (let at = node; at; at = at.parentNode) if (at === this) return true; return false; }
   get children() { return this.childNodes.filter((n) => n.nodeType === 1); }
   get options() { return this.children.filter((n) => n.tagName === "OPTION"); }
   get textContent() { return this.childNodes.map((n) => n.textContent).join(""); }
@@ -137,6 +139,7 @@ class Element extends Listeners {
   // js/calendar.js writes the section count in last and puts it first, so the
   // block is not left holding a count it might still change.
   prepend(...nodes) {
+    for (const node of nodes) node.parentNode?.removeChild(node);
     const before = this.childNodes;
     this.childNodes = [];
     this.append(...nodes);
@@ -151,6 +154,11 @@ class Element extends Listeners {
   }
 
   remove() { this.parentNode?.removeChild(this); }
+  after(node) {
+    node.parentNode?.removeChild(node);
+    node.parentNode = this.parentNode;
+    this.parentNode.childNodes.splice(this.parentNode.childNodes.indexOf(this) + 1, 0, node);
+  }
 
   /** Swap this node for another in place, which is how detail.js drops a dead image. */
   replaceWith(node) {

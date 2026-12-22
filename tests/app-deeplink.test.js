@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 
 import { fire, mountApp, until, settle } from "./dom.js";
 import { stubFetch } from "./helpers.js";
-import { RATING_COURSES, RATINGS, SEATS_INDEX, SEATS_TERMS, entry, onlineMeeting, person, section, taught, HEADSHOTS } from "./fixtures.js";
+import { GRADES, RATING_COURSES, RATINGS, SEATS_INDEX, SEATS_TERMS, entry, onlineMeeting, person, section, taught, HEADSHOTS } from "./fixtures.js";
 
 const TERM = "1268";
 const PAGE = "https://aireethebot.github.io/ProfScout/";
@@ -272,4 +272,35 @@ test("regression #64: the related list builds on first unfold and only once", as
 
   fire(details, "toggle");
   assert.equal(page.all('[data-class-number="2001"]').length, 1, "the list built a second copy of itself");
+});
+
+test("grades for related courses fill in without redrawing the page", async (t) => {
+  const math = entry("MATH", "1151", "Calculus 1", [
+    taught(3001, MWF, "9:00 AM", "9:55 AM", ["Ada Teacher"]), taught(3002, MWF, "1:00 PM", "1:55 PM", ["Paolo Bucci"]),
+  ]);
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  t.after(serve());
+  const served = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (String(url) === "data/grades.json") return { ok: true, status: 200, json: async () => ({ released: "2026", subjects: { MATH: "grades/MATH.json" }, instructors: { "bucci.2": { name: "Paolo Bucci", terms: 9, courses: {} } } }) };
+    if (String(url) === "data/grades/MATH.json") { await held; return { ok: true, status: 200, json: async () => ({ subject: "MATH", instructors: { "bucci.2": { "MATH 1151": GRADES.instructors["bucci.2"].courses["CSE 2221"] } } }) }; }
+    if (/classes.search/.test(String(url))) return { ok: true, status: 200, json: async () => ({ data: { totalItems: 2, totalPages: 1, courses: [COURSES[0], math] } }) };
+    return served(url, init);
+  };
+  const page = await followed(PAGE, { rows: 2 });
+  const primary = page.el("#results .course");
+  const details = page.el("details.related");
+  details.open = true;
+  fire(details, "toggle");
+  const card = details.querySelector(".course");
+  assert.equal(card.querySelector(".teacher-gpa"), null);
+  card.querySelector(".course-compare").click();
+  card.querySelector(".course-toggle").focus();
+  release();
+  await until(() => card.querySelector(".teacher-gpa"), "the GPA");
+  assert.equal(page.el("#results .course"), primary, "the list was not redrawn");
+  assert.equal(card.querySelector(".course-compare").getAttribute("aria-expanded"), "true");
+  assert.equal(card.querySelectorAll(".compare").length, 1);
+  assert.equal(page.document.activeElement, card.querySelector(".course-toggle"));
 });
