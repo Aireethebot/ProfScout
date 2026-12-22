@@ -21,7 +21,10 @@ jobs:
   snapshot:
     runs-on: ubuntu-latest
     steps:
+      # The branch as it is now, so a new term's subjects are swept too.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
 
       - uses: actions/setup-node@v4
         with:

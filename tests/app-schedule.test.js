@@ -246,6 +246,71 @@ test("the offer to put replaced sections back survives a repaint and a reload", 
   assert.equal(again.el(".plan-restore"), null);
 });
 
+/** A page holding 1012, opened on a friend's link to 1011 that is slow to load. */
+async function slowLink(t) {
+  await withSaved(t, 1012);
+  const gate = gated();
+  t.after(serve([], gate));
+  const page = await mountApp({ url: `https://aireethebot.github.io/ProfScout/?term=${TERM}&plan=1011` });
+  await until(() => /shared schedule/.test(page.el("#status").textContent), "the shared link to start");
+  return { page, gate };
+}
+
+test("tapping Schedule while a shared link loads still shows the shared schedule", async (t) => {
+  const { page, gate } = await slowLink(t);
+  page.el("#view-schedule").click();
+  assert.match(page.el("#status").textContent, /shared schedule/, "nothing says the link is still loading");
+  assert.match(page.location.search, /plan=1011/, "a reload would lose the link");
+  gate.open();
+  await until(() => page.el(".plan-item")?.dataset.classNumber === "1011", "the shared schedule");
+  assert.match(page.el(".plan-restore").textContent, /replaced your 1 saved section/);
+  assert.match(page.location.search, /plan=1011/);
+});
+
+test("a repaint while a shared link loads still says it is loading", async (t) => {
+  const { page, gate } = await slowLink(t);
+  page.el("#view-schedule").click();
+  page.el(".plan-remove").click();
+  assert.match(page.el("#status").textContent, /shared schedule/);
+  gate.open();
+  await until(() => page.el(".plan-item")?.dataset.classNumber === "1011", "the shared schedule");
+});
+
+test("a friend's link keeps a generated schedule it replaces", async (t) => {
+  await withSaved(t, 1012);
+  // As left by Use this schedule: 1013 was set aside, and 1012 is what was chosen.
+  const [chosen] = JSON.parse(globalThis.localStorage.getItem("finder.schedule.v1")).items;
+  const older = JSON.parse(JSON.stringify(chosen).replaceAll("1012", "1013"));
+  globalThis.localStorage.setItem("profscout.setaside.v1", JSON.stringify({ [TERM]: { kind: "plan", items: [older], now: "1012" } }));
+  const page = await mountApp({ url: `https://aireethebot.github.io/ProfScout/?term=${TERM}&plan=1011` });
+  await until(() => page.el(".plan-restore") && page.el(".plan-item")?.dataset.classNumber === "1011", "the shared schedule");
+  const slot = JSON.parse(globalThis.localStorage.getItem("profscout.setaside.v1"))[TERM];
+  assert.deepEqual(slot.items.map((item) => String(item.section.classNumber)).sort(), ["1012", "1013"]);
+});
+
+test("leaving for List and coming back while a shared link loads still shows it", async (t) => {
+  const { page, gate } = await slowLink(t);
+  page.el("#view-list").click();
+  assert.doesNotMatch(page.location.search, /plan=/);
+  page.el("#view-schedule").click();
+  gate.open();
+  await until(() => page.el(".plan-item")?.dataset.classNumber === "1011", "the shared schedule");
+  page.el("#view-schedule").click();
+  await until(() => /Schedule and linked/.test(page.el("#status").textContent), "an ordinary refresh afterwards");
+});
+
+test("a shared link that finishes while List is open leaves List alone", async (t) => {
+  const { page, gate } = await slowLink(t);
+  page.el("#view-list").click();
+  gate.open();
+  await until(() => /1011/.test(globalThis.localStorage.getItem("finder.schedule.v1")), "the shared schedule to be saved");
+  await settle();
+  assert.equal(page.el("#view-list").getAttribute("aria-pressed"), "true");
+  assert.equal(page.el(".plan-item"), null);
+  page.el("#view-schedule").click();
+  assert.equal(page.el(".plan-item").dataset.classNumber, "1011");
+});
+
 test("a shared link that Ohio State does not answer for changes nothing", async (t) => {
   await withSaved(t, 1012);
   const saved = globalThis.localStorage.getItem("finder.schedule.v1");
@@ -310,4 +375,18 @@ test("a class shared with one friend's link comes back after a second link", asy
       assert.deepEqual(next.all(".plan-item").map((node) => node.dataset.classNumber).sort(), ["1011", "1012", "1013"]);
     }
   }
+});
+
+test("a saved recitation with an unnamed TA shows the lecture's professor, once", async (t) => {
+  await withSaved(t, 1011);
+  const saved = JSON.parse(globalThis.localStorage.getItem("finder.schedule.v1"));
+  const card = async () => {
+    globalThis.localStorage.setItem("finder.schedule.v1", JSON.stringify(saved));
+    const page = await mountApp({ url: `https://aireethebot.github.io/ProfScout/?term=${TERM}&view=schedule` });
+    await until(() => page.el(".plan-item"), "the saved schedule");
+    return page.el(".plan-item").textContent;
+  };
+  assert.equal((await card()).match(/Paolo Bucci/g).length, 1, "the same person twice");
+  for (const meeting of saved.items[0].section.meetings) meeting.instructors = [{ displayName: null, email: null, role: "TA" }];
+  assert.match(await card(), /Paolo Bucci/);
 });

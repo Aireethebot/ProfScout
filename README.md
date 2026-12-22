@@ -142,13 +142,14 @@ subject is required; ambiguous surnames stay unassigned. These matches are
 labeled, refreshed when a new term opens, and expire after 140 days. See [instructor matching](docs/instructor-assignments.md).
 When OSU opens a new term for class search, one GitHub job (checked every
 Monday) snapshots RateMyProfessors ratings, Barrett's per-section seats, the course
-catalog and the list of available OSU headshots. Grades come from the records
+catalog, the list of available OSU headshots and which top rated professors are
+teaching (the home page's Student favorites). Grades come from the records
 release. Filters work locally; seats are a dated snapshot and can change.
 
-Opening the page is at most 42 requests across two hosts: 41 files from this repo
+Opening the page is at most 43 requests across two hosts: 42 files from this repo
 and the term list from `content.osu.edu`. The budget includes HTML, four stylesheets,
 up to three font files, 28 modules, the ratings snapshot, two seat files,
-one instructor file and the favicon.
+one instructor file, one favorites file and the favicon.
 
 Opening search adds the local catalog, grade identity index and photo index.
 Professor queries can make a debounced request to the OSU class API to discover

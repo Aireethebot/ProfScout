@@ -90,7 +90,7 @@ function compatibleFirstNames(a, b) {
 // them apart, so these are listed by OSU name.number.
 const NOT_THEIR_PROFILE = new Set([
   "adams.2844", "anderson.3097", "bond.389", "brooks.556", "clark.2913", "cooper.2089",
-  "johnson.42", "johnson.4156", "johnson.11569", "jones.8304", "lewis.239", "liu.13138",
+  "johnson.42", "johnson.4156", "johnson.11569", "jones.8304", "lee.11412", "lewis.239", "liu.13138",
   "rubinstein.48", "sutton.44", "taylor.1886", "taylor.2770", "thomas.4840", "wang.10986",
   "ward.233", "watkins.222", "williams.4219", "wilson.6064", "zhang.3978",
 ]);
@@ -297,12 +297,40 @@ export function profileUrl(legacyId) {
  * anything. 332 people clear 50 ratings; a 5.0 from two students does not
  * belong on a leaderboard.
  */
-export function topRated({ minRatings = 50, limit = 8 } = {}) {
-  const people = index?.byKey ? [...index.byKey.values()].flat() : [];
+export function topRated({ minRatings = 50, limit = 8, ids = null } = {}) {
+  let people = index?.byKey ? [...index.byKey.values()].flat() : [];
+  if (ids) people = people.filter((p) => ids.includes(p.legacyId));
   return people
     .filter((p) => p.numRatings >= minRatings && p.avgRating != null)
     .sort((a, b) => b.avgRating - a.avgRating || b.numRatings - a.numRatings)
     .slice(0, limit);
+}
+
+// Who of the best rated has classes in each term, worked out ahead of time by
+// scripts/fetch-favorites.mjs.
+let teaching = null;
+let teachingLoading = null;
+let teachingSettled = false;
+
+export async function loadFavorites(baseUrl = "data/favorites.json") {
+  if (teaching) return teaching;
+  teachingLoading ??= (async () => {
+    const response = await fetch(baseUrl, { signal: AbortSignal.timeout(8000) });
+    if (!response.ok) throw new Error(`favorites ${response.status}`);
+    return (await response.json()).terms ?? {};
+  })().catch((error) => { teachingLoading = null; throw error; }).finally(() => { teachingSettled = true; });
+  teaching = await teachingLoading;
+  return teaching;
+}
+
+/** False until the list has arrived or failed, so nothing is drawn only to be swapped out. */
+export function favoritesSettled() {
+  return teachingSettled;
+}
+
+/** The RateMyProfessors ids to show for a term, or null when that is not known. */
+export function favoritesFor(term) {
+  return teaching?.[String(term)] ?? null;
 }
 
 /** How many instructors carry at least one rating. */

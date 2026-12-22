@@ -21,7 +21,11 @@ jobs:
   snapshot:
     runs-on: ubuntu-latest
     steps:
+      # The branch as it is now, not as it was when new-term.yml started: the
+      # courses job has committed the new term since.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
 
       - uses: actions/setup-node@v4
         with:
@@ -31,6 +35,16 @@ jobs:
         env:
           FORCE_WRITE: ${{ inputs.force && '1' || '' }}
         run: node scripts/fetch-ratings.mjs
+
+      # Who of the best rated is teaching each term, for the home page. Reads
+      # courses.json for the terms, which new-term.yml refreshes first. A home
+      # page list is not worth holding up the jobs that come after this one.
+      - name: Pick favorites
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          NODE_EXTRA_CA_CERTS: scripts/certs/ssl-com-tls-issuing-rsa-r1.pem
+        run: node scripts/fetch-favorites.mjs
 
       # The fetch writes ratings.json before it checks courseCodes, so that a
       # change upstream costs the course file and not the nightly refresh the
@@ -42,16 +56,16 @@ jobs:
         run: |
           # --porcelain rather than git diff so a first run, where the file is not
           # tracked yet, still counts as a change.
-          if [ -z "$(git status --porcelain -- data/ratings.json data/ratings-courses.json)" ]; then
+          if [ -z "$(git status --porcelain -- data/ratings.json data/ratings-courses.json data/favorites.json)" ]; then
             echo "No change in the ratings snapshot, nothing to commit."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # ratings-courses.json is only written once the run clears its own gate,
+          # The other two are only written once their own run clears its gate,
           # and git add is fatal on a pathspec that matches nothing, which would
           # abandon the roster staged beside it.
-          git add -- data/ratings.json $(git ls-files -co -- data/ratings-courses.json)
+          git add -- data/ratings.json $(git ls-files -co -- data/ratings-courses.json data/favorites.json)
           git commit -m "Update RateMyProfessors snapshot"
           # The scheduled run and a manual dispatch can overlap, and the branch may have
           # moved on while the fetch was running.

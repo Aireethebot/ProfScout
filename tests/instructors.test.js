@@ -66,3 +66,13 @@ test("a surname match never joins an instructor Ohio State already names", async
   assert.equal(found.sections[0].fallbackInstructors, undefined);
   assert.equal(found.sections[1].fallbackInstructors[0].displayName, "Jaimie L F Kelley");
 });
+
+test("a surname match never stands in for a TA whose name Ohio State left out", async () => {
+  const { withSeatInstructors } = await import("../js/seats.js");
+  const { loadInstructorAssignments } = await import("../js/instructors.js");
+  const restore = stubFetch({ "assignments.json": data });
+  try { await loadInstructorAssignments("assignments.json"); } finally { restore(); }
+  const listed = (role) => ({ classNumber: "6561", meetings: [{ instructors: [{ displayName: null, email: null, role }] }] });
+  const [found] = withSeatInstructors([{ course, sections: [listed("TA"), listed("PI"), listed(null)] }], "1272");
+  assert.deepEqual(found.sections.map((s) => s.fallbackInstructors?.length ?? 0), [0, 1, 1]);
+});

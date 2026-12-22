@@ -24,7 +24,7 @@ test("every snapshot ships as one line with a trailing newline", () => {
 // The check above only goes red the morning after a nightly run has already
 // committed the bloated file, so pin the writers themselves too.
 test("every snapshot writer serializes at indent 0", () => {
-  for (const name of ["fetch-courses.mjs", "fetch-headshots.mjs", "fetch-ratings.mjs", "fetch-seats.mjs"]) {
+  for (const name of ["fetch-courses.mjs", "fetch-favorites.mjs", "fetch-headshots.mjs", "fetch-ratings.mjs", "fetch-seats.mjs"]) {
     const source = readFileSync(join(ROOT, "scripts", name), "utf8");
     const calls = [...source.matchAll(/JSON\.stringify\([^)]+,\s*null,\s*(\d+)\)/g)];
     assert.ok(calls.length > 0, `${name} has no snapshot serialization`);

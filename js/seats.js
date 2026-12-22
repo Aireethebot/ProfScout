@@ -220,8 +220,10 @@ export function withSeatInstructors(entries, term) {
         .filter((person) => person.role === "PI");
       // A surname match is a guess, so it only fills a blank. Ohio State naming a
       // TA is an answer: adding the course's professor to it listed him as
-      // teaching seven labs he does not teach.
-      if (!fallbackInstructors.length && !apiPeople.some((person) => person?.displayName?.trim())) {
+      // teaching seven labs he does not teach. A TA with the name left out is the
+      // same answer: where the name came later, the match was wrong 3 times in 4.
+      const answered = apiPeople.some((person) => person?.displayName?.trim() || (person?.role && person.role !== "PI"));
+      if (!fallbackInstructors.length && !answered) {
         fallbackInstructors = recoveredInstructors(entry.course, section, term);
       }
       return fallbackInstructors.length ? { ...section, fallbackInstructors } : section;

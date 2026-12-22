@@ -8,7 +8,7 @@ import { fetchTerms, defaultTerm, searchAllPages, GEN_CATEGORIES, ApiError } fro
 import { filterCourses, filterInstructorCourses } from "./rank.js";
 import { initCommandSearch } from "./command-search.js";
 import { renderResults } from "./render.js";
-import { loadRatings, loadRatingCourses, topRated, ratedCount, profileUrl, ratingFor, ratingsFailed, samePerson, surnameKey } from "./ratings.js";
+import { loadRatings, loadRatingCourses, loadFavorites, favoritesFor, favoritesSettled, topRated, ratedCount, profileUrl, ratingFor, ratingsFailed, samePerson, surnameKey } from "./ratings.js";
 import { loadGrades, loadGradeCourse, gradesFailed } from "./grades.js";
 import { linkedTo, loadSeats as loadSeatCounts, seatsFor, seatsTerm, seatsUpdated, seatsSectionCount, seatsFailed, withSeatInstructors } from "./seats.js";
 import { loadInstructorAssignments, recoveredCoursesFor } from "./instructors.js";
@@ -456,7 +456,9 @@ function storeSchedule() {
  * other view a plan in the URL turned a reload into opening a shared schedule.
  */
 function planParam(term) {
-  return state.view === "schedule" ? formatPlan(shareIds(schedule, term)) : "";
+  if (state.view !== "schedule") return "";
+  // Until a shared link has loaded, the address keeps it, so a reload tries it again.
+  return formatPlan(awaitingShared(term) ? sharedLoad.ids : shareIds(schedule, term));
 }
 
 // Saved sections that a shared link or a generated schedule took the place of,
@@ -480,13 +482,16 @@ function storeSetAside() {
 /** `now` is what took their place, so later additions can be told from it. */
 function keepAside(term, kind, items) {
   const slot = setAside[term];
-  const brought = slot ? slot.now.split(",") : [];
+  // What an earlier link brought is not the student's. A schedule they generated
+  // and chose is, so a link that replaces it has to keep it.
+  const chosen = slot?.kind === "plan" && kind === "link";
+  const brought = slot && !chosen ? slot.now.split(",") : [];
   let kept = slot?.items ?? [];
   for (const item of items) {
     if (!brought.includes(shareIds([item], item.term)[0])) kept = addScheduleItem(kept, item);
   }
   if (!kept.length) return;
-  setAside[term] = { kind, items: kept, now: planIds() };
+  setAside[term] = { kind, items: kept, now: planIds(term) };
   storeSetAside();
 }
 
@@ -495,7 +500,7 @@ function dropAside(term) {
   storeSetAside();
 }
 
-const planIds = () => formatPlan(shareIds(schedule, els.term.value).sort());
+const planIds = (term) => formatPlan(shareIds(schedule, term).sort());
 
 function toggleSchedule(found, term) {
   const number = found.section.classNumber;
@@ -527,6 +532,14 @@ function shareSchedule() {
 
 // Bumped by every schedule refresh, so only the newest one may repaint.
 let scheduleRefresh = 0;
+// The shared schedule still on its way, as { ids, term }, or null.
+let sharedLoad = null;
+const SHARED_LOADING = "Refreshing the shared schedule...";
+
+/** Is a link's schedule still loading for this term? Its term is not known until the term list arrives. */
+function awaitingShared(term) {
+  return Boolean(sharedLoad) && (!sharedLoad.term || sharedLoad.term === String(term));
+}
 
 /**
  * Resolve the small class-number-only form a shared link carries against OSU's
@@ -711,7 +724,7 @@ function paintSchedule(term = els.term.value) {
   if (setAside[term]) offerRestore(term);
   resetDetail();
   els.app.dataset.view = "results";
-  setStatus(scheduleNote);
+  setStatus(scheduleNote || (awaitingShared(term) && !termsError ? SHARED_LOADING : ""));
   scheduleNote = "";
 }
 
@@ -1011,7 +1024,7 @@ function useGeneratedSchedule(result, term = els.term.value) {
       .map((section) => ({ course: pkg.course, section }));
     schedule = addScheduleItem(schedule, { term, course: pkg.course, section: base, included });
   }
-  if (before.length && formatPlan(shareIds(before, term).sort()) !== planIds()) keepAside(term, "plan", before);
+  if (before.length && formatPlan(shareIds(before, term).sort()) !== planIds(term)) keepAside(term, "plan", before);
   scheduleNote = `Using generated schedule with ${result.packages.length} courses.`;
   storeSchedule();
   setView("schedule");
@@ -1341,14 +1354,20 @@ function showWelcome(term) {
   if (seatsUpdated(term) && !seatsFailed(term)) bits.push(`seats as of ${formatDate(seatsUpdated(term))}`);
   els.wStats.textContent = bits.join(" · ");
 
-  const best = topRated();
+  // Only people with classes this term, so no name here is a dead end. Without
+  // that list the ratings alone cannot say who is teaching, and the line says so.
+  // Asked for here, since this screen can be reached without starting on it.
+  if (!favoritesSettled()) {
+    loadFavorites().catch(() => {}).then(() => {
+      if (!els.welcome.hidden && els.term.value === term) showWelcome(term);
+    });
+  }
+  const ids = favoritesFor(term);
+  const best = favoritesSettled() ? topRated({ ids }) : [];
   const rated = ratedCount();
-  // Deliberately does not claim these people teach this term. The ratings
-  // snapshot covers everyone RateMyProfessors knows about, and checking who is
-  // actually teaching would mean a search per name.
-  els.wSub.textContent = rated
-    ? "50+ reviews each · availability varies by term"
-    : "";
+  els.wSub.textContent = !rated || !best.length ? ""
+    : ids ? `Teaching in ${termName(term)} · 50+ reviews each`
+    : "50+ reviews each · availability varies by term";
 
   document.querySelector("#w-head").hidden = !best.length;
   // Saved sections are a tap away from the landing screen, not only after a search.
@@ -1834,6 +1853,7 @@ async function init() {
 
   const params = new URLSearchParams(location.search);
   const sharedPlan = parsePlan(params.get("plan"));
+  if (sharedPlan.length) sharedLoad = { ids: sharedPlan, term: "" };
   setBusy(false);
   setStatus("Loading terms...");
   els.term.disabled = true;
@@ -1891,6 +1911,13 @@ async function init() {
   els.viewSchedule.addEventListener("click", () => {
     setView("schedule");
     const term = els.term.value;
+    // A shared schedule on its way is about to take this one's place. Starting
+    // a refresh of the old one here is what used to keep it off the screen.
+    if (awaitingShared(term)) {
+      if (termsError) setStatus(termsError, "error");
+      else setStatus(SHARED_LOADING);
+      return;
+    }
     const ids = scheduleIds(schedule, term);
     if (!ids.length) return;
     const request = ++scheduleRefresh;
@@ -2091,17 +2118,22 @@ async function init() {
   const mine = shareIds(schedule, els.term.value);
   const isMine = sharedPlan.length === mine.length && sharedPlan.every((id) => mine.includes(id));
   if (sharedPlan.length && isMine && !params.get("view") && !initialQuery && !params.get("gen")) selectView("schedule");
+  if (isMine) sharedLoad = null;
   if (sharedPlan.length && !isMine) {
     selectView("schedule");
     const term = els.term.value;
-    const request = ++scheduleRefresh;
-    setStatus("Refreshing the shared schedule...");
+    sharedLoad = { ids: sharedPlan, term };
+    // On screen whenever the student is on this term's schedule, however they
+    // got there. Anything they saved meanwhile is already in it.
+    const onScreen = () => state.view === "schedule" && els.term.value === term;
+    setStatus(SHARED_LOADING);
     await Promise.allSettled([loadRatings(), loadSeats(term)]);
     const { note, failed, before } = await refreshSchedule(sharedPlan, term, { addMissing: true });
+    sharedLoad = null;
     if (failed) {
       // Not loading is not a reason to lose either schedule. The student's own
       // stays, and so does the link, so a reload tries it again.
-      if (!refreshStillCurrent(request, term)) return;
+      if (!onScreen()) return;
       scheduleNote = "Ohio State did not answer, so the shared schedule could not be loaded. Reload the page to try again. Your own saved classes have not changed.";
       paintSchedule(term);
       els.scheduleCount.textContent = String(scheduleIds(schedule, term).length);
@@ -2115,7 +2147,7 @@ async function init() {
     if (own.some((item) => !savedWith(schedule, term, shareIds([item], term)[0]))) keepAside(term, "link", own);
     // The listeners are live while this runs, so a search started meanwhile
     // owns the page and the URL. The schedule is kept, just not drawn.
-    if (!refreshStillCurrent(request, term)) {
+    if (!onScreen()) {
       saveSchedule(schedule);
       els.scheduleCount.textContent = String(scheduleIds(schedule, els.term.value).length);
       return;
@@ -2153,7 +2185,8 @@ async function init() {
     // over finished results and marks the controls for the term it left.
     const requestId = latestRequest;
     const describe = () => {
-      if (requestId !== latestRequest) return;
+      // Plan and Schedule opened meanwhile are not searches, but own the page too.
+      if (requestId !== latestRequest || standsAlone()) return;
       markSources(term);
       if (!staleGen) setStatus(outageNote(term));
       showWelcome(term);

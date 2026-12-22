@@ -172,3 +172,40 @@ body { transition: background-color .2s ease, color .2s ease; }
   .wordmark::before { width: 24px; height: 24px; }
   .term-select { flex-basis: 78px; font-size: 11px; padding-right: 2px; -webkit-appearance: none; appearance: none; text-decoration: underline dotted; text-underline-offset: 3px; }
 }
+
+/* Fingers ------------------------------------------------------------------
+   Only where the main pointer is a finger, so a mouse keeps the tighter layout.
+   Controls with room around them grow. Ones sitting in a line of text keep their
+   size and take taps from an invisible box around them instead. */
+@media (pointer: coarse) {
+  .term-select, .rail-toggle, .theme-toggle, .search-launch, .search-launch:hover { height: 44px; }
+  .icon-button, .detail-back, .app[data-view="detail"] .detail-back { width: 44px; height: 44px; }
+  .app[data-view="detail"] .detail-back { top: 10px; right: 10px; }
+  .filter-heading .icon-button { margin: -8px -8px -8px 0; }
+  .view-toggle button, .quick-full, .course-compare, .cal-day, .d-act,
+  .quick-courses button, .plan-action, .plan-remove, .plan-choice-button, .gen-course-chip, .f-chip, .f-clear { min-height: 40px; }
+  /* Above the unpin button beside it, whose tap area would cover the chip's ×. */
+  .gen-course-chip { position: relative; z-index: 1; }
+  .quick-courses button { align-items: center; }
+  .d-act { min-width: 40px; justify-content: center; }
+  .course-toggle { width: 44px; height: 40px; }
+  .f-ctl, .f-add, .grade-select, .gen-add-button, .gen-generate, .gen-use { min-height: 44px; }
+  .f-day span { min-width: 40px; width: 40px; height: 40px; padding: 10px 0; }
+  .f-check { min-height: 40px; margin-top: 0; }
+  .gen-check, .gen-modes .gen-check, .gen-choice span { min-height: 40px; }
+  .guide-more summary { margin: -14px -18px; padding: 14px 18px; }
+  .guide-more[open] summary { margin-bottom: 0; }
+  .search-dialog .search .palette-submit, .search-dialog .search .palette-close { min-width: 40px; min-height: 40px; }
+
+  .teacher-open, .compare-name, .compare-sort, .gen-pin, .gen-unpin, .hidden-note button { position: relative; }
+  .teacher-open::after, .compare-name::after, .compare-sort::before,
+  .gen-pin::after, .gen-unpin::after, .hidden-note button::after { content: ""; position: absolute; inset: -11px -8px; }
+  /* A favorite's whole row is its button. */
+  .w-list li { position: relative; }
+  .w-name::after { content: ""; position: absolute; inset: 0; }
+}
+@media (pointer: coarse) and (max-width: 600px) {
+  .search-launch, .search-launch:hover, .theme-toggle, .rail-toggle { min-width: 40px; width: 40px; }
+  .rail-toggle { justify-content: center; }
+  .topbar { gap: 2px; }
+}

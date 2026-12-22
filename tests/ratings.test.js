@@ -285,3 +285,14 @@ test("a namesake in another department does not get the rating", () => {
 test("an accent does not split one name into two", () => {
   assert.equal(nameKey("In\u00e9s Tappat\u00e1"), nameKey("Ines Tappata"));
 });
+
+test("favorites are the best rated people teaching that term", async () => {
+  const mod = await withRatings(undefined, "?favorites");
+  assert.equal(mod.favoritesFor("1272"), null, "unknown is not the same as nobody");
+  const everyone = mod.topRated({ minRatings: 1, limit: Infinity });
+  const wanted = [everyone[3], everyone[1]].map((p) => p.legacyId);
+  const restore = stubFetch({ "favorites.json": { terms: { 1272: wanted } } });
+  try { await mod.loadFavorites("favorites.json"); } finally { restore(); }
+  assert.deepEqual(mod.topRated({ minRatings: 1, ids: mod.favoritesFor(1272) }), [everyone[1], everyone[3]]);
+  assert.equal(mod.favoritesFor("1268"), null);
+});

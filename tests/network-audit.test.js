@@ -59,7 +59,7 @@ test("the audit's own numbers add up", () => {
   // The HTML, the ratings snapshot and the favicon are one each, and the term
   // list is the only file that is not this repo's.
   const repo = 1 + claimed("stylesheets") + claimed("font files") + claimed("modules")
-    + 1 + claimed("seat files") + claimed("instructor file") + 1;
+    + 1 + claimed("seat files") + claimed("instructor file") + claimed("favorites file") + 1;
   assert.equal(claimed("files from this repo"), repo, "the parts do not add to the total");
   assert.equal(claimed("requests"), repo + 1, "the term list is the one request that is not one of those files");
 });

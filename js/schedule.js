@@ -279,7 +279,10 @@ export function renderSchedule(items, term, { calendar, onRemove, onClear, onSha
       for (const part of included) times.append(el("span", null, sectionTimes(part.section)));
     }
     summary.append(times);
-    const people = instructorsOf(item.section).map((person) => person.name).join(" & ");
+    // The lecture a recitation brings has the professor. The recitation's own
+    // TA is often not named.
+    const people = [...new Set([item.section, ...included.map((part) => part.section)]
+      .flatMap(instructorsOf).map((person) => person.name))].join(" & ");
     if (people) summary.append(el("span", null, people));
     const seats = seatsFor(item.section.classNumber, term);
     if (seats) {
