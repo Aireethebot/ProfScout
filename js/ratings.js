@@ -85,14 +85,15 @@ function compatibleFirstNames(a, b) {
 }
 
 // People at Ohio State who share a name with somebody else's profile, checked
-// by hand against Spring 2027 classes: Jeffrey Sutton in Law was showing the
+// by hand against 2026 and Spring 2027 classes: Jeffrey Sutton in Law was showing the
 // 2.5 of Jeffrey Sutton in Mechanical Engineering. A name alone cannot tell
 // them apart, so these are listed by OSU name.number.
 const NOT_THEIR_PROFILE = new Set([
-  "adams.2844", "anderson.3097", "bond.389", "brooks.556", "clark.2913", "cooper.2089",
-  "johnson.42", "johnson.4156", "johnson.11569", "jones.8304", "lee.11412", "lewis.239", "liu.13138",
-  "rubinstein.48", "sutton.44", "taylor.1886", "taylor.2770", "thomas.4840", "wang.10986",
-  "ward.233", "watkins.222", "williams.4219", "wilson.6064", "zhang.3978",
+  "adams.2844", "anderson.3097", "bond.389", "brooks.556", "buchanan.2", "clark.2913", "cooper.2089",
+  "johnson.42", "johnson.4156", "johnson.11569", "jones.8304", "lee.5064", "lee.11412", "lewis.239",
+  "liu.13138", "miller.10749", "miller.12803", "moore.1408", "moore.4540", "rubinstein.48", "sutton.44",
+  "taylor.1886", "taylor.2770", "thomas.4840", "wang.10986", "ward.233", "watkins.222", "williams.4219",
+  "wilson.6064", "yilmaz.11", "zhang.3978",
 ]);
 
 export async function loadRatings(baseUrl = "data/ratings.json") {

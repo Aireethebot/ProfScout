@@ -1,9 +1,14 @@
 name: Seats snapshot
 
-# Runs once per term from new-term.yml, or by hand. Barrett rebuilds its
+# Runs from seats-daily.yml, from new-term.yml, or by hand. Barrett rebuilds its
 # schedule files once a day around 06:50 Eastern.
 on:
   workflow_call:
+    inputs:
+      keepTerms:
+        description: 'Leave alone the files of a term that has left the searchable list'
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       term:
@@ -32,7 +37,11 @@ jobs:
   snapshot:
     runs-on: ubuntu-latest
     steps:
+      # The branch as it is now. Two runs can queue behind each other, and the
+      # second would otherwise start from before the first one's commit.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
 
       - uses: actions/setup-node@v4
         with:
@@ -48,7 +57,15 @@ jobs:
           NODE_EXTRA_CA_CERTS: scripts/certs/ssl-com-tls-issuing-rsa-r1.pem
           FORCE_WRITE: ${{ inputs.force && '1' || '' }}
           ALLOW_TERM_DROP: ${{ inputs.dropTerms && '1' || '' }}
-        run: node scripts/fetch-seats.mjs $TERM_INPUT
+          KEEP_TERMS: ${{ inputs.keepTerms && '1' || '' }}
+        # Barrett or Ohio State being down for a few minutes is not worth an email.
+        run: |
+          for wait in 300 600 0; do
+            if node scripts/fetch-seats.mjs $TERM_INPUT; then exit 0; fi
+            [ "$wait" = 0 ] && exit 1
+            echo "Trying again in $wait seconds."
+            sleep "$wait"
+          done
 
       # The fetch exits non-zero when it skipped a term, and the terms it did
       # snapshot are already on disk by then, so commit before the job goes red.

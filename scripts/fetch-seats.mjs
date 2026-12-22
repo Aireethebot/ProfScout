@@ -15,7 +15,9 @@
 // FORCE_WRITE=1 writes a term that came back far short of the one already
 // committed, which is how a real upstream shrink gets shipped. ALLOW_TERM_DROP=1
 // is the separate flag for a term that has left the searchable list, because
-// that deletes the files of terms this run never fetched.
+// that deletes the files of terms this run never fetched. KEEP_TERMS=1 deletes
+// nothing: the daily run only moves counts, and a term rolling off is no reason
+// for it to fail every morning.
 //
 // Output is one file per term, data/seats-1268.json, plus data/seats.json
 // listing them. Seats load before anything renders, so a browser fetches the
@@ -622,6 +624,10 @@ async function main() {
     searchable = [...kept].sort((a, b) => a.localeCompare(b));
   }
   const terms = requested.length ? searchable.filter((t) => requested.includes(t)) : searchable;
+  if (process.env.KEEP_TERMS === '1') {
+    const had = (committed?.terms ?? []).map((t) => String(t?.term ?? '')).filter((t) => /^\d{4}$/.test(t));
+    searchable = [...new Set([...searchable, ...had])].sort((a, b) => a.localeCompare(b));
+  }
   if (!terms.length) throw new Error(`none of ${requested.join(', ')} is searchable`);
 
   // searchableTermsV2 is one uncached call to an API that pages
@@ -655,8 +661,11 @@ async function main() {
 
     const problem = termProblem(stats, { refusals, previous: await previousSections(term) });
     if (problem) {
-      skipped.push(term);
       const had = await exists(join(OUT_DIR, `${TERM_PREFIX}${term}.json`));
+      // Ohio State can list a term weeks before Barrett publishes it. The daily
+      // run waits for that rather than failing every morning until it happens.
+      if (!had && !stats.sectionsParsed && process.env.KEEP_TERMS === '1') console.error(`::warning::term ${term} is not on Barrett yet`);
+      else skipped.push(term);
       // The refusals are one per line, so the note about the old file gets its
       // own rather than trailing whatever the last reason happened to be.
       console.error(`${problem}\nterm ${term}: ${had ? 'keeping the file it already has' : 'no file to keep'}`);

@@ -74,7 +74,7 @@ flowchart LR
 | Class times, rooms, professors | Ohio State's public class search | Live |
 | Grades | Public records request 27-0272 | Spring 2018 through Spring 2026 |
 | Ratings | RateMyProfessors | Saved once per term |
-| Seats | Barrett's OSU schedule pages | Saved once per term, with the date shown |
+| Seats | Barrett's OSU schedule pages | Saved daily around registration and the start of a term, weekly otherwise, with the date shown |
 
 The grades cover **92,242 classes** and **8,419 instructor names**. For a tour of the
 code in plain English, read [How ProfScout works](docs/HOW-IT-WORKS.md).
@@ -144,7 +144,8 @@ When OSU opens a new term for class search, one GitHub job (checked every
 Monday) snapshots RateMyProfessors ratings, Barrett's per-section seats, the course
 catalog, the list of available OSU headshots and which top rated professors are
 teaching (the home page's Student favorites). Grades come from the records
-release. Filters work locally; seats are a dated snapshot and can change.
+release. Filters work locally. Seats are also refreshed every day around registration and
+the start of a term, and every Monday otherwise; they are a dated snapshot and can change.
 
 Opening the page is at most 43 requests across two hosts: 42 files from this repo
 and the term list from `content.osu.edu`. The budget includes HTML, four stylesheets,

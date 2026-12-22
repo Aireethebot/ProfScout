@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import { nameKey, samePerson, surnameKey, searchUrl, profileUrl, courseCode } from "../js/ratings.js";
 import { stubFetch, stubFetchFailingOnce, withRatings, withRatingCourses } from "./helpers.js";
@@ -280,6 +281,20 @@ test("a namesake in another department does not get the rating", () => {
   assert.equal(ratingFor({ name: "Jeffrey A. Sutton", email: "sutton.235@osu.edu" }, idx).legacyId, 9);
   assert.equal(ratingFor({ name: "Jeffrey Stuart Sutton", email: "Sutton.44@osu.edu" }, idx), null);
   assert.equal(ratingFor("Jeffrey Sutton", idx).legacyId, 9);
+});
+
+test("two people with one name: only the one who was rated shows it", async () => {
+  const real = JSON.parse(readFileSync(new URL("../data/ratings.json", import.meta.url), "utf8"));
+  const mod = await withRatings(real, "?shared-names");
+  const shown = (name, id) => mod.ratingFor({ name, email: `${id}@osu.edu` });
+  for (const [name, theirs, not] of [
+    ["Alper Yilmaz", "yilmaz.15", "yilmaz.11"],
+    ["Charles Buchanan", "buchanan.241", "buchanan.2"],
+    ["James Moore", "moore.5089", "moore.1408"],
+  ]) {
+    assert.ok(shown(name, theirs), `${name} ${theirs} keeps the rating`);
+    assert.equal(shown(name, not), null, `${name} ${not} has none`);
+  }
 });
 
 test("an accent does not split one name into two", () => {

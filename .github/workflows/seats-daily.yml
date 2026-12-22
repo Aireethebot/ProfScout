@@ -1,0 +1,33 @@
+name: Daily seats
+
+# Barrett rebuilds its schedule files once a day around 06:50 Eastern, so this
+# checks once a day, after that. scripts/seat-season.mjs decides whether today
+# is worth a run: daily around registration and the start of a term, and
+# Mondays otherwise.
+on:
+  schedule:
+    - cron: '17 12 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  season:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - id: check
+        run: node scripts/seat-season.mjs >> "$GITHUB_OUTPUT"
+
+  seats:
+    needs: season
+    if: needs.season.outputs.run == 'true' || github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/seats.yml
+    with:
+      keepTerms: true

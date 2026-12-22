@@ -90,7 +90,7 @@ test("a commit step stages what it can when a run wrote nothing new", () => {
 // new-term.yml runs these after the courses job has committed the new term. A
 // plain checkout is the commit the run started from, which does not have it.
 test("the jobs that read courses.json check out the branch, not the starting commit", () => {
-  for (const file of ["ratings.yml", "headshots.yml", "instructors.yml"]) {
+  for (const file of ["seats.yml", "ratings.yml", "headshots.yml", "instructors.yml"]) {
     assert.match(read(file), /actions\/checkout@v4\r?\n\s+with:\r?\n\s+ref: \$\{\{ github\.ref_name \}\}/, file);
   }
   assert.match(read("ratings.yml"), /name: Pick favorites\r?\n(?:\s+.*\r?\n)*?\s+continue-on-error: true/,

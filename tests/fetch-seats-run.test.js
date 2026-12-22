@@ -138,3 +138,36 @@ test("regression #59: a date this cannot read holds the term back rather than sh
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// The daily run only moves counts. A term leaving OSU's list, or one Barrett has
+// not posted yet, would otherwise turn it red every morning until someone looks.
+test("the daily run keeps an old term's files and waits for an unpublished one", () => {
+  const dir = mkdtempSync(join(tmpdir(), "finder-seats-"));
+  try {
+    for (const term of ["1262", "1264", "1268"]) {
+      write(dir, `seats-${term}.json`, { term, termName: "T", sourceUpdated: "2026-08-20", sections: { [`9${term}`]: [5, 30, 0] } });
+      write(dir, `trend-${term}.json`, { term, from: "2026-08-20", days: ["2026-08-20"], enrolled: {}, waitlist: {}, opened: [] });
+    }
+    write(dir, "seats.json", {
+      terms: ["1262", "1264", "1268"].map((term) => ({ term, termName: "T", sourceUpdated: "2026-08-20", sections: 1, file: `seats-${term}.json` })),
+    });
+    const old = read(dir, "seats-1262.json");
+    const daily = (scenario) => spawnSync(process.execPath, ["--import", MOCK, SCRIPT], {
+      encoding: "utf8",
+      env: { ...process.env, SEATS_OUT_DIR: dir, BARRETT_MOCK: JSON.stringify({ subjects: SUBJECTS, sections: SECTIONS_PER_SUBJECT, ...scenario }), KEEP_TERMS: "1" },
+    });
+
+    const r = daily({ searchable: ["1268", "1272"], published: ["1268"] });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stderr, /::warning::term 1272 is not on Barrett yet/);
+    assert.equal(read(dir, "seats-1262.json"), old);
+    assert.ok(existsSync(join(dir, "trend-1262.json")));
+    assert.deepEqual(JSON.parse(read(dir, "seats.json")).terms.map((t) => t.term), ["1262", "1264", "1268"]);
+    assert.equal(Object.keys(JSON.parse(read(dir, "seats-1268.json")).sections).length, SUBJECTS.length * SECTIONS_PER_SUBJECT);
+
+    // A term it does hold and cannot refresh is still a failure.
+    assert.equal(daily({ searchable: ["1264", "1268"], published: ["1264"] }).status, 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

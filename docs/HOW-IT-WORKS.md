@@ -10,7 +10,8 @@ browser does all the work.
 1. **Live data** comes straight from Ohio State's public class API (`js/api.js`). Every search asks OSU
    for the current sections, times, rooms and instructors.
 2. **Saved data** lives in `data/`. These are snapshots that a GitHub job refreshes once per term:
-   seat counts, ratings, the course catalog, instructor photos. The browser can't get these live
+   ratings, the course catalog, instructor photos. Seat counts refresh every day while students are
+   picking classes and every Monday otherwise (`scripts/seat-season.mjs` has the dates). The browser can't get these live
    (some sites block it), so they are fetched ahead of time and stored as JSON.
 3. **Grades** come from a public records request and are in `data/grades.json` and `data/grades/`.
 
