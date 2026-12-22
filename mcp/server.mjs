@@ -37,10 +37,10 @@ globalThis.fetch = async (input, init) => {
 const { fetchTerms, searchAllPages } = await import("../js/api.js");
 const { loadRatings, ratingFor, profileUrl } = await import("../js/ratings.js");
 const { loadGrades, loadGradeCourse, gradesFor, gradeHistory, gradesOverall, gradesRange, aShare, SCALE } = await import("../js/grades.js");
-const { loadSeats, seatsFor, linkedTo, withSeatInstructors } = await import("../js/seats.js");
+const { loadSeats, openSeatsAcross, seatsFor, linkedTo, withSeatInstructors } = await import("../js/seats.js");
 const { loadTrend, trendFor } = await import("../js/trend.js");
 const { instructorsOf, distinctMeetings, formatDays, formatTime, buildingOf } = await import("../js/format.js");
-const { toMinutes } = await import("../js/filters.js");
+const { parseBlock, parseTime } = await import("./times.mjs");
 const { filterCourses } = await import("../js/rank.js");
 const {
   DEFAULT_GENERATOR_WEIGHTS, INSTRUCTION_MODES, describePackage, expandCoursePackages, generateSchedules, packageKey, instructionModeOf,
@@ -51,12 +51,19 @@ const DAY = { mon: "monday", tue: "tuesday", wed: "wednesday", thu: "thursday", 
 
 let termsCache = null;
 async function terms() {
-  termsCache ??= await fetchTerms();
-  return termsCache;
+  if (termsCache) return termsCache;
+  const live = await fetchTerms().catch(() => []);
+  if (live.length) return (termsCache = live);
+  // Ohio State's term list is often down while its search still works. Not
+  // cached, so the next call asks again.
+  const saved = await loadSeats();
+  return (saved?.terms ?? []).map((t) => ({ code: String(t.term), name: t.termName ?? String(t.term) }))
+    .sort((a, b) => b.code.localeCompare(a.code));
 }
 
 // Default to the newest published term: students use this to plan the next one.
 async function resolveTerm(term) {
+  if (/^\d{4}$/.test(String(term ?? "").trim())) return String(term).trim();
   const list = await terms();
   if (!term) return list[0]?.code;
   const wanted = String(term).toLowerCase().trim();
@@ -88,8 +95,9 @@ async function exactCourse(code, term) {
   return withSeatInstructors([entry], term)[0];
 }
 
-function ratingSummary(name) {
-  const r = ratingFor(name);
+/** Pass the person, not the name, where there is one: only the email rules out a namesake. */
+function ratingSummary(who) {
+  const r = ratingFor(who);
   if (!r) return null;
   return {
     avgRating: r.avgRating,
@@ -118,7 +126,7 @@ function personSummary(person, course, compact) {
   return {
     name: person.name,
     email: person.email,
-    rating: ratingSummary(person.name),
+    rating: ratingSummary(person),
     gradesInThisCourse: curveSummary(gradesFor(person, course), compact),
   };
 }
@@ -191,13 +199,14 @@ server.registerTool("finder_search", {
   const result = await searchAllPages({ q: query, term: t });
   const { primary } = filterCourses(result.courses ?? [], query);
   const courses = withSeatInstructors(primary, t).slice(0, limit).map(({ course, sections }) => {
-    const known = sections.map((s) => seatsFor(s.classNumber, t)).filter(Boolean);
+    // A lecture and its lab are one seat, so only the main component counts.
+    const main = sections.filter((s) => s.component === course.component);
     return {
       code: `${course.subject} ${course.catalogNumber}`,
       title: course.title,
       units: course.minUnits === course.maxUnits ? course.minUnits : `${course.minUnits}-${course.maxUnits}`,
       sections: sections.length,
-      openSeats: known.length ? known.reduce((n, s) => n + Math.max(0, s.limit - s.enrolled), 0) : null,
+      openSeats: openSeatsAcross(main.length ? main : sections, t),
       instructors: [...new Set(sections.flatMap((s) => instructorsOf(s).map((p) => p.name)))].slice(0, 8),
     };
   });
@@ -281,6 +290,9 @@ server.registerTool("finder_schedule", {
     limit: z.number().int().min(1).max(15).optional().describe("Schedules to return, default 5"),
   },
 }, (args) => guarded(async () => {
+  // Read first, so a time that makes no sense is refused before any lookup.
+  const limits = { earliest: parseTime(args.earliest), latest: parseTime(args.latest) };
+  const busy = (args.busy ?? []).map((b) => ({ days: b.days.map((d) => DAY[d]), ...parseBlock(b) }));
   const t = await resolveTerm(args.term);
   await prepare(t);
   const codes = args.courses.map(normalizeCode);
@@ -316,12 +328,10 @@ server.registerTool("finder_schedule", {
   }
   if (problems.length && groups.length < codes.length) return { term: t, schedules: [], problems };
 
-  const minutes = (s) => (s ? toMinutes(s) : null);
   const generated = generateSchedules(groups, {
-    busy: (args.busy ?? []).map((b) => ({ days: b.days.map((d) => DAY[d]), start: minutes(b.start), end: minutes(b.end) })),
+    busy,
     weights: { ...DEFAULT_GENERATOR_WEIGHTS, ...(args.weights ?? {}) },
-    earliest: minutes(args.earliest),
-    latest: minutes(args.latest),
+    ...limits,
     excludeFull: !args.includeFull,
     allowedModes: args.modes ?? INSTRUCTION_MODES,
     maxResults: args.limit ?? 5,
@@ -345,6 +355,8 @@ server.registerTool("finder_schedule", {
         title: pkg.course.title,
         sections: pkg.sections.map((s) => sectionSummary(s, pkg.course, t, true)),
         package: packageKey(pkg.sections),
+        // Components the data does not link to these sections. The student may need one.
+        ...(pkg.alsoOffers?.length ? { mayAlsoNeed: pkg.alsoOffers } : {}),
       })),
     })),
   };
