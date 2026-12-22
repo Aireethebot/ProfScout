@@ -342,7 +342,7 @@ function renderSlot({ slot, column, columns, span }, first, fullDay, multiCourse
     // it out loud.
     const said = [`${fullDay} ${clock(slot.start)} to ${clock(slot.end)}`, ...(code ? [code] : []), name];
 
-    const rating = people.length === 1 ? ratingFor(people[0].name) : null;
+    const rating = people.length === 1 ? ratingFor(people[0]) : null;
     if (rating) {
       line.append(el("span", "cal-rate", Number(rating.avgRating).toFixed(1)));
       said.push(`rated ${Number(rating.avgRating).toFixed(1)} out of 5`);

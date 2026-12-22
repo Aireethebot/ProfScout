@@ -146,7 +146,7 @@ function instructorHeading(people) {
   const heading = el("h2", "d-name");
   people.forEach((person, i) => {
     if (i) heading.append(document.createTextNode(" & "));
-    const rating = ratingFor(person.name);
+    const rating = ratingFor(person);
     const link = el("a", "teacher-link", person.name);
     link.href = rating ? profileUrl(rating.legacyId) : searchUrl(person.name);
     link.target = "_blank";
@@ -475,7 +475,7 @@ export function renderDetail({ section, course, term, entries, formatDate, share
 
   // Ratings only make sense for a single named instructor. Co-taught sections
   // get no combined figure, because averaging two people is not a rating.
-  const rating = people.length === 1 ? ratingFor(people[0].name) : null;
+  const rating = people.length === 1 ? ratingFor(people[0]) : null;
   const reviews = el("details", "review-details");
   if (rating) {
     reviews.append(el("summary", null, `Student reviews · ${Number(rating.avgRating).toFixed(1)} / 5 · ${rating.numRatings} ratings`));

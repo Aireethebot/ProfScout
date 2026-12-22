@@ -29,12 +29,13 @@ export function isSortKey(key) {
   return Boolean(specFor(key));
 }
 
-/** Every rating we hold for the people teaching these sections, deduped by name. */
+/** Every rating we hold for the people teaching these sections, deduped by person. */
 function ratingsOf(sections) {
   const seen = new Map();
   for (const section of sections) {
     for (const person of instructorsOf(section)) {
-      if (!seen.has(person.name)) seen.set(person.name, ratingFor(person.name));
+      const key = person.email || person.name;
+      if (!seen.has(key)) seen.set(key, ratingFor(person));
     }
   }
   return [...seen.values()].filter(Boolean);

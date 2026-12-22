@@ -25,6 +25,7 @@ let coursesLoading = null;
  */
 export function nameKey(full) {
   const parts = String(full ?? "")
+    .normalize("NFD").replace(/\p{M}/gu, "") // Inés and Ines are one name
     .toLowerCase()
     .replace(/[.,'`’-]/g, "")
     .split(/\s+/)
@@ -82,6 +83,17 @@ function compatibleFirstNames(a, b) {
   if (a === b) return true;
   return Boolean(NICKNAMES.get(a)?.includes(b) || NICKNAMES.get(b)?.includes(a));
 }
+
+// People at Ohio State who share a name with somebody else's profile, checked
+// by hand against Spring 2027 classes: Jeffrey Sutton in Law was showing the
+// 2.5 of Jeffrey Sutton in Mechanical Engineering. A name alone cannot tell
+// them apart, so these are listed by OSU name.number.
+const NOT_THEIR_PROFILE = new Set([
+  "adams.2844", "anderson.3097", "bond.389", "brooks.556", "clark.2913", "cooper.2089",
+  "johnson.42", "johnson.4156", "johnson.11569", "jones.8304", "lewis.239", "liu.13138",
+  "rubinstein.48", "sutton.44", "taylor.1886", "taylor.2770", "thomas.4840", "wang.10986",
+  "ward.233", "watkins.222", "williams.4219", "wilson.6064", "zhang.3978",
+]);
 
 export async function loadRatings(baseUrl = "data/ratings.json") {
   if (index) return index;
@@ -148,14 +160,17 @@ export async function loadRatingCourses(baseUrl = "data/ratings-courses.json") {
 }
 
 /**
- * Look up one instructor.
+ * Look up one instructor, given as a name or as a person with a name and email.
+ * Pass the person where there is one: only the email can rule out a namesake.
  *
  * Returns null when the name is absent, and also when two different professors
  * share a first and last name. Showing one of them would be a coin flip, and a
  * wrong rating is worse than no rating.
  */
-export function ratingFor(name, idx = index) {
+export function ratingFor(who, idx = index) {
   if (!idx) return null;
+  const name = typeof who === "string" ? who : who?.name;
+  if (NOT_THEIR_PROFILE.has(String(who?.email ?? "").toLowerCase().split("@")[0])) return null;
 
   const exact = idx.byKey.get(nameKey(name));
   if (exact?.length === 1) return exact[0];

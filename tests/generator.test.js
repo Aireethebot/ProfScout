@@ -15,7 +15,7 @@ function linked(rows) {
 function providers(seats = {}, ratings = {}) {
   return {
     seatsFor: (number) => seats[String(number)] ?? null,
-    ratingFor: (name) => ratings[name] ?? null,
+    ratingFor: ({ name }) => ratings[name] ?? null,
   };
 }
 

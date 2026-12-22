@@ -113,7 +113,7 @@ function keepSection(section, filters) {
   // the empty index every instructor reads as unrated, so rated-only emptied
   // the page and the status line blamed the student's own filters. The
   // minimum rating needs no such guard: it already ignores anyone unrated.
-  if (filters.ratedOnly && !ratingsFailed() && !people.some((p) => ratingFor(p.name))) return false;
+  if (filters.ratedOnly && !ratingsFailed() && !people.some((p) => ratingFor(p))) return false;
 
   if (filters.rating) {
     // Unrated is unknown, not bad. Seeding this at -1 made every unrated
@@ -121,7 +121,7 @@ function keepSection(section, filters) {
     // catalogue since only about a third are rated, and made this control
     // imply the rated-only checkbox. Judge only instructors we have a rating
     // for; use ratedOnly to exclude the rest.
-    const known = people.map((p) => ratingFor(p.name)).filter(Boolean);
+    const known = people.map((p) => ratingFor(p)).filter(Boolean);
     if (known.length) {
       const best = known.reduce((max, r) => Math.max(max, Number(r.avgRating) || 0), 0);
       if (best < Number(filters.rating)) return false;

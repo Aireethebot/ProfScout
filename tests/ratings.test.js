@@ -274,3 +274,14 @@ test("a name split differently is still the same name", () => {
   assert.equal(samePerson("Kristin Irene Stanford", "Kristin Stanford"), true);
   assert.equal(samePerson("Kristin Stanford", "Karen Stanford"), false);
 });
+
+test("a namesake in another department does not get the rating", () => {
+  const idx = { byKey: new Map([["jeffrey sutton", [{ legacyId: 9, firstName: "Jeffrey", lastName: "Sutton" }]]]), bySurname: new Map() };
+  assert.equal(ratingFor({ name: "Jeffrey A. Sutton", email: "sutton.235@osu.edu" }, idx).legacyId, 9);
+  assert.equal(ratingFor({ name: "Jeffrey Stuart Sutton", email: "Sutton.44@osu.edu" }, idx), null);
+  assert.equal(ratingFor("Jeffrey Sutton", idx).legacyId, 9);
+});
+
+test("an accent does not split one name into two", () => {
+  assert.equal(nameKey("In\u00e9s Tappat\u00e1"), nameKey("Ines Tappata"));
+});

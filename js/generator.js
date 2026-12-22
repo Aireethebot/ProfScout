@@ -154,7 +154,7 @@ export function describePackage(pkg, term, { seatsFor, ratingFor }) {
 
   const ratings = [];
   for (const person of people.values()) {
-    const rating = ratingFor(person.name);
+    const rating = ratingFor(person);
     if (rating && rating.numRatings >= 5 && Number.isFinite(Number(rating.avgRating))) {
       ratings.push(Number(rating.avgRating));
     }

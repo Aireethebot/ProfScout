@@ -23,7 +23,7 @@ export function compareRows(groups, course, term) {
     // A rating or a GPA belongs to one person. A team gets a dash, as in the
     // detail pane, rather than its first member's numbers.
     const person = group.people.length === 1 ? group.people[0] : null;
-    const rating = person ? ratingFor(person.name) : null;
+    const rating = person ? ratingFor(person) : null;
     const grade = person ? gradesFor(person, course) : null;
     let open = 0;
     let known = false;

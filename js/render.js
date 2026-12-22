@@ -117,7 +117,7 @@ function renderTeacher(group, course) {
 
   people.forEach((person, i) => {
     if (i) nodes.push(document.createTextNode(" & "));
-    const rating = ratingFor(person.name);
+    const rating = ratingFor(person);
     const avatar = el("span", "teacher-avatar", initials(person.name));
     avatar.setAttribute("aria-hidden", "true");
     const photo = faceFor(person.email);
