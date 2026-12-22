@@ -198,6 +198,21 @@ kbd { border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 5p
 .welcome-saved[hidden] { display: none; }
 .welcome-plan + .welcome-saved { margin-top: 8px; }
 .welcome-plan:hover { border-color: var(--field); }
+.welcome-intro .welcome-what { max-width: 580px; font-size: 16px; line-height: 1.55; }
+.welcome-search { display: block; padding: 13px 20px; border: 0; border-radius: 999px; background: var(--scarlet); color: var(--paper); font: 600 14px var(--body); cursor: pointer; }
+.welcome-search:hover { filter: brightness(1.08); }
+.welcome-intro .welcome-try { margin: 22px 0 10px; font-size: 13px; }
+.guide { margin-bottom: 48px; }
+.guide-steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 16px 0 14px; padding: 0; list-style: none; counter-reset: step; }
+.guide-steps li { counter-increment: step; padding: 18px; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--paper); }
+.guide-steps h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font: 600 15px var(--display); }
+.guide-steps h3::before { content: counter(step); display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: var(--scarlet-soft); color: var(--scarlet); font: 600 12px var(--body); }
+.guide-steps p, .guide-more dd, .guide-note { margin: 0; color: var(--mute); font-size: 13px; line-height: 1.55; }
+.guide-more { padding: 14px 18px; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--paper); }
+.guide-more summary { font: 600 13px var(--body); cursor: pointer; }
+.guide-more dl { margin: 12px 0 0; }
+.guide-more dt { margin-top: 10px; font-size: 13px; font-weight: 600; }
+.guide-note { margin-top: 14px; }
 .w-stats { display: none; }
 .w-head { font: 600 16px var(--display); margin: 8px 0; letter-spacing: -0.2px; }
 .w-sub { font-size: 12px; margin-bottom: 20px; }
@@ -302,7 +317,8 @@ kbd { border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 5p
   .welcome-intro { padding: 16px 0 36px; }
   .welcome-intro h2 { font-size: 40px; }
   .welcome-intro p { font-size: 13px; }
-  .w-list { grid-template-columns: minmax(0,1fr); }
+  .w-list, .guide-steps { grid-template-columns: minmax(0,1fr); }
+  .welcome-intro .welcome-what { font-size: 15px; }
   .rail { top: 76px; left: 10px; bottom: 10px; width: min(330px, calc(100vw - 20px)); }
   .search-dialog { margin-top: 10px; max-height: calc(100dvh - 20px); width: calc(100vw - 20px); border-radius: 13px; }
   .search-dialog .search { padding: 12px; gap: 8px; }

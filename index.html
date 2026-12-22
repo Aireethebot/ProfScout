@@ -59,7 +59,7 @@
   <div class="app">
 
     <header class="topbar">
-      <h1 class="wordmark">ProfScout</h1>
+      <h1><a class="wordmark" href="./" title="Home">ProfScout</a></h1>
       <span class="school-mark">Ohio State</span>
       <button class="search-launch" id="search-launch" type="button" aria-haspopup="dialog" aria-controls="search-dialog">
         <span class="search-launch-icon" aria-hidden="true">⌕</span>
@@ -210,7 +210,27 @@
       <div class="results" id="results" role="region" aria-label="Search results" tabindex="-1"></div>
 
       <section class="welcome" id="welcome">
-        <div class="welcome-intro"><span class="welcome-symbol" aria-hidden="true">p.</span><h2>Good classes.<br>Better decisions.</h2><p>Professors, grades, and open seats. One search.</p><div class="quick-courses"><button type="button" data-q="CSE 2221">CSE 2221 <span aria-hidden="true">↗</span></button><button type="button" data-q="MATH 1151">MATH 1151 <span aria-hidden="true">↗</span></button><button type="button" data-q="ENGLISH 1110">ENGLISH 1110 <span aria-hidden="true">↗</span></button></div><button type="button" class="welcome-plan" id="welcome-plan"><strong>Plan a schedule</strong> <span>Pick your courses and get conflict-free schedules, ranked.</span></button><button type="button" class="welcome-plan welcome-saved" id="welcome-saved" hidden><strong>My schedule</strong> <span id="welcome-saved-note"></span></button></div>
+        <div class="welcome-intro"><span class="welcome-symbol" aria-hidden="true">p.</span><h2>Good classes.<br>Better decisions.</h2><p class="welcome-what">ProfScout helps Ohio State students pick classes. Look up a course or a professor and see ratings, past grades, class times and seats in one place. Then build a schedule where nothing overlaps.</p>
+          <button type="button" class="welcome-search" id="welcome-search">Search for a class or professor</button>
+          <p class="welcome-try">Or try one of these:</p><div class="quick-courses"><button type="button" data-q="CSE 2221">CSE 2221 <span aria-hidden="true">↗</span></button><button type="button" data-q="MATH 1151">MATH 1151 <span aria-hidden="true">↗</span></button><button type="button" data-q="ENGLISH 1110">ENGLISH 1110 <span aria-hidden="true">↗</span></button></div><button type="button" class="welcome-plan" id="welcome-plan"><strong>Plan a schedule</strong> <span>Pick your courses and get conflict-free schedules, ranked.</span></button><button type="button" class="welcome-plan welcome-saved" id="welcome-saved" hidden><strong>My schedule</strong> <span id="welcome-saved-note"></span></button></div>
+        <section class="guide" aria-labelledby="guide-head">
+          <h2 class="w-head" id="guide-head">How to use it</h2>
+          <ol class="guide-steps">
+            <li><h3>Search</h3><p>Type a course like CSE 2221, or a professor's name. The search box is at the top of every page.</p></li>
+            <li><h3>Compare</h3><p>Each class shows its professor, rating, average GPA, time and seats. Pick one to see its past grades, or use the Compare button to line up the professors.</p></li>
+            <li><h3>Save</h3><p>Open a class and press Save. The Schedule tab puts your saved classes on a week calendar that you can share or export.</p></li>
+            <li><h3>Plan</h3><p>In the Plan tab, add your courses and say what matters to you. You get full schedules with no time conflicts, best match first.</p></li>
+          </ol>
+          <details class="guide-more">
+            <summary>What do the numbers mean?</summary>
+            <dl>
+              <dt>Rating</dt><dd>The professor's score out of 5 on RateMyProfessors. No rating means nobody has reviewed them there, not that they are bad.</dd>
+              <dt>GPA</dt><dd>The average grade students got with that professor in past terms, from public records. 4.0 is an A.</dd>
+              <dt>Seats</dt><dd>How many spots were open the last time we checked. Seats change fast, so check Buckeye Link before you count on one.</dd>
+            </dl>
+          </details>
+          <p class="guide-note">ProfScout is made by a student and is not an official Ohio State site. It does not enroll you. When you have picked your classes, sign up in Buckeye Link.</p>
+        </section>
         <p class="w-stats" id="w-stats"></p>
         <h2 class="w-head" id="w-head" hidden>Student favorites</h2>
         <p class="w-sub" id="w-sub"></p>

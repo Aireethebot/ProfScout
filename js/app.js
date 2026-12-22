@@ -1652,6 +1652,7 @@ async function init() {
   els.viewPlan.addEventListener("click", () => setView("generator"));
   // The landing screen hides the view tabs, so it carries its own way in.
   document.querySelector("#welcome-saved").addEventListener("click", () => setView("schedule"));
+  document.querySelector("#welcome-search").addEventListener("click", () => document.querySelector("#search-launch").click());
   els.welcomePlan.addEventListener("click", () => {
     setView("generator");
     (els.results.querySelector("#gen-course") ?? els.results).focus();

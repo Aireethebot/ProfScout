@@ -35,9 +35,10 @@ body { transition: background-color .2s ease, color .2s ease; }
   backdrop-filter: saturate(1.4) blur(14px);
   -webkit-backdrop-filter: saturate(1.4) blur(14px);
 }
+.topbar h1 { margin: 0; font-size: inherit; line-height: 1; flex: none; }
 .wordmark {
   display: inline-flex; align-items: center; gap: 10px;
-  font-weight: 800;
+  font-weight: 800; color: inherit; text-decoration: none;
 }
 .wordmark::before {
   content: ""; width: 34px; height: 34px; border-radius: 8px; flex: none;
