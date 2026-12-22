@@ -265,3 +265,38 @@ test("a search too big to finish still finds the best choice of every course", (
   assert.ok(found.results[0].metrics.averageStart >= 18 * 60);
   assert.equal(new Set(found.results.map((result) => result.key)).size, found.results.length);
 });
+
+test("a lab Barrett links to nothing is never offered as the whole course", () => {
+  const found = entry("ECE", "2060", "Digital Logic", [
+    taught(1001, ["monday"], "9:00 AM", "9:55 AM", ["Ada Teacher"]),
+    taught(1011, ["tuesday"], "9:00 AM", "9:55 AM", ["Ada Teacher"], { component: "Laboratory" }),
+  ]);
+  found.course.component = "Lecture";
+  const { packages } = expandCoursePackages(found, TERM, linked({}));
+  assert.deepEqual(packages.map((pkg) => pkg.sections.map((section) => section.classNumber)), [[1001]]);
+  assert.deepEqual(packages[0].alsoOffers, ["Laboratory"], "the lab the lecture may need is named");
+});
+
+test("a lab is not offered alone when its course's lecture cannot be completed", () => {
+  const found = entry("ECE", "2060", "Digital Logic", [
+    taught(1001, ["monday"], "9:00 AM", "9:55 AM", ["Ada Teacher"]),
+    taught(1011, ["tuesday"], "9:00 AM", "9:55 AM", ["Ada Teacher"], { component: "Laboratory" }),
+  ]);
+  found.course.component = "Lecture";
+  const { packages, missing } = expandCoursePackages(found, TERM, linked({ 1001: { enrolledBy: ["1099"], enrolls: [] } }));
+  assert.deepEqual(packages, []);
+  assert.deepEqual(missing, ["1099"]);
+});
+
+test("a complete package names nothing more to add", () => {
+  const found = entry("CSE", "2221", "Software 1", [
+    taught(1001, ["monday"], "9:00 AM", "9:55 AM", ["Ada Teacher"]),
+    taught(1011, ["tuesday"], "9:00 AM", "9:55 AM", ["Ada Teacher"], { component: "Recitation" }),
+  ]);
+  found.course.component = "Lecture";
+  const { packages } = expandCoursePackages(found, TERM, linked({
+    1001: { enrolledBy: ["1011"], enrolls: [] }, 1011: { enrolls: ["1001"], enrolledBy: [] },
+  }));
+  assert.equal(packages.length, 1);
+  assert.deepEqual(packages[0].alsoOffers, []);
+});

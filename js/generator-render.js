@@ -95,6 +95,9 @@ function resultCard(result, index, preferences, pins, onUse, onPin) {
     item.append(identity);
     const times = el("div", "gen-times");
     for (const section of pkg.sections) times.append(el("span", null, sectionTimes(section)));
+    if (pkg.alsoOffers?.length) {
+      times.append(el("span", "gen-also", `${code} also has ${pkg.alsoOffers.join(" and ")} sections. Ohio State's data does not say which go with this one, so check if you need to add one.`));
+    }
     item.append(times);
     if (people.length) item.append(el("span", null, people.join(" & ")));
     list.append(item);

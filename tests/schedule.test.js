@@ -100,3 +100,14 @@ test("sections that share a lecture, or run in different halves of the term, do 
   assert.deepEqual(scheduleConflicts([first, second]), []);
   assert.equal(scheduleConflicts([first, lecture]).length, 1);
 });
+
+test("a browser that blocks storage outright still gets an empty schedule and the auto theme", async (t) => {
+  const { savedTheme } = await import("../js/theme.js");
+  const before = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  // Not a storage that fails to read: merely touching the property throws.
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, get() { throw new Error("Access is denied"); } });
+  t.after(() => { if (before) Object.defineProperty(globalThis, "localStorage", before); else delete globalThis.localStorage; });
+  assert.deepEqual(loadSchedule(), []);
+  assert.equal(saveSchedule([]), false);
+  assert.equal(savedTheme(), "auto");
+});

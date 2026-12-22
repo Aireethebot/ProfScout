@@ -12,9 +12,10 @@ const ICONS = {
   dark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
 };
 
-export function savedTheme(storage = globalThis.localStorage) {
+export function savedTheme(storage) {
   try {
-    const value = storage?.getItem(KEY);
+    // Inside the try: a browser that blocks storage throws on the property itself.
+    const value = (storage ?? globalThis.localStorage)?.getItem(KEY);
     return ORDER.includes(value) ? value : "auto";
   } catch {
     return "auto";

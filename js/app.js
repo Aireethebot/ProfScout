@@ -26,7 +26,7 @@ import {
 import { isSortKey, sortEntries, unknownSections } from "./sort.js";
 import {
   addScheduleItem, formatPlan, isScheduled, loadSchedule, mergeScheduleItem, parsePlan, removeScheduleItem,
-  renderSchedule, savedWith, saveSchedule, scheduleEntries, scheduleIds, scheduleKey, shareIds,
+  renderSchedule, savedWith, saveSchedule, scheduleEntries, scheduleIds, scheduleKey, shareIds, SCHEDULE_STORAGE_KEY,
 } from "./schedule.js";
 import {
   DEFAULT_GENERATOR_WEIGHTS, INSTRUCTION_MODES, describePackage, expandCoursePackages, generateSchedules, packageKey,
@@ -417,7 +417,13 @@ function linkedParts(numbers, entries) {
   return parts;
 }
 
-function scheduleItem(found, term, entries = currentEntries, old = null) {
+/** Everything the last search found, so a filter does not hide a section's own lecture or labs. */
+function knownEntries(term) {
+  const searched = lastResult?.term === term ? [...lastResult.primary, ...lastResult.related] : [];
+  return [...searched, ...currentEntries];
+}
+
+function scheduleItem(found, term, entries = knownEntries(term), old = null) {
   // The lecture and lab links are in the seat file. Without it nothing is known
   // about them, which is no reason to drop the ones already saved.
   if (old && !seatsTerm(term)) {
@@ -427,14 +433,16 @@ function scheduleItem(found, term, entries = currentEntries, old = null) {
   const included = linkedParts(linked?.enrolls ?? [], entries);
   const alternatives = linkedParts(linked?.enrolledBy ?? [], entries);
   // One valid partner is a fact, not a choice. With several, preserve a choice
-  // already made but never infer one from a matching clock time.
+  // already made but never infer one from a matching clock time, or from being
+  // the only one a filter or a failed lookup left to choose from.
   const oldChoice = String(old?.choice?.section?.classNumber ?? "");
-  const choice = alternatives.length === 1
+  const partners = linked?.enrolledBy.length ?? 0;
+  const choice = partners === 1 && alternatives.length === 1
     ? alternatives[0]
     : alternatives.find((part) => String(part.section.classNumber) === oldChoice) ?? null;
   return {
     ...found, term, included, choice,
-    choices: alternatives.length > 1 ? alternatives : [],
+    choices: partners > 1 ? alternatives : [],
   };
 }
 
@@ -445,10 +453,30 @@ function planUrl() {
   }, location.origin + location.pathname);
 }
 
+const NOT_STORED = "This browser could not store your schedule, so it will be gone when you close this page. Use Share on the Schedule tab to keep a copy.";
+
 function storeSchedule() {
-  saveSchedule(schedule);
+  // An edit makes the schedule on screen the student's own answer to the link.
+  unopened = null;
+  if (!saveSchedule(schedule) && !scheduleNote.includes(NOT_STORED)) scheduleNote = `${scheduleNote} ${NOT_STORED}`.trim();
   els.scheduleCount.textContent = String(scheduleIds(schedule, els.term.value).length);
   writeUrl({ ...urlState(), plan: planParam(els.term.value), classNumber: "" });
+}
+
+/**
+ * Another tab saved. Each tab writes the whole schedule, so one that kept its
+ * own old copy would erase what the other added.
+ */
+function followOtherTab(event) {
+  if (event.key === SET_ASIDE_KEY || event.key === null) setAside = loadSetAside();
+  if (event.key !== SCHEDULE_STORAGE_KEY && event.key !== null) return;
+  const term = els.term.value;
+  const before = planIds(term);
+  schedule = loadSchedule();
+  els.scheduleCount.textContent = String(scheduleIds(schedule, term).length);
+  if (state.view !== "schedule" || planIds(term) === before) return;
+  writeUrl({ ...urlState(), plan: planParam(term), classNumber: "" });
+  paintSchedule(term);
 }
 
 /**
@@ -458,7 +486,8 @@ function storeSchedule() {
 function planParam(term) {
   if (state.view !== "schedule") return "";
   // Until a shared link has loaded, the address keeps it, so a reload tries it again.
-  return formatPlan(awaitingShared(term) ? sharedLoad.ids : shareIds(schedule, term));
+  const link = awaitingShared(term) ? sharedLoad : unopened?.term === String(term) ? unopened : null;
+  return formatPlan(link ? link.ids : shareIds(schedule, term));
 }
 
 // Saved sections that a shared link or a generated schedule took the place of,
@@ -512,6 +541,8 @@ function toggleSchedule(found, term) {
   else {
     const row = els.results.querySelector(`[data-class-number="${number}"]`);
     if (row) applySelection(row);
+    if (scheduleNote) setStatus(scheduleNote, "error");
+    scheduleNote = "";
   }
 }
 
@@ -534,6 +565,9 @@ function shareSchedule() {
 let scheduleRefresh = 0;
 // The shared schedule still on its way, as { ids, term }, or null.
 let sharedLoad = null;
+// A shared schedule Ohio State did not answer for, in the same shape. Its link
+// stays in the address until the student edits the schedule.
+let unopened = null;
 const SHARED_LOADING = "Refreshing the shared schedule...";
 
 /** Is a link's schedule still loading for this term? Its term is not known until the term list arrives. */
@@ -622,11 +656,13 @@ async function refreshSchedule(ids, term, { addMissing = false } = {}) {
     ].map((part) => ({ course: part.course, sections: [part.section] }));
     schedule = mergeScheduleItem(schedule, scheduleItem(found, term, [...resolvedEntries, ...fallbacks], old));
   }
-  saveSchedule(schedule);
+  const stored = saveSchedule(schedule);
   const missed = wanted.filter((number) => !baseByNumber.has(number) && !unanswered.includes(number) && stillWanted(number));
   const notes = [];
   if (unanswered.length) notes.push(`Ohio State did not answer for section${unanswered.length === 1 ? "" : "s"} ${unanswered.join(", ")}. Try again in a moment.`);
   if (missed.length) notes.push(`Could not refresh section${missed.length === 1 ? "" : "s"} ${missed.join(", ")}; ${missed.length === 1 ? "it" : "they"} may no longer be offered this term.`);
+  if (seatsFailed(term)) notes.push("The file that links lectures to labs and recitations did not load, so those could not be checked. Try again in a moment.");
+  if (!stored) notes.push(NOT_STORED);
   if (missingLinked.size) notes.push(`Could not load linked section${missingLinked.size === 1 ? "" : "s"} ${[...missingLinked].join(", ")}.`);
   return { note: notes.join(" ") || "Schedule and linked sections refreshed from Ohio State.", failed: unanswered.length, before };
 }
@@ -771,6 +807,8 @@ async function addDesiredCourse(raw) {
     return false;
   }
   if (!generator.desired.some((candidate) => candidate.key === choice.key)) generator.desired.push(choice);
+  const box = els.results.querySelector("#gen-course");
+  if (box) box.value = "";
   dropResults();
   generator.note = "";
   showGenerator();
@@ -1025,7 +1063,8 @@ function useGeneratedSchedule(result, term = els.term.value) {
     schedule = addScheduleItem(schedule, { term, course: pkg.course, section: base, included });
   }
   if (before.length && formatPlan(shareIds(before, term).sort()) !== planIds(term)) keepAside(term, "plan", before);
-  scheduleNote = `Using generated schedule with ${result.packages.length} courses.`;
+  const unsure = result.packages.filter((pkg) => pkg.alsoOffers?.length).map((pkg) => `${pkg.course.subject} ${pkg.course.catalogNumber}`);
+  scheduleNote = `Using generated schedule with ${result.packages.length} courses.${unsure.length ? ` Check if you need to add a lab or other section for ${unsure.join(", ")}.` : ""}`;
   storeSchedule();
   setView("schedule");
   // The top of the schedule carries its title, Share and any clash.
@@ -1096,6 +1135,8 @@ function paintGenerator(term = els.term.value) {
   else if (term) savePlanner(term);
   state.view = "generator";
   els.welcome.hidden = true;
+  // A redraw is no reason to lose what is being typed.
+  generator.draft ||= els.results.querySelector("#gen-course")?.value ?? "";
   if ((generator.results.length || generator.phase === "loading") && generator.busy !== busyKey()) dropResults();
   const focused = plannerFocus();
   els.results.replaceChildren(renderGenerator({
@@ -1477,6 +1518,8 @@ async function runSearch(search) {
   const requestId = ++latestRequest;
   inFlightSearch = `${q.trim()}|${term}|${selectedPerson}`;
   setBusy(true);
+  // The old term's schedule must not sit under the new term's name while this runs.
+  if (standsAlone()) paint(term);
   setStatus("Searching...");
   try {
     // Ratings must be in hand before rendering, or instructors draw unrated and
@@ -2030,6 +2073,7 @@ async function init() {
   // is no longer on screen. An entry for another search runs that search again;
   // one for the search on screen, such as the one Back reaches by closing the
   // section pane, only repaints.
+  window.addEventListener("storage", followOtherTab);
   window.addEventListener("popstate", () => {
     const params = new URLSearchParams(location.search);
     const entry = urlState();
@@ -2109,8 +2153,20 @@ async function init() {
     })
   );
   const wanted = params.get("term");
-  els.term.value = terms.some((t) => t.code === wanted) ? wanted : defaultTerm(terms).code;
+  const listed = terms.some((t) => t.code === wanted);
+  els.term.value = listed ? wanted : defaultTerm(terms).code;
   els.term.disabled = false;
+  // Class numbers are reused, so in another term a link's would be other classes.
+  if (sharedPlan.length && wanted && !listed) {
+    sharedLoad = null;
+    selectView("schedule");
+    const term = els.term.value;
+    await Promise.allSettled([loadRatings(), loadSeats(term)]);
+    if (state.view !== "schedule" || els.term.value !== term) return;
+    scheduleNote = "This link is for a term that is not available right now, so it was not opened. Your own saved classes have not changed.";
+    paint(term);
+    return;
+  }
   // A shared schedule contains only opaque class numbers. Resolve those
   // against the live course service before drawing it; ratings and today's
   // seat snapshot land alongside that work and never hold it up serially.
@@ -2131,6 +2187,7 @@ async function init() {
     const { note, failed, before } = await refreshSchedule(sharedPlan, term, { addMissing: true });
     sharedLoad = null;
     if (failed) {
+      unopened = { ids: sharedPlan, term };
       // Not loading is not a reason to lose either schedule. The student's own
       // stays, and so does the link, so a reload tries it again.
       if (!onScreen()) return;

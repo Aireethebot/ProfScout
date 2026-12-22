@@ -79,6 +79,11 @@ export function instructionModeOf(section) {
  * `enrolls`, while each parent requires one child from `enrolledBy`. Starting
  * from every section and repeatedly satisfying both rules handles a child that
  * belongs to two parents without guessing from component labels or times.
+ *
+ * Barrett leaves many courses unlinked. A lab of one of those is not the whole
+ * course, so only packages with the course's main component are kept, and
+ * `alsoOffers` names what the student may still have to add. Which lab goes
+ * with which lecture is unknown there, so none is picked for them.
  */
 export function expandCoursePackages(entry, term, linkedFor) {
   const sections = entry?.sections ?? [];
@@ -126,7 +131,21 @@ export function expandCoursePackages(entry, term, linkedFor) {
   }
 
   for (const number of byNumber.keys()) walk(new Set([number]));
-  return { packages: [...complete.values()], missing: [...missing].sort() };
+
+  const main = entry?.course?.component;
+  const has = (pkg, component) => pkg.sections.some((section) => section.component === component);
+  const offersMain = sections.some((section) => section.component === main);
+  const unlinked = sections.filter((section) => {
+    const row = links.get(String(section.classNumber));
+    return !row.enrolls.length && !row.enrolledBy.length;
+  });
+  const packages = [...complete.values()]
+    .filter((pkg) => !offersMain || has(pkg, main))
+    .map((pkg) => ({
+      ...pkg,
+      alsoOffers: [...new Set(unlinked.map((section) => section.component))].filter((component) => component && !has(pkg, component)),
+    }));
+  return { packages, missing: [...missing].sort() };
 }
 
 function knownAverage(values) {

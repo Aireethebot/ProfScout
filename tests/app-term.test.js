@@ -283,3 +283,24 @@ test("the term guard leaves results fetched for the term on screen alone", async
   assert.deepEqual(seatsOn(page, 3101), { text: "12/40", state: "open" });
   assert.match(page.el("#status").textContent, /Spring 2026/);
 });
+
+test("switching term on Schedule takes the old term's classes off before the search answers", async (t) => {
+  const values = new Map();
+  const before = globalThis.localStorage;
+  globalThis.localStorage = { getItem: (key) => values.get(key), setItem: (key, value) => values.set(key, value) };
+  t.after(() => { globalThis.localStorage = before; });
+  const slow = holdTerm(SPRING);
+  const page = await mountApp({ query: "CSE 2221", term: AUTUMN, fetch: serve({ slow }) });
+  await searched(page);
+  clickSection(page, 5477);
+  page.el("#detail-body .d-plan").click();
+  page.el("#view-schedule").click();
+  assert.equal(page.all(".plan-item").length, 1);
+
+  switchTerm(page, SPRING);
+  assert.equal(page.all(".plan-item").length, 0, "an Autumn class under Spring's name");
+  assert.equal(page.el("#status").textContent, "Searching...");
+  slow.release();
+  await settle(5);
+  assert.equal(page.el("#view-schedule").getAttribute("aria-pressed"), "true");
+});

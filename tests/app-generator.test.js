@@ -364,3 +364,29 @@ test("a pinned course can be unpinned from its own chip", async (t) => {
   page.el(".gen-unpin").click();
   assert.equal(page.el(".gen-unpin"), null);
 });
+
+test("a lecture whose lab is not linked says there is a lab to add", async (t) => {
+  const lab = taught(1150, ["friday"], "1:00 PM", "1:55 PM", ["Paolo Bucci"], { component: "Laboratory" });
+  const component = CSE.course.component;
+  CSE.sections.push(lab);
+  CSE.course.component = "Lecture";
+  t.after(() => { CSE.sections.pop(); CSE.course.component = component; });
+  t.after(serve());
+  const page = await mountApp();
+  await twoCourses(page);
+  fire(page.el(".gen-preferences"), "submit");
+  await until(() => page.el(".gen-result"), "the schedules");
+  assert.match(page.el(".gen-result").textContent, /CSE 2221 also has Laboratory sections/);
+  for (const card of page.all(".gen-result")) assert.doesNotMatch(card.textContent, /1150/);
+});
+
+test("text typed in the course box survives the schedules arriving", async (t) => {
+  t.after(serve());
+  const page = await mountApp();
+  await twoCourses(page);
+  assert.equal(page.el("#gen-course").value, "", "adding a course clears the box");
+  fire(page.el(".gen-preferences"), "submit");
+  page.el("#gen-course").value = "ENGL";
+  await until(() => page.el(".gen-result"), "the schedules");
+  assert.equal(page.el("#gen-course").value, "ENGL");
+});

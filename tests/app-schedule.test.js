@@ -390,3 +390,93 @@ test("a saved recitation with an unnamed TA shows the lecture's professor, once"
   for (const meeting of saved.items[0].section.meetings) meeting.instructors = [{ displayName: null, email: null, role: "TA" }];
   assert.match(await card(), /Paolo Bucci/);
 });
+
+test("a filter that hides labs does not choose one for the student", async (t) => {
+  t.after(serve());
+  const before = globalThis.localStorage;
+  globalThis.localStorage = memoryStorage();
+  t.after(() => { globalThis.localStorage = before; });
+  // Busy Tuesday 10 to 12:30 hides 1011 and 1012, leaving one of the three partners on screen.
+  const page = await mountApp({ url: `https://aireethebot.github.io/ProfScout/?term=${TERM}&q=CSE+2221&busy=Tu-600-750` });
+  await until(() => page.el('.section[data-class-number="1001"]'), "the lecture row");
+  assert.equal(page.el('.section[data-class-number="1011"]'), null, "the filter is on");
+  page.el('.section[data-class-number="1001"]').click();
+  page.el("#detail-body .d-plan").click();
+  const [item] = JSON.parse(globalThis.localStorage.getItem("finder.schedule.v1")).items;
+  assert.equal(item.choice, null);
+  assert.equal(item.choices.length, 3);
+});
+
+test("a save the browser refuses says so", async (t) => {
+  t.after(serve());
+  const before = globalThis.localStorage;
+  globalThis.localStorage = { getItem: () => null, setItem: () => { throw new Error("QuotaExceededError"); } };
+  t.after(() => { globalThis.localStorage = before; });
+  const page = await mountApp({ query: "CSE 2221", term: TERM });
+  await until(() => page.el('.section[data-class-number="1011"]'), "the section row");
+  page.el('.section[data-class-number="1011"]').click();
+  page.el("#detail-body .d-plan").click();
+  assert.match(page.el("#status").textContent, /could not store your schedule/);
+  page.el("#view-schedule").click();
+  await until(() => /could not store your schedule/.test(page.el("#status").textContent), "the same warning after the refresh");
+});
+
+test("a schedule whose lecture and lab links did not load does not claim they were checked", async (t) => {
+  t.after(stubFetch([
+    [/searchableTermsV2/, { data: { data: [{ strm: TERM, descr: "Autumn 2026" }] } }],
+    [/\/classes\/search/, { data: { totalItems: 1, totalPages: 1, courses: COURSES } }],
+    ["data/ratings.json", RATINGS], ["data/seats.json", SEATS_INDEX],
+    [`data/seats-${TERM}.json`, { ok: false, status: 500, json: async () => null }],
+  ]));
+  const before = globalThis.localStorage;
+  globalThis.localStorage = memoryStorage();
+  t.after(() => { globalThis.localStorage = before; });
+  const page = await mountApp({ url: `https://aireethebot.github.io/ProfScout/?term=${TERM}&plan=1011` });
+  await until(() => page.el(".plan-item"), "the shared schedule");
+  assert.match(page.el("#status").textContent, /could not be checked/);
+  assert.doesNotMatch(page.el(".plan-ok").textContent, /^No time conflicts\.$/);
+});
+
+test("a class saved in another tab joins this one instead of being erased", async (t) => {
+  const page = await withSaved(t, 1012);
+  const item = JSON.parse(globalThis.localStorage.getItem("finder.schedule.v1")).items[0];
+  const other = JSON.parse(JSON.stringify(item).replaceAll("1012", "1013"));
+  globalThis.localStorage.setItem("finder.schedule.v1", JSON.stringify({ version: 1, items: [item, other] }));
+  fire(page.window, "storage", { key: "finder.schedule.v1" });
+  assert.equal(page.el("#schedule-count").textContent, "2");
+  page.el("#view-schedule").click();
+  // 1013 also belongs to lecture 1002, which this course does not offer.
+  await until(() => /linked section 1002/.test(page.el("#status").textContent), "the refresh");
+  assert.match(globalThis.localStorage.getItem("finder.schedule.v1"), /1013/);
+
+  globalThis.localStorage.setItem("finder.schedule.v1", JSON.stringify({ version: 1, items: [other] }));
+  fire(page.window, "storage", { key: "finder.schedule.v1" });
+  assert.deepEqual(page.all(".plan-item").map((node) => node.dataset.classNumber), ["1013"]);
+  assert.match(page.location.search, /plan=1013(&|$)/, "a reload must not read the old address as a shared link");
+});
+
+test("a link for a term that is no longer listed opens nothing", async (t) => {
+  await withSaved(t, 1012);
+  const saved = globalThis.localStorage.getItem("finder.schedule.v1");
+  const page = await mountApp({ url: "https://aireethebot.github.io/ProfScout/?term=1258&plan=1011&view=schedule" });
+  await until(() => /term that is not available/.test(page.el("#status").textContent), "the note");
+  await settle(5);
+  assert.equal(globalThis.localStorage.getItem("finder.schedule.v1"), saved, "class numbers are reused, so 1011 is another class now");
+  assert.equal(page.el(".plan-restore"), null);
+  assert.deepEqual(page.all(".plan-item").map((node) => node.dataset.classNumber), ["1012"]);
+});
+
+test("a link that failed to load stays in the address after Schedule is tapped", async (t) => {
+  await withSaved(t, 1012);
+  t.after(stubFetch([
+    [/searchableTermsV2/, { data: { data: [{ strm: TERM, descr: "Autumn 2026" }] } }],
+    [/\/classes\/search/, () => ({ ok: false, status: 400, json: async () => null })],
+    ["data/ratings.json", RATINGS], ["data/seats.json", SEATS_INDEX], [`data/seats-${TERM}.json`, SEATS_TERMS[TERM]],
+  ]));
+  const page = await mountApp({ url: `https://aireethebot.github.io/ProfScout/?term=${TERM}&plan=1011` });
+  await until(() => /did not answer/.test(page.el("#status").textContent), "the outage note");
+  page.el("#view-schedule").click();
+  assert.match(page.location.search, /plan=1011/);
+  page.el(".plan-remove").click();
+  assert.doesNotMatch(page.location.search, /plan=1011/, "an edit makes the address the student's own again");
+});

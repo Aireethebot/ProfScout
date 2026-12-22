@@ -3,7 +3,7 @@
 
 import { datesOverlap, distinctMeetings, formatWhen, meetingDates, formatPlace, instructorsOf, sectionTimes } from "./format.js";
 import { toMinutes } from "./filters.js";
-import { seatsFor, unreachable } from "./seats.js";
+import { seatsFailed, seatsFor, unreachable } from "./seats.js";
 
 export const SCHEDULE_STORAGE_KEY = "finder.schedule.v1";
 const DAY_KEYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
@@ -90,9 +90,11 @@ export function parsePlan(raw) {
   return formatPlan(String(raw ?? "").split(",")).split(",").filter(Boolean);
 }
 
-export function loadSchedule(storage = globalThis.localStorage) {
+// Storage is read inside the try, not as a default argument: a browser that
+// blocks it throws on the property itself, which used to stop the whole page.
+export function loadSchedule(storage) {
   try {
-    const parsed = JSON.parse(storage?.getItem(SCHEDULE_STORAGE_KEY) ?? "null");
+    const parsed = JSON.parse((storage ?? globalThis.localStorage)?.getItem(SCHEDULE_STORAGE_KEY) ?? "null");
     if (parsed?.version !== 1 || !Array.isArray(parsed.items)) return [];
     return parsed.items.filter(validItem).slice(0, 100);
   } catch {
@@ -100,9 +102,10 @@ export function loadSchedule(storage = globalThis.localStorage) {
   }
 }
 
-export function saveSchedule(items, storage = globalThis.localStorage) {
+/** False when the browser refused, so the schedule lasts only for this visit. */
+export function saveSchedule(items, storage) {
   try {
-    storage?.setItem(SCHEDULE_STORAGE_KEY, JSON.stringify({ version: 1, items: items.filter(validItem) }));
+    (storage ?? globalThis.localStorage)?.setItem(SCHEDULE_STORAGE_KEY, JSON.stringify({ version: 1, items: items.filter(validItem) }));
     return true;
   } catch {
     return false;
@@ -255,7 +258,11 @@ export function renderSchedule(items, term, { calendar, onRemove, onClear, onSha
     alert.append(list);
     wrap.append(alert);
   } else {
-    wrap.append(el("p", "plan-ok", needsChoice.length ? "No time conflicts so far. Pick the sections above to be sure." : "No time conflicts."));
+    const ok = needsChoice.length ? "No time conflicts so far. Pick the sections above to be sure."
+      // The links between lectures and labs are in the seat file.
+      : seatsFailed(term) ? "No time conflicts between the sections shown."
+      : "No time conflicts.";
+    wrap.append(el("p", "plan-ok", ok));
   }
 
   wrap.append(calendar(scheduleEntries(current, term), term));
