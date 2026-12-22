@@ -62,7 +62,7 @@ export async function loadGrades(baseUrl = "data/grades.json") {
   if (loading) return loading;
 
   loading = (async () => {
-    const response = await fetch(baseUrl);
+    const response = await fetch(baseUrl, { signal: AbortSignal.timeout(20000) });
     // Only 404 means unpublished. A 500 is a server having a bad day and must
     // stay retryable, or one bad minute would turn the feature off for the tab.
     if (response.status === 404) {
@@ -270,7 +270,7 @@ export async function loadGradeCourse(course) {
   if (!path) return idx;
   if (!subjectLoads.has(subject)) {
     const request = (async () => {
-      const response = await fetch(`data/${path}`);
+      const response = await fetch(`data/${path}`, { signal: AbortSignal.timeout(20000) });
       if (!response.ok) throw new Error(`grades ${subject} ${response.status}`);
       const data = await response.json();
       if (data.subject !== subject || !data.instructors) throw new Error(`invalid grades ${subject}`);

@@ -7,7 +7,7 @@
 // before anyone sees them.
 
 import { instructorsOf } from "./format.js";
-import { instructorMatches, spaceCourseCode } from "./search-index.js";
+import { instructorMatches, normalizeSearch, spaceCourseCode } from "./search-index.js";
 
 const SUBJECT_RE = /^[A-Z]{2,8}$/;
 const NUMBER_RE = /^\d{3,4}(\.\d+)?[A-Z]*$/;
@@ -168,15 +168,67 @@ export function filterCourses(entries, rawQuery) {
   return { primary, related, reason: "ranked" };
 }
 
-/** A chosen professor means that person, including only their own sections. */
+const NAME_SUFFIX = /^(jr|sr|ii|iii|iv|v)$/;
+
+/** A name's words, the parts of its surname (two when hyphenated) and its middle initials. */
+function nameParts(name) {
+  const parts = String(name ?? "").trim().split(/\s+/).map(normalizeSearch).filter(Boolean);
+  while (parts.length > 1 && NAME_SUFFIX.test(parts.at(-1))) parts.pop();
+  return {
+    words: parts.flatMap((part) => part.split(" ")),
+    surname: parts.at(-1)?.split(" ") ?? [],
+    // Ohio State repeats some first names: "Michael Michael Wade".
+    middles: parts.slice(1, -1).filter((part) => part !== parts[0]).map((part) => part[0]),
+  };
+}
+
+/** Every chosen word, as often as it was chosen, with the same surname. Chen Chen is not every Chen. */
+function sameSurnameAndWords(listed, chosen) {
+  const words = [...listed.words];
+  return listed.surname.includes(chosen.words.at(-1)) && chosen.words.every((word) => {
+    const at = words.indexOf(word);
+    if (at >= 0) words.splice(at, 1);
+    return at >= 0;
+  });
+}
+
+/** "Lin Lin" says too little to match on loosely: it is every Lin. */
+const sameWord = (words) => new Set(words).size === 1;
+
+/** Tae Hoon Kim is not Tae Eun Kim. A missing middle name rules nothing out. */
+function middlesClash(a, b) {
+  return a.middles.length > 0 && b.middles.length > 0 && !a.middles.some((initial) => b.middles.includes(initial));
+}
+
+/**
+ * A chosen professor means that person, including only their own sections.
+ * The closest kind of match that finds anyone wins, so a namesake never joins
+ * someone who is listed by exactly the chosen name.
+ */
 export function filterInstructorCourses(entries, name, samePerson = () => false) {
   const merged = mergeCourses(entries);
   const taughtBy = (matches) => merged.map((entry) => ({ ...entry,
-    sections: entry.sections.filter((section) => instructorsOf(section).some((person) => matches(person.name))),
+    sections: entry.sections.filter((section) => instructorsOf(section).some(matches)),
   })).filter((entry) => entry.sections.length > 0);
-  let primary = taughtBy((listed) => instructorMatches(listed, name));
-  // RateMyProfessors says Satya, Ohio State says Satyanarayana.
-  if (!primary.length) primary = taughtBy((listed) => samePerson(listed, name));
+
+  const chosen = nameParts(name);
+  const isExact = (person) => normalizeSearch(person.name) === normalizeSearch(name);
+  // The same person can be listed under a second spelling, with one address.
+  const emails = new Set(merged.flatMap((entry) => entry.sections.flatMap(instructorsOf))
+    .filter((person) => person.email && isExact(person)).map((person) => person.email));
+  const kinds = [
+    (person) => isExact(person) || emails.has(person.email),
+    (person) => sameSurnameAndWords(nameParts(person.name), chosen),
+    // RateMyProfessors says Satya, Ohio State says Satyanarayana.
+    (person) => samePerson(person.name, name) && !middlesClash(nameParts(person.name), chosen),
+    // Surname first, or a surname added since: "Miller Seth", "Molly Rampe Thomas".
+    (person) => instructorMatches(person.name, name) && !sameWord(chosen.words),
+  ];
+  let primary = [];
+  for (const matches of kinds) {
+    primary = taughtBy(matches);
+    if (primary.length) break;
+  }
   return { primary, related: [], reason: "instructor" };
 }
 

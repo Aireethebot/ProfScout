@@ -3,13 +3,18 @@
 // Local, deterministic search ranking. Every query word must match; a shared
 // first name never makes a different professor a result.
 export const normalizeSearch = (value) => String(value ?? '').normalize('NFKD')
-  .replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  .replace(/\p{M}/gu, '').replace(/['‘’`]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 /** "cse2221" and "CSE 2221!" as "CSE 2221". Only a course code is touched. */
 export function spaceCourseCode(raw) {
   return String(raw ?? '')
     .replace(/(^|\s)([A-Za-z]{2,8})(\d{3,4}(?:\.\d+)?[A-Za-z]*)(?=$|[\s!?,;:.])/g, '$1$2 $3')
     .replace(/(\d[A-Za-z]*)[!?,;:.]+(?=\s|$)/g, '$1');
+}
+
+/** The words of a name as "obrien" and as "o brien", since people type both. */
+function nameWords(name) {
+  return [...new Set([...normalizeSearch(name).split(' '), ...normalizeSearch(String(name ?? '').replace(/['‘’`]/g, ' ')).split(' ')])];
 }
 
 function closeWord(a, b) {
@@ -45,7 +50,7 @@ function closeWord(a, b) {
 export function indexChoices(choices) {
   return choices.map((choice) => {
     const name = normalizeSearch(choice.label);
-    return { choice, name, nameWords: name.split(' ').length, flat: name.replaceAll(' ', ''), words: `${name} ${normalizeSearch(choice.extra)}`.split(' ') };
+    return { choice, name, nameWords: name.split(' ').length, flat: name.replaceAll(' ', ''), words: [...`${name} ${normalizeSearch(choice.extra)}`.split(' '), ...(/['‘’`]/.test(choice.label) ? nameWords(choice.label) : [])] };
   });
 }
 
@@ -122,7 +127,7 @@ export function namesIt(query, hit) {
 }
 
 export function instructorMatches(name, query) {
-  const words = normalizeSearch(name).split(' ');
+  const words = nameWords(name);
   const tokens = normalizeSearch(query).split(' ').filter(Boolean);
   return tokens.length > 0 && tokens.every((token) => words.includes(token));
 }

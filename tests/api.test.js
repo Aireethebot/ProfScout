@@ -310,3 +310,24 @@ test("after Autumn finals, the default term is next Spring", () => {
   assert.equal(termCodeFor(new Date(2026, 11, 20, 12)), "1272");
   assert.equal(termCodeFor(new Date(2026, 11, 10, 12)), "1268");
 });
+
+test("an answer that stalls after its headers still times out", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  globalThis.fetch = async (_url, { signal }) => ({
+    ok: true,
+    status: 200,
+    json: () => new Promise((_resolve, reject) => {
+      signal.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "AbortError" })));
+    }),
+  });
+  const search = assert.rejects(searchClasses({ q: "CSE 2221", term: "1268" }), /too long to answer/);
+  await Promise.resolve();
+  await new Promise((resolve) => { setImmediate(resolve); });
+  t.mock.timers.tick(60000);
+  await search;
+});
+
+test("an empty data field is a fault, not a search that found nothing", async () => {
+  capture({ data: null });
+  await assert.rejects(searchClasses({ q: "CSE 2221", term: "1268" }), ApiError);
+});

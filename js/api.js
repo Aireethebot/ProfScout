@@ -34,36 +34,40 @@ async function getJson(path, params) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
-  let response;
-  try {
-    response = await fetch(url, {
-      headers: { Accept: "application/json" },
-      signal: controller.signal,
-    });
-  } catch (cause) {
-    if (cause?.name === "AbortError") {
-      throw new ApiError("Ohio State's course service is taking too long to answer. Try again.", { cause });
-    }
-    throw new ApiError("Could not reach Ohio State's course service. Check your connection and try again.", { cause });
-  } finally {
-    clearTimeout(timer);
-  }
-
-  if (!response.ok) {
-    throw new ApiError(
-      `Ohio State's course service returned an error (${response.status}). Try again in a moment.`,
-      { status: response.status }
-    );
-  }
+  const tooSlow = (cause) => new ApiError("Ohio State's course service is taking too long to answer. Try again.", { cause });
 
   let body;
   try {
-    body = await response.json();
-  } catch (cause) {
-    throw new ApiError("Ohio State's course service sent a response we could not read.", { cause });
+    let response;
+    try {
+      response = await fetch(url, {
+        headers: { Accept: "application/json" },
+        signal: controller.signal,
+      });
+    } catch (cause) {
+      if (cause?.name === "AbortError") throw tooSlow(cause);
+      throw new ApiError("Could not reach Ohio State's course service. Check your connection and try again.", { cause });
+    }
+
+    if (!response.ok) {
+      throw new ApiError(
+        `Ohio State's course service returned an error (${response.status}). Try again in a moment.`,
+        { status: response.status }
+      );
+    }
+
+    try {
+      body = await response.json();
+    } catch (cause) {
+      if (cause?.name === "AbortError") throw tooSlow(cause);
+      throw new ApiError("Ohio State's course service sent a response we could not read.", { cause });
+    }
+  } finally {
+    // After the body, not the headers: an answer can stall halfway.
+    clearTimeout(timer);
   }
 
-  if (!body || typeof body !== "object" || !("data" in body)) {
+  if (body?.data == null) {
     throw new ApiError("Ohio State's course service sent an unexpected response.");
   }
   return body.data;

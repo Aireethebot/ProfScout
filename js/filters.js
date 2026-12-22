@@ -4,7 +4,7 @@
 // Client-side filtering over results already fetched. No filter triggers a
 // network request, so dragging a time slider does not hammer OSU.
 
-import { dayCodes, instructorsOf, isOnlineMeeting, sectionFlags } from "./format.js";
+import { dayCodes, instructorsOf, isFillerTime, isOnlineMeeting, sectionFlags } from "./format.js";
 import { ratingFor, ratingsFailed } from "./ratings.js";
 import { seatsFor, unreachable } from "./seats.js";
 
@@ -140,7 +140,7 @@ function keepSection(section, filters) {
   // is not the section's span.
   for (const meeting of section.meetings ?? []) {
     const start = toMinutes(meeting.startTime);
-    if (start == null) continue;
+    if (start == null || isFillerTime(meeting)) continue;
     const end = toMinutes(meeting.endTime) ?? start;
     if (filters.from && start < Number(filters.from)) return false;
     if (filters.to && end > Number(filters.to)) return false;

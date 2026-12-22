@@ -4,7 +4,7 @@
 // Ordering results that are already on screen. No DOM, no fetch, so the same
 // aggregate orders courses, instructor blocks and the sections inside them.
 
-import { instructorsOf } from "./format.js";
+import { instructorsOf, isFillerTime } from "./format.js";
 import { toMinutes } from "./filters.js";
 import { ratingFor } from "./ratings.js";
 import { gradesFor } from "./grades.js";
@@ -93,7 +93,7 @@ function earliestStart(sections) {
   for (const section of sections) {
     for (const meeting of section.meetings ?? []) {
       const start = toMinutes(meeting.startTime);
-      if (start != null && (best == null || start < best)) best = start;
+      if (start != null && !isFillerTime(meeting) && (best == null || start < best)) best = start;
     }
   }
   return best;

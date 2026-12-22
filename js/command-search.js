@@ -25,6 +25,8 @@ export function initCommandSearch() {
   // Each person's search fields, kept in step with `people` one entry at a time.
   const peopleIndex = new Map();
   let peopleVersion = 0;
+  // A suggestion file did not load, so "no matches" would claim too much.
+  let incomplete = false;
   let catalog = null, prepared = null, preparing = false, active = -1, current = [], generation = 0, timer = 0;
   let returnFocus = launch, closing = false, navigated = false;
 
@@ -73,10 +75,8 @@ export function initCommandSearch() {
       loadInstructorAssignments().catch(() => null),
     ]).then((results) => {
       preparing = false;
-      if (results.some((r) => r.status === 'rejected')) {
-        prepared = null;
-        feedback.textContent = 'Some suggestions are unavailable. You can still search.';
-      } else feedback.textContent = '';
+      incomplete = results.some((r) => r.status === 'rejected');
+      if (incomplete) prepared = null;
       // Build the search index now, while nobody is typing, not on the first key.
       indexed();
       if (dialog.open) render();
@@ -167,7 +167,9 @@ export function initCommandSearch() {
       node.addEventListener('pointermove', () => { navigated = true; setActive(i); });
       options.append(node);
     }
-    if (!current.length) {
+    if (incomplete && !preparing) {
+      feedback.textContent = 'Some suggestions are unavailable. You can still search.';
+    } else if (!current.length) {
       feedback.textContent = preparing ? 'Loading suggestions…' : 'No close matches. Enter to search the live catalog.';
     } else feedback.textContent = q ? `${current.length} ${current.length === 1 ? 'suggestion' : 'suggestions'}` : 'Try a course, a name, or a subject';
     input.setAttribute('aria-expanded', 'true');
@@ -218,7 +220,7 @@ export function initCommandSearch() {
   dialog.addEventListener('cancel', (event) => { event.preventDefault(); close(); });
   dialog.addEventListener('close', () => {
     ++generation; clearTimeout(timer); input.setAttribute('aria-expanded', 'false');
-    returnFocus?.focus();
+    returnFocus?.focus({ preventScroll: true });
   });
   document.addEventListener('keydown', (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); dialog.open ? close() : open(); }
@@ -248,6 +250,8 @@ export function initCommandSearch() {
     if (active >= 0 && current[active]) { event.preventDefault(); choose(current[active]); }
   });
   form.addEventListener('submit', () => {
+    // The search is about to replace the row or button it was opened from.
+    returnFocus = document.querySelector('#results');
     label.textContent = input.value.trim() || 'Search courses & professors'; close();
   });
   term.addEventListener('change', () => { if (dialog.open) render(); });
@@ -257,6 +261,12 @@ export function initCommandSearch() {
   document.querySelector('#filter-close').addEventListener('click', () => {
     if (document.querySelector('.app').dataset.rail === 'open') document.querySelector('#rail-toggle').click();
     document.querySelector('#rail-toggle').focus();
+  });
+  // Tabbing past the last filter would land on something the panel covers.
+  document.querySelector('#rail').addEventListener('focusout', (event) => {
+    const next = event.relatedTarget;
+    if (!next || document.querySelector('.app').dataset.rail !== 'open') return;
+    if (!next.closest('#rail, #rail-toggle')) document.querySelector('#rail-toggle').click();
   });
   document.querySelector('#rail-toggle').addEventListener('click', () => {
     setTimeout(() => {

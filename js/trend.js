@@ -37,7 +37,7 @@ export async function loadTrend(term, dir = "data/") {
 
   let pending = loading.get(key);
   if (!pending) {
-    pending = fetch(`${dir}trend-${key}.json`)
+    pending = fetch(`${dir}trend-${key}.json`, { signal: AbortSignal.timeout(8000) })
       .then((response) => (response.ok ? response.json() : null))
       .then((data) => loaded.set(key, normalise(data)))
       .catch(() => {})

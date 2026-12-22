@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { parseQuery, mergeCourses, rankCourses, filterCourses, isIndividualStudy } from "../js/rank.js";
+import { parseQuery, mergeCourses, rankCourses, filterCourses, filterInstructorCourses, isIndividualStudy } from "../js/rank.js";
 import { entry, section, taught } from "./fixtures.js";
 
 // A small corpus with the shape that caused the noise problem: one course
@@ -315,4 +315,33 @@ test("regression #17: no section disappears between ranking and filtering", () =
   const { primary, related } = filterCourses(corpus(), "CSE");
   const count = (list) => list.reduce((n, e) => n + e.sections.length, 0);
   assert.equal(count(primary) + count(related), count(ranked));
+});
+
+/** Who is left when `chosen` is picked and all of `listed` teach one section each. */
+function picked(chosen, listed, samePerson) {
+  const course = entry("CSE", "2221", "Software 1", listed.map((name, i) => taught(9001 + i, ["monday"], "9:00 AM", "9:55 AM", [name])));
+  return filterInstructorCourses([course], chosen, samePerson).primary
+    .flatMap((found) => found.sections.map((item) => listed[item.classNumber - 9001]));
+}
+
+test("a chosen professor leaves out everyone who only shares their words", () => {
+  assert.deepEqual(picked("Chen Chen", ["Chen Chen", "Qi Chen", "Chen Li"]), ["Chen Chen"]);
+  assert.deepEqual(picked("Monica Lee", ["Monica Lee Robinson", "Monica Lee"]), ["Monica Lee"]);
+  assert.deepEqual(picked("Yang Liu", ["Morgan Yih-Yang Liu", "Yang Liu"]), ["Yang Liu"]);
+  assert.deepEqual(picked("Lin Lin", ["Yikai Lin", "Eden Lin"]), []);
+});
+
+test("a chosen professor is still found under a fuller, hyphenated, reversed or later name", () => {
+  assert.deepEqual(picked("Diana Kline", ["Diana Ikenberry Kline", "Adam Kline"]), ["Diana Ikenberry Kline"]);
+  assert.deepEqual(picked("Holly Estes", ["Holly Estes-Doetsch"]), ["Holly Estes-Doetsch"]);
+  assert.deepEqual(picked("Miller Seth", ["Seth Adam Miller"]), ["Seth Adam Miller"]);
+  assert.deepEqual(picked("Molly A. Rampe", ["Molly A. Rampe Thomas"]), ["Molly A. Rampe Thomas"]);
+});
+
+test("different middle names are different people, and a repeated first name is not one", () => {
+  const always = () => true;
+  assert.deepEqual(picked("Tae Hoon Kim", ["Tae Eun Kim"], always), []);
+  assert.deepEqual(picked("James L. Moore III", ["James Dryden Moore"], always), []);
+  assert.deepEqual(picked("Mike J. Wade", ["Michael Michael Wade"], always), ["Michael Michael Wade"]);
+  assert.deepEqual(picked("Hesham El-Gamal", ["Hesham M. Elgamal"], always), ["Hesham M. Elgamal"]);
 });

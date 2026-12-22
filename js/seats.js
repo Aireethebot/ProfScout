@@ -32,7 +32,7 @@ const failedTerms = new Set();
 const links = new Map();
 
 async function getJson(url) {
-  const response = await fetch(url);
+  const response = await fetch(url, { signal: AbortSignal.timeout(20000) });
   if (!response.ok) throw new Error(`seats ${response.status}`);
   return response.json();
 }
@@ -349,6 +349,22 @@ export function openSeats(classNumber, term) {
     least = Math.min(least, ways.reduce((sum, way) => sum + Math.max(0, way.limit - way.enrolled), 0));
   }
   return least;
+}
+
+/**
+ * The seats a student can take across several sections, or null when none are
+ * known. A lab that enrolls you into a lecture in the same list is that
+ * lecture's seat, not another one.
+ */
+export function openSeatsAcross(sections, term) {
+  const free = new Map(sections.map((section) => [String(section.classNumber), openSeats(section.classNumber, term)]));
+  let total = null;
+  for (const [number, seats] of free) {
+    if (seats == null) continue;
+    if (linkedTo(number, term)?.enrolls.some((parent) => free.get(parent) != null)) continue;
+    total = (total ?? 0) + seats;
+  }
+  return total;
 }
 
 /**

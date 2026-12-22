@@ -311,3 +311,14 @@ test("favorites are the best rated people teaching that term", async () => {
   assert.deepEqual(mod.topRated({ minRatings: 1, ids: mod.favoritesFor(1272) }), [everyone[1], everyone[3]]);
   assert.equal(mod.favoritesFor("1268"), null);
 });
+
+test("a full name with its middle name picks out one of two namesakes", async () => {
+  const mod = await import("../js/ratings.js?middle");
+  const professors = [["Tae Eun", "Kim", 1], ["Tae Hoon", "Kim", 2]].map(([firstName, lastName, legacyId]) => (
+    { firstName, lastName, legacyId, department: "Mathematics", avgRating: 3.9, avgDifficulty: 3, numRatings: 72, wouldTakeAgainPercent: 80 }));
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({ professors }) });
+  await mod.loadRatings();
+  assert.equal(mod.ratingFor("Tae Eun Kim")?.legacyId, 1);
+  assert.equal(mod.ratingFor("Tae Kim"), null, "either of them");
+  assert.equal(mod.ratingFor("Tae Min Kim"), null, "neither of them");
+});

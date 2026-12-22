@@ -217,3 +217,18 @@ test("a lecture has no more open seats than its recitations can take", async () 
   assert.equal(mod.openSeats(4, "1272"), 59);
   assert.equal(mod.openSeats(9, "1272"), null);
 });
+
+test("seats across a lecture and its own labs are counted once", async () => {
+  const { stubFetch } = await import("./helpers.js");
+  const mod = await import("../js/seats.js?across");
+  const restore = stubFetch({
+    "seats.json": { terms: [{ term: "1272", file: "s.json", sections: 4 }] },
+    "s.json": { sections: { 1: [7, 8, 0], 2: [7, 8, 0], 3: [6, 8, 0], 4: [6, 8, 0], 6: [0, 5, 0] }, groups: [[1, 2], [3, 4], [5, 6]] },
+  });
+  try { await mod.loadSeats("1272", "seats.json"); } finally { restore(); }
+  const across = (...numbers) => mod.openSeatsAcross(numbers.map((classNumber) => ({ classNumber })), "1272");
+  assert.equal(across(1, 2, 3, 4), 3);
+  assert.equal(across(2, 4), 3, "labs alone still count");
+  assert.equal(across(5, 6), 5, "a lab whose lecture has no published count still counts");
+  assert.equal(across(5), null);
+});

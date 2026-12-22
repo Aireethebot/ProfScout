@@ -1112,6 +1112,7 @@ body {
 .plan-open span { color: var(--mute); font-size: 0.8rem; overflow-wrap: anywhere; }
 .plan-open .plan-times { display: grid; gap: 0.15rem; }
 .plan-open .plan-seats { color: var(--open); font-family: var(--data); }
+.plan-open .plan-seats.is-full { color: var(--scarlet); }
 .plan-remove { color: var(--scarlet); border-color: var(--rule); }
 
 @media (max-width: 46rem) {

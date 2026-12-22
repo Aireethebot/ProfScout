@@ -81,3 +81,12 @@ test('a professor is not opened for matching only their department', () => {
   assert.equal(namesIt('comp sci', li), false);
   assert.equal(namesIt('na l', li), true);
 });
+
+test("a name with an apostrophe is found with it, without it and with a space", async () => {
+  const { instructorMatches, searchScore } = await import("../js/search-index.js");
+  for (const typed of ["O'Brien", "O’Brien", "obrien", "o brien"]) {
+    assert.equal(instructorMatches("Ed O'Brien", typed), true, typed);
+    assert.ok(searchScore(typed, "Ed O'Brien") > 0, typed);
+  }
+  assert.equal(instructorMatches("Brienne Olsen", "obrien"), false);
+});

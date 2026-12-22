@@ -532,3 +532,17 @@ test("seatAge reads a snapshot dated ahead of today as today, and nothing as nul
   assert.equal(seatAge(null, today), null);
   assert.equal(seatAge("Nov 14", today), null);
 });
+
+test("a twelve o'clock time with no days is filler, not a class time", async () => {
+  const { formatWhen: when } = await import("../js/format.js");
+  const { sortEntries } = await import("../js/sort.js");
+  const { applyFilters } = await import("../js/filters.js");
+  const { entry, section } = await import("./fixtures.js");
+  const filler = { startTime: "12:00 am", endTime: "12:00 pm" };
+  assert.equal(when(filler), "Time to be announced");
+  const arranged = entry("ISE", "7193", "Studies", [section(1, { meetings: [filler] })]);
+  const early = entry("CSE", "2221", "Software", [section(2, { meetings: [{ ...filler, startTime: "8:00 am", monday: true }] })]);
+  assert.equal(sortEntries([arranged, early], "start", "1268")[0], early, "midnight is not the earliest class");
+  const none = { days: [], avoid: [], busy: [], from: "780", to: "", rating: "", term: "1268" };
+  assert.equal(applyFilters([arranged], none).entries.length, 1, "a start-time filter has nothing to judge");
+});

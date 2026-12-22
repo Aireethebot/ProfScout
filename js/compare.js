@@ -7,7 +7,7 @@
 
 import { ratingFor } from "./ratings.js";
 import { gradesFor } from "./grades.js";
-import { openSeats } from "./seats.js";
+import { openSeatsAcross } from "./seats.js";
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -24,14 +24,6 @@ export function compareRows(groups, course, term) {
     const person = group.people.length === 1 ? group.people[0] : null;
     const rating = person ? ratingFor(person) : null;
     const grade = person ? gradesFor(person, course) : null;
-    let open = 0;
-    let known = false;
-    for (const section of group.sections) {
-      const free = openSeats(section.classNumber, term);
-      if (free == null) continue;
-      known = true;
-      open += free;
-    }
     return {
       name: group.key,
       firstClass: String(group.sections[0]?.classNumber ?? ""),
@@ -43,7 +35,7 @@ export function compareRows(groups, course, term) {
       again: rating && rating.wouldTakeAgainPercent != null && rating.wouldTakeAgainPercent >= 0
         ? Math.round(rating.wouldTakeAgainPercent) : null,
       sections: group.sections.length,
-      open: known ? open : null,
+      open: openSeatsAcross(group.sections, term),
     };
   });
 }

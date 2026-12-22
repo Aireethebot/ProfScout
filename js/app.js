@@ -9,7 +9,7 @@ import { filterCourses, filterInstructorCourses } from "./rank.js";
 import { initCommandSearch } from "./command-search.js";
 import { renderResults } from "./render.js";
 import { loadRatings, loadRatingCourses, loadFavorites, favoritesFor, favoritesSettled, topRated, ratedCount, ratingFor, ratingsFailed, samePerson, surnameKey } from "./ratings.js";
-import { loadGrades, loadGradeCourse, gradesFailed } from "./grades.js";
+import { gradeLoadState, loadGrades, loadGradeCourse, gradesFailed } from "./grades.js";
 import { linkedTo, loadSeats as loadSeatCounts, seatsFor, seatsTerm, seatsUpdated, seatsSectionCount, seatsFailed, withSeatInstructors } from "./seats.js";
 import { loadInstructorAssignments, recoveredCoursesFor } from "./instructors.js";
 import { loadTrend } from "./trend.js";
@@ -381,6 +381,7 @@ function selectView(next) {
     button.classList.toggle("is-on", name === state.view);
     button.setAttribute("aria-pressed", String(name === state.view));
   }
+  document.querySelector(".quick-full").hidden = standsAlone();
 }
 
 /** The saved schedule and the planner need no search behind them. */
@@ -531,16 +532,23 @@ function dropAside(term) {
 
 const planIds = (term) => formatPlan(shareIds(schedule, term).sort());
 
+/** Redrawing the pane replaces Save, which would drop a keyboard user off the page. */
+function keepingSaveFocus(redraw) {
+  const had = document.activeElement?.classList?.contains("d-plan");
+  redraw();
+  if (had) (els.detailBody.querySelector(".d-plan") ?? els.results).focus({ preventScroll: true });
+}
+
 function toggleSchedule(found, term) {
   const number = found.section.classNumber;
   const saved = savedWith(schedule, term, number);
   if (saved) schedule = removeScheduleItem(schedule, term, saved.section.classNumber);
   else schedule = mergeScheduleItem(schedule, scheduleItem(found, term));
   storeSchedule();
-  if (state.view === "schedule") paintSchedule(term);
+  if (state.view === "schedule") keepingSaveFocus(() => paintSchedule(term));
   else {
     const row = els.results.querySelector(`[data-class-number="${number}"]`);
-    if (row) applySelection(row);
+    if (row) keepingSaveFocus(() => applySelection(row));
     if (scheduleNote) setStatus(scheduleNote, "error");
     scheduleNote = "";
   }
@@ -1235,7 +1243,7 @@ function applySelection(row, { quiet = false } = {}) {
     const opened = row.dataset.classNumber;
     Promise.all([detailFiles, loadGradeCourse(found.course).catch((error) => console.warn("grade history unavailable", error))]).then(() => {
       if (openedVersion === detailVersion && opened === els.results.querySelector(".is-selected")?.dataset.classNumber) {
-        els.detailBody.replaceChildren(draw());
+        keepingSaveFocus(() => els.detailBody.replaceChildren(draw()));
       }
     });
   }
@@ -1547,14 +1555,18 @@ async function runSearch(search) {
       if (requestId !== latestRequest) return;
     }
     if (requestId !== latestRequest) return;
+    let lookups = extra.length;
+    let lost = extra.reduce((n, result) => n + (result.status === "fulfilled" ? result.value.pagesFailed : 1), 0);
     const additions = extra.flatMap((result) => result.status === "fulfilled" ? result.value.courses : []);
     const roster = withSeatInstructors([...courses, ...additions], term);
     let filtered = selectedPerson ? filterInstructorCourses(roster, selectedPerson, samePerson) : filterCourses(roster, q);
     if (selectedPerson && !filtered.primary.length) {
       // Ohio State matches the full name it holds, so a short first name finds
       // nobody. The surname finds everyone who could be them.
-      const wider = await searchAllPages({ q: surnameKey(selectedPerson), term }).catch(() => null);
+      const wider = await searchAllPages({ q: surnameKey(selectedPerson), term, genCategory: gen }).catch(() => null);
       if (requestId !== latestRequest) return;
+      lookups += 1;
+      lost += wider ? wider.pagesFailed : 1;
       if (wider) filtered = filterInstructorCourses(withSeatInstructors(wider.courses, term), selectedPerson, samePerson);
     }
     // Every subject in the results, or a requirement spanning thirty of them
@@ -1571,7 +1583,8 @@ async function runSearch(search) {
     await loadAll(subjects);
     if (requestId !== latestRequest) return;
     if (requestId !== latestRequest) return;
-    lastResult = { ...filtered, totalItems, pagesFetched, pagesFailed, term, instructor: selectedPerson, requestId };
+    lastResult = { ...filtered, totalItems, term, instructor: selectedPerson, requestId,
+      pagesFetched: pagesFetched + lookups, pagesFailed: pagesFailed + lost };
     paint(term);
     if (later.length) {
       loadAll(later).then(() => {
@@ -1612,8 +1625,9 @@ function showSortNote(entries, sort, term) {
   const n = state.view === "list" ? unknownSections(entries, sort, term) : 0;
   // Not "at the end": an unplaceable section sits at the end of its own block,
   // and that block is placed by whatever its other sections score.
+  const lost = sort === "gpa" && entries.some((entry) => gradeLoadState(entry.course) === "failed");
   els.sortNote.textContent = n
-    ? `${n} section${n === 1 ? "" : "s"} the sort could not place: ${SORT_UNKNOWN[sort]}.`
+    ? `${n} section${n === 1 ? "" : "s"} the sort could not place: ${lost ? "some grade records did not load, so search again to retry" : SORT_UNKNOWN[sort]}.`
     : "";
   els.sortNote.hidden = !n;
 }
@@ -1679,14 +1693,31 @@ function hiddenNote(text, offer, extra = "") {
   els.results.append(note);
 }
 
+/**
+ * The search loads grades for the courses it lists. The related ones can span
+ * many more subjects, so theirs wait until the student opens them.
+ */
+async function loadRelatedGrades(pile, related, term) {
+  const subjects = [...new Set(related.map((entry) => entry.course.subject))]
+    .filter((subject) => gradeLoadState({ subject }) === "loading");
+  if (!subjects.length) return;
+  for (let i = 0; i < subjects.length && pile.isConnected; i += 8) {
+    await Promise.allSettled(subjects.slice(i, i + 8).map((subject) => loadGradeCourse({ subject })));
+  }
+  // Redrawn, filtered away, folded up again or left behind by a new search.
+  if (!pile.isConnected || !pile.open) return;
+  const focused = document.activeElement === pile.querySelector("summary");
+  paint(term, { showRelated: true });
+  if (focused) els.results.querySelector(".related summary")?.focus({ preventScroll: true });
+}
+
 /** Re-render from the last search. Filters never refetch. */
-function paint(term = els.term.value) {
+function paint(term = els.term.value, { showRelated = false } = {}) {
   markSources(term);
   // The one-tap chip above the results mirrors "Hide full sections" in Filters.
   const quick = document.querySelector("#quick-full");
   quick.checked = els.filters.hideFull.checked;
   quick.disabled = els.filters.hideFull.disabled;
-  document.querySelector(".quick-full").hidden = state.view === "schedule" || state.view === "generator";
   els.scheduleCount.textContent = String(scheduleIds(schedule, term).length);
   if (state.view === "schedule") { paintSchedule(term); return; }
   if (state.view === "generator") { paintGenerator(term); return; }
@@ -1757,8 +1788,10 @@ function paint(term = els.term.value) {
   } else {
     // A related course stays folded away until it is asked for, so a link into
     // one has to ask for it here rather than after the render.
-    const openRelated = Boolean(wanted) && hasSection(related, wanted);
+    const openRelated = showRelated || (Boolean(wanted) && hasSection(related, wanted));
     renderResults(els.results, { primary, related, openRelated, openClass: wanted || kept }, term, sort);
+    const pile = els.results.querySelector(".related");
+    pile?.addEventListener("toggle", () => { if (pile.open) loadRelatedGrades(pile, related, term); });
   }
   resetDetail();
   els.app.dataset.view = "results";
@@ -2138,6 +2171,7 @@ async function init() {
     }
   }
 
+  if (!terms.length) terms = await savedTerms();
   if (!terms.length) {
     termsError = "Ohio State is not listing any searchable terms right now.";
     setStatus(termsError, "error");

@@ -110,3 +110,12 @@ test("a link to a requirement that no longer exists says so", async (t) => {
   assert.equal(page.el("#p-gen").value, "");
   assert.equal(page.location.search.includes("gen="), false, "the dead value stayed in the URL to be reshared");
 });
+
+test("a professor picked under a requirement is looked up within it", async (t) => {
+  const asked = rig(t);
+  const page = await mountApp({ url: `${linkTo(SUSTAINABILITY)}&q=Paolo+Bucci&person=Paolo+Bucci&term=1268` });
+  await ready(page);
+  await until(() => /listed under/.test(page.el("#status").textContent), "the empty answer");
+  assert.ok(asked.length >= 2, "the wider search by surname ran");
+  for (const url of asked) assert.equal(url.searchParams.get("gen-categories"), SUSTAINABILITY);
+});

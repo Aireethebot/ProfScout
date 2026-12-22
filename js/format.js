@@ -19,8 +19,13 @@ export function dayCodes(days) {
   return DAY_KEYS.map((key, i) => (days.includes(key) ? DAY_LABELS[i] : null)).filter(Boolean).join("");
 }
 
+/** Ohio State gives arranged classes no days and a filler time, like 12:00 pm to 12:00 pm. */
+export function isFillerTime(meeting) {
+  return /^12:00/.test(meeting?.startTime ?? "") && !DAY_KEYS.some((key) => meeting[key]);
+}
+
 export function formatTime(meeting) {
-  if (!meeting?.startTime) return "";
+  if (!meeting?.startTime || isFillerTime(meeting)) return "";
   const start = meeting.startTime.replace(/\s?([ap])m/i, "$1").toLowerCase();
   const end = meeting.endTime?.replace(/\s?([ap])m/i, "$1").toLowerCase();
   return end ? `${start}–${end}` : start;

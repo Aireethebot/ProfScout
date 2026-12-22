@@ -293,10 +293,11 @@ export function renderSchedule(items, term, { calendar, onRemove, onClear, onSha
     if (people) summary.append(el("span", null, people));
     const seats = seatsFor(item.section.classNumber, term);
     if (seats) {
-      const status = unreachable(item.section.classNumber, term) || seats.full
+      const full = unreachable(item.section.classNumber, term) || seats.full;
+      const status = full
         ? `Full · ${seats.enrolled}/${seats.limit}`
         : `${seats.limit - seats.enrolled} seat${seats.limit - seats.enrolled === 1 ? "" : "s"} left`;
-      summary.append(el("span", "plan-seats", status));
+      summary.append(el("span", full ? "plan-seats is-full" : "plan-seats", status));
     }
     row.append(summary);
     const remove = el("button", "plan-remove", "Remove");

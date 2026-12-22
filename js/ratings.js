@@ -48,6 +48,8 @@ function joinedName(full) {
   return String(full ?? "").toLowerCase().replace(/[^\p{L}]/gu, "");
 }
 
+const nameWords = (full) => String(full ?? "").trim().split(/\s+/).length;
+
 function firstName(full) {
   return nameKey(full).split(" ")[0] ?? "";
 }
@@ -101,7 +103,8 @@ export async function loadRatings(baseUrl = "data/ratings.json") {
   if (loading) return loading;
 
   loading = (async () => {
-    const response = await fetch(baseUrl);
+    // Every search waits for this file, so one that stalls has to give up.
+    const response = await fetch(baseUrl, { signal: AbortSignal.timeout(20000) });
     if (!response.ok) throw new Error(`ratings ${response.status}`);
     const data = await response.json();
 
@@ -175,7 +178,13 @@ export function ratingFor(who, idx = index) {
 
   const exact = idx.byKey.get(nameKey(name));
   if (exact?.length === 1) return exact[0];
-  if (exact?.length > 1) return null; // genuinely ambiguous, do not guess
+  if (exact?.length > 1) {
+    // Their middle names can still tell them apart. A name without one cannot:
+    // it may be the short form of either.
+    const full = joinedName(name);
+    const whole = nameWords(name) > 2 ? exact.filter((p) => joinedName(`${p.firstName} ${p.lastName}`) === full) : [];
+    return whole.length === 1 ? whole[0] : null; // otherwise ambiguous, do not guess
+  }
 
   // The same letters, split differently: Chun Ning Lau and ChunNing Lau.
   const joined = joinedName(name);
