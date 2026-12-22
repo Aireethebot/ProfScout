@@ -50,6 +50,25 @@ function fold(line) {
   return out.join("\r\n");
 }
 
+/** One class held in two rooms at once is one event with two places. */
+function oneEventEach(meetings) {
+  const events = new Map();
+  for (const meeting of meetings) {
+    const place = meeting.buildingDescription || meeting.facilityDescription || "";
+    const key = [meeting.startTime, meeting.endTime, meeting.startDate, meeting.endDate, ...DAYS.map(([day]) => Boolean(meeting[day]))].join("|");
+    const event = events.get(key);
+    if (!event) events.set(key, { ...meeting, places: place ? [place] : [] });
+    else if (place && !event.places.includes(place)) event.places.push(place);
+  }
+  return [...events.values()];
+}
+
+/** The end of a day in Columbus, in UTC as UNTIL wants it. 7 PM there is already midnight UTC. */
+function endOfDay({ y, m, d }) {
+  const next = new Date(Date.UTC(y, m - 1, d + 1));
+  return `${next.getUTCFullYear()}${pad(next.getUTCMonth() + 1)}${pad(next.getUTCDate())}T035959Z`;
+}
+
 function dateParts(iso) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso ?? ""));
   return m ? { y: Number(m[1]), m: Number(m[2]), d: Number(m[3]) } : null;
@@ -100,7 +119,7 @@ export function scheduleToIcs(parts, { now = new Date() } = {}) {
   let count = 0;
 
   for (const { course, section } of parts) {
-    distinctMeetings(section).forEach((meeting, index) => {
+    oneEventEach(distinctMeetings(section)).forEach((meeting, index) => {
       const start = toMinutes(meeting.startTime);
       if (start == null) return;
       const end = toMinutes(meeting.endTime) ?? start + 55;
@@ -114,14 +133,14 @@ export function scheduleToIcs(parts, { now = new Date() } = {}) {
       const skipped = skippedDays(from, to, dayNumbers);
       const code = `${course.subject} ${course.catalogNumber}`;
       const people = instructorsOf(section).map((p) => p.name).join(" & ");
-      const where = meeting.buildingDescription || meeting.facilityDescription || "";
+      const where = meeting.places.join(" and ");
       lines.push(
         "BEGIN:VEVENT",
         `UID:${section.classNumber}-${index}@profscout`,
         `DTSTAMP:${dtstamp}`,
         `DTSTART;TZID=America/New_York:${stamp(first, start)}`,
         `DTEND;TZID=America/New_York:${stamp(first, end)}`,
-        `RRULE:FREQ=WEEKLY;BYDAY=${days.map(([, d]) => d).join(",")};UNTIL=${to.y}${pad(to.m)}${pad(to.d)}T235959Z`,
+        `RRULE:FREQ=WEEKLY;BYDAY=${days.map(([, d]) => d).join(",")};UNTIL=${endOfDay(to)}`,
         ...(skipped.length ? [fold(`EXDATE;TZID=America/New_York:${skipped.map((day) => stamp(day, start)).join(",")}`)] : []),
         fold(`SUMMARY:${escapeText(`${code} ${section.component ?? ""}`.trim())}`),
         fold(`DESCRIPTION:${escapeText([course.title, `Section ${section.classNumber}`, people].filter(Boolean).join("\n"))}`),

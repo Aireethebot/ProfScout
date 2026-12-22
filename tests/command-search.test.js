@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeSearch, searchChoices, searchScore, instructorMatches } from '../js/search-index.js';
-import { filterInstructorCourses } from '../js/rank.js';
+import { isWholeQuery, namesIt, normalizeSearch, searchChoices, searchScore, instructorMatches, spaceCourseCode } from '../js/search-index.js';
+import { filterInstructorCourses, parseQuery } from '../js/rank.js';
+import { subjectScope } from '../js/api.js';
 import { entry, taught } from './fixtures.js';
 
 const choices = [
@@ -44,4 +45,39 @@ test('a selected professor keeps only that instructor’s sections in mixed API 
   assert.deepEqual(result.related, []);
   assert.equal(instructorMatches('Alisa Nguyen', 'Lisa Nguyen'), false);
   assert.equal(instructorMatches('Lisa Marie Nguyen', 'Lisa Nguyen'), true);
+});
+
+test('a whole word outranks the start of a longer one, and numbers are never typos', () => {
+  const people = [{ kind: 'person', label: 'Smitha Rao' }, { kind: 'person', label: 'John Smith' }];
+  assert.equal(searchChoices('smith', people)[0].label, 'John Smith');
+  assert.deepEqual(searchChoices('MATH 1153', [{ kind: 'course', label: 'MATH 1150', extra: 'Precalculus' }]), []);
+});
+
+test('Enter runs what was typed when it is already whole', () => {
+  const hits = (q) => searchChoices(q, choices);
+  assert.equal(isWholeQuery('cse', hits('cse')), true);
+  assert.equal(isWholeQuery('nguyen', hits('nguyen')), true);
+  assert.equal(isWholeQuery('ngueyn', hits('ngueyn')), false);
+  assert.equal(isWholeQuery('paol buc', hits('paol buc')), false);
+});
+
+test('a course code without its space still names the course', () => {
+  assert.equal(spaceCourseCode('cse2221'), 'cse 2221');
+  assert.equal(spaceCourseCode('ENGLISH1110.01'), 'ENGLISH 1110.01');
+  assert.equal(spaceCourseCode('cse 2221!'), 'cse 2221');
+  assert.equal(spaceCourseCode('Lisa Nguyen'), 'Lisa Nguyen');
+  assert.equal(parseQuery('cse2221').number, '2221');
+  assert.equal(subjectScope('cse2221').subject, 'cse');
+});
+
+test('a professor listed under a longer first name is still found', () => {
+  const list = [entry('CSE', '3901', 'Web Apps', [taught(1, ['monday'], '9:00', '10:00', ['Satyanarayana Seetharaman'])])];
+  assert.equal(filterInstructorCourses(list, 'Satya Seetharaman').primary.length, 0);
+  assert.equal(filterInstructorCourses(list, 'Satya Seetharaman', () => true).primary.length, 1);
+});
+
+test('a professor is not opened for matching only their department', () => {
+  const li = { kind: 'person', label: 'Na Li', extra: 'Computer Science' };
+  assert.equal(namesIt('comp sci', li), false);
+  assert.equal(namesIt('na l', li), true);
 });

@@ -1,7 +1,7 @@
 // In plain English: Draws the Plan tab: the course list you add, the time limits and priorities, and the
 // ranked schedules the planner comes back with.
 
-import { formatWhen, instructorsOf } from "./format.js";
+import { instructorsOf, sectionTimes } from "./format.js";
 
 const WEIGHTS = [
   ["seats", "Open seats"],
@@ -78,21 +78,24 @@ function resultCard(result, index, preferences, pins, onUse, onPin) {
   for (const pkg of result.packages) {
     const item = el("li");
     const code = `${pkg.course.subject} ${pkg.course.catalogNumber}`;
+    // Every meeting of every section. Showing the first one hid 8 AM labs.
     const numbers = pkg.sections.map((section) => section.classNumber).join(", ");
     const people = [...new Set(pkg.sections.flatMap((section) => instructorsOf(section).map((person) => person.name)))];
-    const first = pkg.sections.flatMap((section) => section.meetings ?? [])[0];
     const identity = el("div", "gen-section-name");
     identity.append(el("strong", null, code));
     const pinKey = pkg.desiredKey ?? code;
     const pinned = pins?.[pinKey] === pkg.packageKey;
     const pin = el("button", `gen-pin${pinned ? " is-pinned" : ""}`, pinned ? "Pinned" : "Pin");
     pin.type = "button";
+    pin.dataset.pin = pkg.packageKey ?? numbers;
     pin.setAttribute("aria-pressed", String(pinned));
     pin.setAttribute("aria-label", `${pinned ? "Unpin" : "Pin"} ${code} sections ${numbers}`);
     pin.addEventListener("click", () => onPin(pkg));
     identity.append(pin);
     item.append(identity);
-    item.append(el("span", null, `Sections ${numbers}${first ? ` · ${formatWhen(first)}` : " · No set meeting time"}`));
+    const times = el("div", "gen-times");
+    for (const section of pkg.sections) times.append(el("span", null, sectionTimes(section)));
+    item.append(times);
     if (people.length) item.append(el("span", null, people.join(" & ")));
     list.append(item);
   }
@@ -103,7 +106,7 @@ function resultCard(result, index, preferences, pins, onUse, onPin) {
 export function renderGenerator({
   desired, preferences, results = [], phase = "idle", note = "", pins = {},
   onBack, onAdd, onRemove, onSuggest = async () => [], onGenerate, onUse, onPin = () => {},
-  onPreferences = () => {},
+  onPreferences = () => "", onUnpin = () => {}, draft = "",
 }) {
   const wrap = el("section", "generator");
   const head = el("header", "gen-head");
@@ -124,6 +127,7 @@ export function renderGenerator({
   input.setAttribute("id", "gen-course");
   input.type = "text";
   input.placeholder = "Course number or name";
+  input.value = draft;
   input.autocomplete = "off";
   input.setAttribute("aria-autocomplete", "list");
   input.setAttribute("aria-controls", "gen-suggestions");
@@ -152,8 +156,22 @@ export function renderGenerator({
     }
     suggestions.hidden = choices.length === 0;
   };
+  const closeSuggestions = () => { suggestionRequest += 1; suggestions.hidden = true; };
+  // Pressing a suggestion must not blur the box first: Safari gives a clicked
+  // button no focus, so the list would close under the finger.
+  suggestions.addEventListener("mousedown", (event) => event.preventDefault());
+  addForm.addEventListener("focusout", (event) => { if (!addForm.contains(event.relatedTarget)) closeSuggestions(); });
+  addForm.addEventListener("keydown", (event) => {
+    if (suggestions.hidden) return;
+    if (event.key === "Escape") { event.preventDefault(); input.focus(); closeSuggestions(); return; }
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    const stops = [input, ...suggestions.querySelectorAll(".gen-suggestion")];
+    const at = Math.max(0, stops.indexOf(document.activeElement));
+    stops[(at + (event.key === "ArrowDown" ? 1 : -1) + stops.length) % stops.length].focus();
+  });
   input.addEventListener("input", showSuggestions);
-  input.addEventListener("focus", showSuggestions);
+  input.addEventListener("focus", () => { if (suggestions.hidden && input.value) showSuggestions(); });
   const inputWrap = el("div", "gen-input-wrap");
   inputWrap.append(input, suggestions);
   const add = el("button", "gen-add-button", "Add course");
@@ -178,6 +196,13 @@ export function renderGenerator({
     remove.setAttribute("aria-label", `Remove ${code}`);
     remove.addEventListener("click", () => onRemove(key));
     item.append(remove);
+    if (pins?.[key]) {
+      const unpin = el("button", "gen-unpin", "Pinned, press to unpin");
+      unpin.type = "button";
+      unpin.setAttribute("aria-label", `Unpin ${code}`);
+      unpin.addEventListener("click", () => onUnpin(key));
+      item.append(unpin);
+    }
     chips.append(item);
   }
   wrap.append(chips);
@@ -201,13 +226,11 @@ export function renderGenerator({
   excludeFull.type = "checkbox";
   excludeFull.checked = preferences.excludeFull !== false;
   fullLabel.append(excludeFull, document.createTextNode("Only open classes"));
-  const fullHelp = el("span", "gen-help", "ⓘ");
-  fullHelp.title = "Hide any choice where a required lecture, lab, or recitation is full.";
-  fullHelp.tabIndex = 0;
-  fullHelp.setAttribute("aria-label", fullHelp.title);
-  fullLabel.append(fullHelp);
   bounds.append(earliestLabel, latestLabel, fullLabel);
   form.append(bounds);
+  // Plain text, not an icon in the label: tapping that unticked the box, and a
+  // hover title says nothing on a phone.
+  form.append(el("p", "gen-mode-note", "Only open classes leaves out any choice where a lecture, lab or recitation you need is full."));
 
   const modes = el("fieldset", "gen-modes");
   modes.append(el("legend", "f-label", "Instruction modes"));
@@ -233,13 +256,6 @@ export function renderGenerator({
     // at a time, so nobody could tell what the word was measured against.
     const control = el("fieldset", "gen-weight");
     const name = el("legend", "gen-weight-name", text);
-    if (key === "rating") {
-      const help = el("span", "gen-help", "ⓘ");
-      help.title = "Uses the instructor's overall RateMyProfessors rating when at least 5 ratings are available. Unrated instructors are neutral.";
-      help.tabIndex = 0;
-      help.setAttribute("aria-label", help.title);
-      name.append(document.createTextNode(" "), help);
-    }
     control.append(name);
     const saved = Math.round(Number(preferences.weights?.[key] ?? 1));
     const choices = el("div", "gen-choices");
@@ -256,13 +272,16 @@ export function renderGenerator({
     });
     controls.set(key, radios);
     control.append(choices);
+    if (key === "rating") control.append(el("p", "gen-mode-note", "Counts professors with 5 or more reviews. The rest neither help nor hurt."));
     weights.append(control);
   }
   form.append(weights);
 
   const generate = el("button", "gen-generate", phase === "loading" ? "Generating…" : "Generate schedules");
   generate.type = "submit";
-  generate.disabled = phase === "loading" || desired.length < 2;
+  generate.disabled = desired.length < 2;
+  // Not disabled while it works: that would throw keyboard focus off the page.
+  if (phase === "loading") generate.setAttribute("aria-disabled", "true");
   form.append(generate);
   if (desired.length < 2 && phase !== "loading") {
     form.append(el("p", "gen-need", desired.length ? "Add one more course to generate schedules." : "Add at least two courses to generate schedules."));
@@ -277,9 +296,25 @@ export function renderGenerator({
   });
   // Adding a course redraws this whole form, so a choice is handed over as it
   // is made. Waiting for Generate threw it away.
-  form.addEventListener("change", () => onPreferences(chosen()));
+  form.addEventListener("change", () => {
+    const outdated = onPreferences(chosen());
+    if (!outdated) {
+      // A note about a limit is out of date once a limit changes.
+      wrap.querySelector(".gen-note")?.remove();
+      return;
+    }
+    wrap.querySelector(".gen-results")?.remove();
+    generate.textContent = "Generate schedules";
+    generate.removeAttribute("aria-disabled");
+    let status = wrap.querySelector(".gen-note");
+    if (!status) form.after(status = el("p", "gen-note"));
+    status.className = "gen-note";
+    status.setAttribute("role", "status");
+    status.textContent = outdated;
+  });
   form.addEventListener("submit", (event) => {
     event.preventDefault();
+    if (generate.getAttribute("aria-disabled") === "true") return;
     onGenerate(chosen());
   });
   wrap.append(form);

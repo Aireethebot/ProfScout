@@ -7,6 +7,8 @@
 // search or the generator, so it stays out of the cold-load path where ratings
 // and seats live.
 
+import { spaceCourseCode } from "./search-index.js";
+
 let index = null;
 let loading = null;
 
@@ -55,7 +57,7 @@ function choice(subject, course) {
  * "any version" choice; the variants remain separate choices underneath it.
  */
 export function courseSuggestions(term, raw, limit = 8) {
-  const query = String(raw ?? "").trim().replace(/\s+/g, " ");
+  const query = spaceCourseCode(raw).trim().replace(/\s+/g, " ");
   if (!query) return [];
   const upper = query.toUpperCase();
   const allSubjects = subjectsFor(term);

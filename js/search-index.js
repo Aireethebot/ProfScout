@@ -5,8 +5,17 @@
 export const normalizeSearch = (value) => String(value ?? '').normalize('NFKD')
   .replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
+/** "cse2221" and "CSE 2221!" as "CSE 2221". Only a course code is touched. */
+export function spaceCourseCode(raw) {
+  return String(raw ?? '')
+    .replace(/(^|\s)([A-Za-z]{2,8})(\d{3,4}(?:\.\d+)?[A-Za-z]*)(?=$|[\s!?,;:.])/g, '$1$2 $3')
+    .replace(/(\d[A-Za-z]*)[!?,;:.]+(?=\s|$)/g, '$1');
+}
+
 function closeWord(a, b) {
   if (a === b || b.startsWith(a)) return true;
+  // 1153 is not a misspelt 1150. It is another course.
+  if (/\d/.test(a)) return false;
   if (a.length < 4 || Math.abs(a.length - b.length) > 1) return false;
   // One edit or one adjacent transposition, bounded by word length. Plain loops:
   // this runs for every word of every label that missed the cheap checks.
@@ -36,7 +45,7 @@ function closeWord(a, b) {
 export function indexChoices(choices) {
   return choices.map((choice) => {
     const name = normalizeSearch(choice.label);
-    return { choice, name, flat: name.replaceAll(' ', ''), words: `${name} ${normalizeSearch(choice.extra)}`.split(' ') };
+    return { choice, name, nameWords: name.split(' ').length, flat: name.replaceAll(' ', ''), words: `${name} ${normalizeSearch(choice.extra)}`.split(' ') };
   });
 }
 
@@ -51,6 +60,8 @@ function scoreIndexed(query, item, fuzzy = true) {
   const { name, flat, words } = item;
   if (name === q || flat === qFlat) return 1000;
   if (code && flat.startsWith(qFlat)) return 825;
+  // A whole word beats the start of a longer one: Smith before Smitha.
+  if (tokens.every((token) => words.indexOf(token) >= 0 && words.indexOf(token) < item.nameWords)) return 875 - name.length / 100;
   if (name.startsWith(q)) return 850 - name.length / 100;
   if (tokens.every((token) => words.some((word) => word.startsWith(token)))) return 650 - name.length / 100;
   if (fuzzy && tokens.every((token) => words.some((word) => closeWord(token, word)))) return 350 - name.length / 100;
@@ -84,6 +95,30 @@ export function searchChoices(query, choices, limit = 9) {
     }
   }
   return hits.sort((a, b) => b.score - a.score || a.label.localeCompare(b.label)).slice(0, limit);
+}
+
+/**
+ * Is what was typed already whole, a subject, a surname, a course number, so
+ * that Enter should search for exactly that? "smith" is; "calclus" and
+ * "paolo buc" are not, and Enter takes the suggestion they lead to.
+ */
+export function isWholeQuery(query, hits) {
+  const tokens = normalizeSearch(query).split(' ').filter(Boolean);
+  if (tokens.some((token) => /^\d{4}$/.test(token))) return true;
+  return hits.some((hit) => {
+    const words = `${normalizeSearch(hit.label)} ${normalizeSearch(hit.extra)}`.split(' ');
+    return tokens.every((token) => words.includes(token));
+  });
+}
+
+/**
+ * Does the query name this suggestion, rather than only its department? "comp
+ * sci" matched the department of a professor called Na Li and opened her.
+ */
+export function namesIt(query, hit) {
+  if (hit.kind !== 'person') return true;
+  const words = normalizeSearch(hit.label).split(' ');
+  return normalizeSearch(query).split(' ').some((token) => words.some((word) => closeWord(token, word)));
 }
 
 export function instructorMatches(name, query) {

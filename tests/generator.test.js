@@ -230,3 +230,38 @@ test("generation reports when its work budget truncates the search", () => {
   const generated = generateSchedules(groups, { maxVisited: 2 });
   assert.equal(generated.truncated, true);
 });
+
+test("classes in different halves of the term can share a time", () => {
+  const first = candidate("BUSFIN", "7250", 1, ["monday"], "16:00", "18:00");
+  const second = candidate("BUSFIN", "7252", 2, ["monday"], "16:00", "18:00");
+  const groups = [{ key: "a", packages: [first] }, { key: "b", packages: [second] }];
+  assert.equal(generateSchedules(groups).results.length, 0);
+  first.ranges = first.ranges.map((range) => ({ ...range, from: "2027-01-11", to: "2027-02-26" }));
+  second.ranges = second.ranges.map((range) => ({ ...range, from: "2027-03-03", to: "2027-04-26" }));
+  assert.equal(generateSchedules(groups).results.length, 1);
+});
+
+test("a pinned choice is blocked for its own reason, not for being pinned", () => {
+  const early = candidate("CSE", "2221", 1, ["monday"], "9:00", "10:00");
+  const late = candidate("CSE", "2221", 2, ["monday"], "15:00", "16:00");
+  const run = (pin) => generateSchedules([{ key: "CSE 2221", packages: [early, late] }],
+    { earliest: 12 * 60, pins: { "CSE 2221": pin } }).diagnostics.blockedGroups[0];
+  assert.equal(run("1").pinned, true);
+  assert.equal(run("1").removed.time, 1);
+  assert.equal(run("1").removed.pin, 0);
+  assert.equal(run("999").removed.pin, 2);
+});
+
+test("a search too big to finish still finds the best choice of every course", () => {
+  // Six courses, a day each, worst choice first: in order, the first courses
+  // never got past their 8 AM sections.
+  const days = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+  const groups = days.map((day, i) => ({ key: day, packages: Array.from({ length: 12 }, (_, n) =>
+    candidate("X", String(i), i * 100 + n, [day], `${8 + n}:00`, `${9 + n}:00`)) }));
+  const found = generateSchedules(groups, { maxVisited: 5000, latest: null,
+    weights: { seats: 0, rating: 0, lateStart: 3, earlyEnd: 0, compactGaps: 0 } });
+  assert.equal(found.truncated, true);
+  // 6 PM is as late as a start can score.
+  assert.ok(found.results[0].metrics.averageStart >= 18 * 60);
+  assert.equal(new Set(found.results.map((result) => result.key)).size, found.results.length);
+});

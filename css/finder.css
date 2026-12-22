@@ -1110,6 +1110,7 @@ body {
 }
 
 .plan-open span { color: var(--mute); font-size: 0.8rem; overflow-wrap: anywhere; }
+.plan-open .plan-times { display: grid; gap: 0.15rem; }
 .plan-open .plan-seats { color: var(--open); font-family: var(--data); }
 .plan-remove { color: var(--scarlet); border-color: var(--rule); }
 
@@ -1245,8 +1246,6 @@ body {
   font-size: 0.8rem;
 }
 
-.gen-help { color: var(--mute); cursor: help; font-size: 0.76rem; }
-.gen-help:focus-visible { outline: 2px solid var(--scarlet); outline-offset: 2px; }
 
 .gen-modes {
   display: flex;
@@ -1261,7 +1260,7 @@ body {
 
 .gen-modes .f-label { width: 100%; margin: 0; }
 .gen-modes .gen-check { min-height: 1.8rem; }
-.gen-mode-note { width: 100%; color: var(--mute); font-size: 0.72rem; }
+.gen-mode-note { width: 100%; margin: 0.35rem 0 0; color: var(--mute); font-size: 0.72rem; }
 
 .gen-weights {
   display: grid;
@@ -1316,9 +1315,12 @@ body {
 
 .gen-sections { margin: 0; padding: 0; border-top: 1px solid var(--rule); list-style: none; }
 .gen-sections li { display: grid; grid-template-columns: 8rem 1fr 1fr; gap: 0.7rem; padding: 0.55rem 0; border-bottom: 1px solid var(--rule); }
+.gen-times { display: grid; gap: 0.15rem; min-width: 0; }
 .gen-sections span { color: var(--mute); font-size: 0.78rem; }
 .gen-section-name { display: flex; align-items: center; gap: 0.4rem; }
+.gen-unpin,
 .gen-pin { padding: 0.12rem 0.35rem; border: 1px solid var(--field); border-radius: 999px; background: transparent; color: var(--mute); font: inherit; font-size: 0.68rem; cursor: pointer; }
+.gen-unpin,
 .gen-pin:hover,
 .gen-pin.is-pinned { border-color: var(--scarlet); color: var(--scarlet); }
 
@@ -1347,15 +1349,6 @@ body {
 .cal-scroll { overflow-x: auto; }
 .cal-days { display: none; }
 
-/* Phones: one day at a time, full width, instead of a week to scroll sideways. */
-@media (max-width: 34rem) {
-  .cal-days { display: flex; gap: 0.35rem; margin-bottom: 0.6rem; }
-  .cal-day { flex: 1; padding: 0.45rem 0; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--mute); font: 600 0.75rem var(--body); cursor: pointer; }
-  .cal-day[aria-pressed="true"] { color: var(--ink); border-color: var(--scarlet); background: var(--scarlet-soft); }
-  .cal { grid-template-columns: 3rem minmax(0, 1fr); width: 100%; }
-  .cal-col:not(.is-shown) { display: none; }
-  .cal-col { min-width: 0; }
-}
 .cal-scroll:focus-visible { outline: 2px solid var(--scarlet); outline-offset: 2px; }
 
 .cal {
@@ -1391,6 +1384,17 @@ body {
 .cal-line { border-bottom: 1px solid var(--sunk); }
 
 .cal-gutter { min-width: 0; }
+
+/* Phones: one day at a time, full width, instead of a week to scroll sideways. */
+@media (max-width: 34rem) {
+  .cal-days { display: flex; gap: 0.35rem; margin-bottom: 0.6rem; }
+  .cal-day { flex: 1; padding: 0.45rem 0; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--mute); font: 600 0.75rem var(--body); cursor: pointer; }
+  .cal-day[aria-pressed="true"] { color: var(--ink); border-color: var(--scarlet); background: var(--scarlet-soft); }
+  /* Two classes deep, to beat the week rules above on a floor meant for a week. */
+  .cal-scroll .cal { grid-template-columns: 3rem minmax(0, 1fr); width: 100%; }
+  .cal .cal-col:not(.is-shown) { display: none; }
+  .cal .cal-col { min-width: 0; }
+}
 
 .cal-hour {
   position: relative;

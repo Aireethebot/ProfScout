@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   SCHEDULE_STORAGE_KEY, addScheduleItem, formatPlan, isScheduled, loadSchedule,
   parsePlan, removeScheduleItem, saveSchedule, scheduleConflicts, scheduleEntries,
+  mergeScheduleItem, savedWith, shareIds,
 } from "../js/schedule.js";
 import { entry, meeting, section, taught } from "./fixtures.js";
 
@@ -81,4 +82,21 @@ test("a chosen linked alternative rides on the calendar too", () => {
   lecture.choices = [{ course: lab.course, section: lab.section }];
   lecture.choice = lecture.choices[0];
   assert.deepEqual(scheduleEntries([lecture], TERM)[0].sections.map((found) => found.classNumber), [1001, 1011]);
+});
+
+test("sections that share a lecture, or run in different halves of the term, do not clash", () => {
+  const part = (classNumber, extra = {}) => ({ course: { subject: "MATH", catalogNumber: "1151" }, section: { classNumber, ...extra,
+    meetings: [{ monday: true, startTime: "9:00 am", endTime: "9:55 am" }] } });
+  const lecture = { term: "1272", ...part("1") };
+  const recitation = { term: "1272", ...part("2"), included: [part("1")] };
+  recitation.section.meetings = [{ tuesday: true, startTime: "9:00 am", endTime: "9:55 am" }];
+  assert.deepEqual(scheduleConflicts([lecture, recitation]), []);
+  assert.deepEqual(mergeScheduleItem([lecture], recitation), [recitation], "the recitation brings its lecture");
+  assert.equal(savedWith([recitation], "1272", "1"), recitation);
+  assert.deepEqual(shareIds([{ ...lecture, choice: part("2") }], "1272"), ["2"]);
+
+  const first = { term: "1272", ...part("3", { startDate: "2027-01-11", endDate: "2027-02-26" }) };
+  const second = { term: "1272", ...part("4", { startDate: "2027-03-03", endDate: "2027-04-26" }) };
+  assert.deepEqual(scheduleConflicts([first, second]), []);
+  assert.equal(scheduleConflicts([first, lecture]).length, 1);
 });

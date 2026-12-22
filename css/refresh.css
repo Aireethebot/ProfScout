@@ -4,9 +4,9 @@
 
 :root {
   --paper: #ffffff; --wash: #f4f4f1; --sunk: #ecebe6; --ink: #1b1c20;
-  --mute: #6b6e78; --rule: #e4e3dd; --field: #cfcec7;
+  --mute: #5d6069; --rule: #e4e3dd; --field: #cfcec7;
   --scarlet: #ba0c2f; --scarlet-soft: #ba0c2f14; --open: #127a52; --wait: #a86a12;
-  --gold: #c58a00;
+  --gold: #8f6400;
   --radius: 14px;
   --card-shadow: 0 1px 2px #1b1c200d, 0 8px 28px #1b1c200a;
 }
@@ -132,7 +132,7 @@ body { transition: background-color .2s ease, color .2s ease; }
 .compare-name:hover { text-decoration-color: var(--scarlet); }
 .compare-value { font: 600 13px var(--data); }
 .compare-note { display: block; font-size: 10.5px; color: var(--mute); }
-.compare-none { color: var(--field); }
+.compare-none { color: var(--mute); }
 .compare-table td.is-best { background: color-mix(in srgb, var(--open) 12%, transparent); }
 /* Muted, not transparent: see-through text fails contrast. */
 .compare-table tr.is-closed .compare-value, .compare-table tr.is-closed .compare-name { color: var(--mute); font-weight: 500; }
@@ -156,10 +156,19 @@ body { transition: background-color .2s ease, color .2s ease; }
   .wordmark { font-size: 20px; gap: 7px; }
   .wordmark::before { width: 28px; height: 28px; border-radius: 7px; }
   .search-launch, .search-launch:hover { background: transparent; border: 0; box-shadow: none; width: 36px; min-width: 36px; height: 36px; padding: 6px; }
-  .term-select { max-width: 104px; }
+  .term-select { flex: 0 1 104px; min-width: 0; max-width: 104px; }
   .theme-toggle { border: 0; height: 36px; min-width: 36px; }
   .rail-toggle { flex: none; }
   .course-head { padding: 16px 16px 12px; }
   .course .teacher, .course .supporting { padding: 4px 14px 10px; }
   .compare { padding: 12px 14px 14px; }
+}
+
+/* The smallest phones: the logo keeps its picture and gives up a little of its
+   name's size, so Filters stays on the screen. */
+@media (max-width: 380px) {
+  .topbar { gap: 2px; padding: 0 8px; }
+  .wordmark { font-size: 17px; gap: 5px; }
+  .wordmark::before { width: 24px; height: 24px; }
+  .term-select { flex-basis: 78px; font-size: 11px; padding-right: 2px; -webkit-appearance: none; appearance: none; text-decoration: underline dotted; text-underline-offset: 3px; }
 }

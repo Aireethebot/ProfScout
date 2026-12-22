@@ -284,8 +284,8 @@ export async function loadGradeCourse(course) {
       return idx;
     })().catch((error) => {
       subjectLoads.delete(subject);
+      // This subject only. Every other subject's grades still answer.
       failedSubjects.add(subject);
-      failed = true;
       throw error;
     });
     subjectLoads.set(subject, request);

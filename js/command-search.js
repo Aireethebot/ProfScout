@@ -7,7 +7,7 @@ import { loadRatings } from './ratings.js';
 import { loadHeadshots, faceFor, initials } from './headshots.js';
 import { searchAllPages } from './api.js';
 import { instructorsOf } from './format.js';
-import { indexChoices, searchChoices, searchScore } from './search-index.js';
+import { indexChoices, isWholeQuery, namesIt, searchChoices, searchScore } from './search-index.js';
 import { icon } from './icons.js';
 import { loadInstructorAssignments, recoveredPeople } from './instructors.js';
 
@@ -172,7 +172,11 @@ export function initCommandSearch() {
     } else feedback.textContent = q ? `${current.length} ${current.length === 1 ? 'suggestion' : 'suggestions'}` : 'Try a course, a name, or a subject';
     input.setAttribute('aria-expanded', 'true');
     const previous = selected ? current.findIndex((choice) => choice.kind === selected.kind && choice.label === selected.label) : -1;
-    setActive(previous >= 0 ? previous : current.length ? 0 : -1);
+    // Enter runs whatever is highlighted, so nothing is unless it is what the
+    // student typed or the likely end of a word they have not finished. "CSE"
+    // used to open CSE 1110, and "Smith" a professor called Smitha.
+    const lead = !q || !current.length ? -1 : current[0].score === 1000 || (!isWholeQuery(q, current) && namesIt(q, current[0])) ? 0 : -1;
+    setActive(previous >= 0 ? previous : lead);
   }
 
   async function enrich(query, version) {
@@ -232,7 +236,10 @@ export function initCommandSearch() {
     else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       navigated = true;
-      if (current.length) setActive((active + (event.key === 'ArrowDown' ? 1 : -1) + current.length) % current.length);
+      // One stop past the ends is the box itself, so what was typed can be
+      // reached again from the list.
+      const stops = current.length + 1;
+      if (current.length) setActive((active + 1 + (event.key === 'ArrowDown' ? 1 : -1) + stops) % stops - 1);
     } else if (event.key === 'Enter' && active >= 0 && current[active]) {
       event.preventDefault(); choose(current[active]);
     }

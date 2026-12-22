@@ -199,3 +199,21 @@ test("loadSeats caches, so a second call does not fetch again", async () => {
   const again = await seats.loadSeats("1268", "never-fetched.json");
   assert.ok(again.terms.some((t) => t.term === "1268"));
 });
+
+test("a lecture has no more open seats than its recitations can take", async () => {
+  const { stubFetch } = await import("./helpers.js");
+  const mod = await import("../js/seats.js?open");
+  const restore = stubFetch({
+    "seats.json": { terms: [{ term: "1272", file: "s.json", sections: 6 }] },
+    "s.json": { sections: {
+      1: [61, 120, 0], 2: [30, 30, 0], 3: [31, 32, 0],
+      // Barrett does not account for everyone here, so the cap would be a guess.
+      4: [61, 120, 0], 5: [20, 21, 0],
+    }, groups: [[1, 2, 3], [4, 5]] },
+  });
+  try { await mod.loadSeats("1272", "seats.json"); } finally { restore(); }
+  assert.equal(mod.openSeats(1, "1272"), 1);
+  assert.equal(mod.openSeats(2, "1272"), 0);
+  assert.equal(mod.openSeats(4, "1272"), 59);
+  assert.equal(mod.openSeats(9, "1272"), null);
+});

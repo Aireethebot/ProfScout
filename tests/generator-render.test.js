@@ -105,9 +105,22 @@ test("a ranked result explains its evidence and can be adopted", () => {
   assert.doesNotMatch(view.querySelector(".gen-result").textContent, /84 match|historical GPA|campus days/);
   assert.match(view.querySelector(".gen-factors").textContent, /Shorter gaps: strong/);
   assert.match(view.querySelector(".gen-result").textContent, /8minimum seats/);
-  assert.match(view.querySelector(".gen-result").textContent, /Sections 1001/);
+  assert.match(view.querySelector(".gen-result").textContent, /Lecture 1001/);
   view.querySelector(".gen-pin").click();
   assert.equal(pinned, result.packages[0]);
   view.querySelector(".gen-use").click();
   assert.equal(used, result);
+});
+
+test("a schedule card lists every time each section meets", () => {
+  const page = setupDom();
+  const lecture = taught(16697, ["tuesday", "thursday"], "9:35 AM", "10:55 AM", ["Ada Teacher"], { component: "Lecture" });
+  const lab = taught(20230, ["friday"], "8:00 AM", "10:55 AM", ["Ada Teacher"], { component: "Laboratory" });
+  lab.meetings.push({ monday: true, startTime: "8:00 AM", endTime: "8:55 AM" });
+  const view = renderGenerator(options({ results: [{ packages: [{ course: entry("CHEM", "1210", "Chem", []).course, sections: [lecture, lab] }],
+    metrics: { minSeats: 3, rating: 4, gaps: 0, averageStart: 480, averageEnd: 655 }, factors: {} }] }));
+  page.document.body.append(view);
+  const text = view.querySelector(".gen-times").textContent;
+  assert.match(text, /Lecture 16697 · TuTh 9:35a/);
+  assert.match(text, /Laboratory 20230 · Fr? 8:00a.*, Mo? 8:00a/);
 });

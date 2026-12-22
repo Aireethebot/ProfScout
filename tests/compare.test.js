@@ -27,3 +27,21 @@ test("sorting puts the best first and unknowns last", () => {
   assert.deepEqual(sortRows(rows, "difficulty").map((r) => r.name), ["Full but easy", "Open, no grades", "Open"]);
   assert.deepEqual(sortRows(rows, "open").map((r) => r.name), ["Open", "Open, no grades", "Full but easy"]);
 });
+
+test("a team of instructors never wears its first member's numbers", async () => {
+  const { stubFetch } = await import("./helpers.js");
+  const ratings = await import("../js/ratings.js");
+  const restore = stubFetch({ "ratings.json": { professors: [
+    { legacyId: 1, firstName: "Andrew", lastName: "Heckler", avgRating: 3.9, numRatings: 40 },
+  ] } });
+  try { await ratings.loadRatings("ratings.json"); } finally { restore(); }
+  const { compareRows } = await import("../js/compare.js");
+  const andrew = { name: "Andrew Heckler" };
+  const rows = compareRows([
+    { key: "Andrew Heckler", people: [andrew], sections: [] },
+    { key: "Andrew Heckler & Chris Hirata", people: [andrew, { name: "Chris Hirata" }], sections: [] },
+  ], { subject: "PHYSICS", catalogNumber: "1250" }, "1272");
+  assert.equal(rows[0].rating, 3.9);
+  assert.equal(rows[1].rating, null);
+  assert.equal(rows[1].gpa, null);
+});

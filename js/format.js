@@ -345,3 +345,22 @@ export function sectionFlags(section) {
 
   return flags;
 }
+
+/** One section and every time it meets: "Laboratory 20230 · F 8:00a–10:55a, M 8:00a–8:55a". */
+export function sectionTimes(section) {
+  const times = [...new Set((section?.meetings ?? []).map((meeting) => formatWhen(meeting)))];
+  return `${section?.component || "Section"} ${section?.classNumber} · ${times.length ? times.join(", ") : "No set meeting time"}`;
+}
+
+/** The dates a meeting runs between, as ISO days, or null where unpublished. */
+export function meetingDates(meeting, section) {
+  return { from: meeting?.startDate ?? section?.startDate ?? null, to: meeting?.endDate ?? section?.endDate ?? null };
+}
+
+/**
+ * Could two date spans share a day? A class that ends in February does not
+ * clash with one that starts in March. Unknown dates count as the whole term.
+ */
+export function datesOverlap(a, b) {
+  return !(a.to && b.from && a.to < b.from) && !(b.to && a.from && b.to < a.from);
+}

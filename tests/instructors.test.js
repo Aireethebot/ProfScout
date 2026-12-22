@@ -55,3 +55,14 @@ test("a failed assignment fetch can be retried", async () => {
   try { await mod.loadInstructorAssignments("assignments.json"); } finally { restore(); }
   assert.equal(mod.recoveredInstructors(course, section, "1272").length, 1);
 });
+
+test("a surname match never joins an instructor Ohio State already names", async () => {
+  const { withSeatInstructors } = await import("../js/seats.js");
+  const { loadInstructorAssignments } = await import("../js/instructors.js");
+  const restore = stubFetch({ "assignments.json": data });
+  try { await loadInstructorAssignments("assignments.json"); } finally { restore(); }
+  const named = { classNumber: "6561", meetings: [{ instructors: [{ displayName: "Dylan Briggs", role: "TA" }] }] };
+  const [found] = withSeatInstructors([{ course, sections: [named, section] }], "1272");
+  assert.equal(found.sections[0].fallbackInstructors, undefined);
+  assert.equal(found.sections[1].fallbackInstructors[0].displayName, "Jaimie L F Kelley");
+});

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { nameKey, surnameKey, searchUrl, profileUrl, courseCode } from "../js/ratings.js";
+import { nameKey, samePerson, surnameKey, searchUrl, profileUrl, courseCode } from "../js/ratings.js";
 import { stubFetch, stubFetchFailingOnce, withRatings, withRatingCourses } from "./helpers.js";
 import { RATINGS, RATING_COURSES } from "./fixtures.js";
 
@@ -252,4 +252,25 @@ test("the RateMyProfessors links point at Ohio State", () => {
     "https://www.ratemyprofessors.com/search/professors/724?q=Paolo%20Bucci"
   );
   assert.equal(profileUrl(3069), "https://www.ratemyprofessors.com/professor/3069");
+});
+
+test("sharing the first few letters is not the same name", async () => {
+  // Real pairs from Spring 2027: each left-hand instructor was wearing the
+  // right-hand person's score.
+  const { stubFetch } = await import("./helpers.js");
+  const mod = await import("../js/ratings.js?prefix");
+  const person = (legacyId, firstName, lastName) => ({ legacyId, firstName, lastName, avgRating: 1.2, numRatings: 9 });
+  const restore = stubFetch({ "ratings.json": { professors: [
+    person(1, "Guang", "Li"), person(2, "Young Mie", "Kim"), person(3, "Hongyu", "Chen"), person(4, "Doug", "Schumacher"),
+  ] } });
+  try { await mod.loadRatings("ratings.json"); } finally { restore(); }
+  assert.equal(mod.ratingFor("Guangyu Li"), null);
+  assert.equal(mod.ratingFor("YOUNGSEOK KIM"), null);
+  assert.equal(mod.ratingFor("Hong Chen"), null);
+  assert.equal(mod.ratingFor("Douglass William Schumacher").legacyId, 4);
+});
+
+test("a name split differently is still the same name", () => {
+  assert.equal(samePerson("Kristin Irene Stanford", "Kristin Stanford"), true);
+  assert.equal(samePerson("Kristin Stanford", "Karen Stanford"), false);
 });

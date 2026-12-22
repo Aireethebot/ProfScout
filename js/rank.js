@@ -7,7 +7,7 @@
 // before anyone sees them.
 
 import { instructorsOf } from "./format.js";
-import { instructorMatches } from "./search-index.js";
+import { instructorMatches, spaceCourseCode } from "./search-index.js";
 
 const SUBJECT_RE = /^[A-Z]{2,8}$/;
 const NUMBER_RE = /^\d{3,4}(\.\d+)?[A-Z]*$/;
@@ -26,7 +26,7 @@ function catalogMatch(query, catalog) {
 }
 
 export function parseQuery(raw) {
-  const tokens = (raw ?? "").trim().toUpperCase().split(/\s+/).filter(Boolean);
+  const tokens = spaceCourseCode(raw).trim().toUpperCase().split(/\s+/).filter(Boolean);
   return {
     raw: (raw ?? "").trim(),
     tokens,
@@ -154,7 +154,7 @@ export function filterCourses(entries, rawQuery) {
 
   // Otherwise keep what scores near the top and drop the long tail.
   const relevant = pool.filter((entry) => {
-    const title = `${entry.course.subject} ${entry.course.catalogNumber} ${entry.course.title}`.toUpperCase();
+    const title = `${entry.course.subject} ${entry.course.catalogNumber} ${entry.course.title} ${entry.course.subjectDesc ?? ""}`.toUpperCase();
     return parsed.tokens.every((token) => title.includes(token))
       || entry.sections.some((section) => instructorsOf(section).some((person) => instructorMatches(person.name, parsed.raw)));
   });
@@ -169,10 +169,14 @@ export function filterCourses(entries, rawQuery) {
 }
 
 /** A chosen professor means that person, including only their own sections. */
-export function filterInstructorCourses(entries, name) {
-  const primary = mergeCourses(entries).map((entry) => ({ ...entry,
-    sections: entry.sections.filter((section) => instructorsOf(section).some((person) => instructorMatches(person.name, name))),
+export function filterInstructorCourses(entries, name, samePerson = () => false) {
+  const merged = mergeCourses(entries);
+  const taughtBy = (matches) => merged.map((entry) => ({ ...entry,
+    sections: entry.sections.filter((section) => instructorsOf(section).some((person) => matches(person.name))),
   })).filter((entry) => entry.sections.length > 0);
+  let primary = taughtBy((listed) => instructorMatches(listed, name));
+  // RateMyProfessors says Satya, Ohio State says Satyanarayana.
+  if (!primary.length) primary = taughtBy((listed) => samePerson(listed, name));
   return { primary, related: [], reason: "instructor" };
 }
 

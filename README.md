@@ -42,10 +42,10 @@ many students got an A or A-, and the share of every letter grade.
 
 ## Let it build your schedule
 
-![The schedule builder with three courses added, showing the best of 25 schedules with no conflicts.](docs/screenshots/plan-builder.png)
+![The schedule builder with three courses added, showing the best of 25 schedules with no conflicts.](docs/screenshots/planner.png)
 
-Add your classes, say when you don't want class, and move the sliders for what
-matters to you: open seats, ratings, later starts, earlier finishes or shorter
+Add your classes, say when you don't want class, and say how important each
+thing is to you: open seats, ratings, later starts, earlier finishes or shorter
 gaps. ProfScout keeps lectures with their labs and ranks the schedules that work.
 
 ## Check your final week

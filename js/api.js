@@ -3,6 +3,8 @@
 //
 // Client for OSU's public class API. See docs/osu-api.md.
 
+import { spaceCourseCode } from "./search-index.js";
+
 const BASE = "https://content.osu.edu/v2";
 const CAMPUS = "col";
 const TIMEOUT_MS = 12000;
@@ -184,7 +186,7 @@ const NUMBER_TOKEN = /^\d{3,4}(\.\d+)?[A-Za-z]*$/;
  * search there is.
  */
 export function subjectScope(raw) {
-  const tokens = String(raw ?? "").trim().split(/\s+/).filter(Boolean);
+  const tokens = spaceCourseCode(raw).trim().split(/\s+/).filter(Boolean);
   const s = tokens.findIndex((t) => SUBJECT_TOKEN.test(t));
   if (s < 0 || !tokens.some((t, i) => i !== s && NUMBER_TOKEN.test(t))) return null;
   return { subject: tokens[s].toLowerCase(), q: tokens.filter((_, i) => i !== s).join(" ") };

@@ -5,7 +5,7 @@
 // fetches: app.js supplies complete course entries and the snapshots already
 // loaded for the selected term.
 
-import { instructorsOf, isOnlineMeeting } from "./format.js";
+import { datesOverlap, instructorsOf, isOnlineMeeting, meetingDates } from "./format.js";
 import { toMinutes } from "./filters.js";
 
 const DAY_KEYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
@@ -31,14 +31,14 @@ function sectionRanges(section) {
     if (start == null) continue;
     const end = toMinutes(meeting.endTime) ?? start + 55;
     for (const day of DAY_KEYS) {
-      if (meeting[day]) found.push({ day, start, end, classNumber: String(section.classNumber) });
+      if (meeting[day]) found.push({ day, start, end, ...meetingDates(meeting, section), classNumber: String(section.classNumber) });
     }
   }
   return found;
 }
 
 function overlaps(a, b) {
-  return a.day === b.day && a.start < b.end && b.start < a.end;
+  return a.day === b.day && a.start < b.end && b.start < a.end && datesOverlap(a, b);
 }
 
 function hasConflict(left, right) {
@@ -248,13 +248,16 @@ export function generateSchedules(coursePackages, {
   const blockedGroups = [];
   const prepared = coursePackages.map((group) => {
     const removed = { full: 0, internal: 0, time: 0, busy: 0, mode: 0, pin: 0 };
+    // A pin on something no longer offered still blocks the course. Otherwise
+    // the pinned choice is the only one in play, so its own reason is the reason.
     const wantedPin = pins[group.key];
+    const pinOffered = Boolean(wantedPin) && (group.packages ?? []).some((pkg) => packageKey(pkg.sections) === wantedPin);
     // For a course the time limits rule out: the latest any choice starts its
     // day and the earliest any choice ends it, so the note can say what to allow.
     let bestStart = null;
     let bestEnd = null;
     const packages = (group.packages ?? []).filter((pkg) => {
-      if (wantedPin && packageKey(pkg.sections) !== wantedPin) { removed.pin += 1; return false; }
+      if (wantedPin && packageKey(pkg.sections) !== wantedPin) { if (!pinOffered) removed.pin += 1; return false; }
       if (excludeFull && (pkg.hasFull || pkg.minSeats === 0)) { removed.full += 1; return false; }
       if (hasInternalConflict(pkg.ranges)) { removed.internal += 1; return false; }
       if (pkg.ranges.length) {
@@ -269,8 +272,11 @@ export function generateSchedules(coursePackages, {
       if (hasConflict(pkg.ranges, busyRanges)) { removed.busy += 1; return false; }
       return true;
     });
-    if (!packages.length) blockedGroups.push({ key: group.key, label: group.label ?? group.key, total: group.packages?.length ?? 0, removed,
+    if (!packages.length) blockedGroups.push({ key: group.key, pinned: pinOffered, label: group.label ?? group.key, total: group.packages?.length ?? 0, removed,
       latestStart: bestStart, earliestEnd: bestEnd, earliest, latest });
+    // Best first, so a search that has to stop early has seen the good ones.
+    const own = new Map(packages.map((pkg) => [pkg, scoreCombination([pkg], weights).score]));
+    packages.sort((a, b) => own.get(b) - own.get(a));
     return { ...group, packages };
   }).sort((a, b) => a.packages.length - b.packages.length);
 
@@ -305,20 +311,36 @@ export function generateSchedules(coursePackages, {
     if (results.length > maxResults * 8) results.length = maxResults * 8;
   }
 
-  function walk(index, chosen, occupied) {
+  function walk(index, chosen, occupied, width = Infinity) {
     if (visited >= maxVisited) { truncated = true; return; }
     if (index === prepared.length) { keep(chosen); return; }
 
-    for (const pkg of prepared[index].packages) {
+    for (const pkg of prepared[index].packages.slice(0, width)) {
       visited += 1;
       if (visited > maxVisited) { truncated = true; return; }
       if (hasConflict(pkg.ranges, occupied)) { recordConflict(pkg, chosen); continue; }
-      walk(index + 1, [...chosen, pkg], [...occupied, ...pkg.ranges]);
+      walk(index + 1, [...chosen, pkg], [...occupied, ...pkg.ranges], width);
       if (truncated) return;
     }
   }
 
   walk(0, [], []);
+  if (truncated) {
+    // Going in order, a search that stops early has only varied its last few
+    // courses. Look again at just the best choices of every course, few enough
+    // to try them all together.
+    const checked = visited;
+    let width = 1;
+    const widest = Math.max(...prepared.map((group) => group.packages.length));
+    while (width < widest && prepared.reduce((size, group) => size * Math.min(group.packages.length, width + 1), 1) <= maxVisited / 2) width += 1;
+    visited = 0;
+    truncated = false;
+    walk(0, [], [], width);
+    visited += checked;
+    truncated = true;
+    const unique = new Map(results.map((result) => [result.key, result]));
+    results.splice(0, results.length, ...unique.values());
+  }
   const diverse = [];
   const remaining = [...results];
   const signature = (result) => new Map(result.packages.map((pkg) => [pkg.desiredKey ?? `${pkg.course.subject} ${pkg.course.catalogNumber}`, packageKey(pkg.sections)]));

@@ -1,7 +1,7 @@
 // In plain English: Your saved schedule (the Schedule tab): adding and removing sections, storing them in this
 // browser, spotting time conflicts, and making the share link.
 
-import { distinctMeetings, formatWhen, formatPlace, instructorsOf } from "./format.js";
+import { datesOverlap, distinctMeetings, formatWhen, meetingDates, formatPlace, instructorsOf, sectionTimes } from "./format.js";
 import { toMinutes } from "./filters.js";
 import { seatsFor, unreachable } from "./seats.js";
 
@@ -42,6 +42,36 @@ export function removeScheduleItem(items, term, classNumber) {
 export function isScheduled(items, term, classNumber) {
   const key = `${term}:${classNumber}`;
   return items.some((item) => scheduleKey(item) === key);
+}
+
+/**
+ * The saved item that signs you up for this section, or null: the section
+ * itself, or one it comes with. A recitation brings its lecture, so that
+ * lecture is saved too.
+ */
+export function savedWith(items, term, classNumber) {
+  const wanted = String(classNumber);
+  return items.find((item) => String(item.term) === String(term)
+    && [item, ...(item.included ?? []), ...(item.choice ? [item.choice] : [])]
+      .some((part) => String(part.section.classNumber) === wanted)) ?? null;
+}
+
+/** Add an item, dropping a saved section it already brings along. */
+export function mergeScheduleItem(items, item) {
+  const brought = new Set([...(item.included ?? []), ...(item.choice ? [item.choice] : [])]
+    .map((part) => String(part.section.classNumber)));
+  return addScheduleItem(items.filter((old) => String(old.term) !== String(item.term)
+    || !brought.has(String(old.section.classNumber))), item);
+}
+
+/**
+ * The class numbers a link carries. A chosen recitation stands for its lecture
+ * as well, and a lecture alone would ask the reader to choose again.
+ */
+export function shareIds(items, term) {
+  return items
+    .filter((item) => String(item.term) === String(term))
+    .map((item) => String((item.choice ?? item).section.classNumber));
 }
 
 export function scheduleIds(items, term) {
@@ -91,7 +121,7 @@ function ranges(item) {
     if (start == null) continue;
     const end = toMinutes(meeting.endTime) ?? start + 55;
     for (const day of DAY_KEYS) {
-      if (meeting[day]) found.push({ day, start, end });
+      if (meeting[day]) found.push({ day, start, end, ...meetingDates(meeting, section), classNumber: String(section.classNumber) });
     }
   }
   return found;
@@ -106,7 +136,9 @@ export function scheduleConflicts(items) {
       const overlaps = [];
       for (const a of ranges(items[i])) {
         for (const b of ranges(items[j])) {
-          if (a.day === b.day && a.start < b.end && b.start < a.end) overlaps.push(a.day);
+          // Two saved items can share a lecture, which is not a clash with itself.
+          if (a.classNumber === b.classNumber) continue;
+          if (a.day === b.day && a.start < b.end && b.start < a.end && datesOverlap(a, b)) overlaps.push(a.day);
         }
       }
       const days = [...new Set(overlaps)];
@@ -183,7 +215,7 @@ export function renderSchedule(items, term, { calendar, onRemove, onClear, onSha
   wrap.append(head);
 
   if (!current.length) {
-    wrap.append(el("p", "plan-empty", "Open a section from any search and choose Add to schedule."));
+    wrap.append(el("p", "plan-empty", "Open a section from any search and press Save."));
     return wrap;
   }
 
@@ -223,7 +255,7 @@ export function renderSchedule(items, term, { calendar, onRemove, onClear, onSha
     alert.append(list);
     wrap.append(alert);
   } else {
-    wrap.append(el("p", "plan-ok", "No time conflicts."));
+    wrap.append(el("p", "plan-ok", needsChoice.length ? "No time conflicts so far. Pick the sections above to be sure." : "No time conflicts."));
   }
 
   wrap.append(calendar(scheduleEntries(current, term), term));
@@ -237,19 +269,23 @@ export function renderSchedule(items, term, { calendar, onRemove, onClear, onSha
     summary.dataset.classNumber = String(item.section.classNumber);
     summary.append(el("strong", null, courseCode(item)));
     summary.append(el("span", null, `Section ${item.section.classNumber}`));
-    const meeting = distinctMeetings(item.section)[0];
-    summary.append(el("span", null, meeting ? `${formatWhen(meeting)} · ${formatPlace(meeting, item.section)}` : "No set time"));
-    const people = instructorsOf(item.section).map((person) => person.name).join(" & ");
-    if (people) summary.append(el("span", null, people));
+    const times = el("span", "plan-times");
+    const meetings = distinctMeetings(item.section);
+    if (!meetings.length) times.append(el("span", null, "No set time"));
+    for (const meeting of meetings) times.append(el("span", null, `${formatWhen(meeting)} · ${formatPlace(meeting, item.section)}`));
     const included = [...(item.included ?? []), ...(item.choice ? [item.choice] : [])];
     if (included.length) {
-      summary.append(el("span", "plan-included", `Includes section${included.length === 1 ? "" : "s"} ${included.map((part) => part.section.classNumber).join(", ")}`));
+      times.append(el("span", "plan-included", `Includes section${included.length === 1 ? "" : "s"} ${included.map((part) => part.section.classNumber).join(", ")}`));
+      for (const part of included) times.append(el("span", null, sectionTimes(part.section)));
     }
+    summary.append(times);
+    const people = instructorsOf(item.section).map((person) => person.name).join(" & ");
+    if (people) summary.append(el("span", null, people));
     const seats = seatsFor(item.section.classNumber, term);
     if (seats) {
       const status = unreachable(item.section.classNumber, term) || seats.full
         ? `Full · ${seats.enrolled}/${seats.limit}`
-        : `${Math.max(0, seats.limit - seats.enrolled)} seats left`;
+        : `${seats.limit - seats.enrolled} seat${seats.limit - seats.enrolled === 1 ? "" : "s"} left`;
       summary.append(el("span", "plan-seats", status));
     }
     row.append(summary);

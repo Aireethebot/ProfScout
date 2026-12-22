@@ -64,12 +64,13 @@ test("a section can be saved, viewed, opened and removed", async (t) => {
   page.el("#detail-body .d-plan").click();
 
   assert.equal(page.el("#schedule-count").textContent, "1");
-  assert.match(page.location.search, /plan=1011/);
+  assert.doesNotMatch(page.location.search, /plan=/, "a search's address is the search, so a reload opens it");
   assert.equal(page.el("#detail-body .d-plan").getAttribute("aria-pressed"), "true");
   assert.equal(page.el("#detail-body .d-plan").textContent, "Saved");
 
   page.el("#view-schedule").click();
   await until(() => page.el(".plan-item"), "the saved schedule");
+  assert.match(page.location.search, /plan=1011/);
   await until(() => queries.includes("1001"), "the linked lecture refresh");
   await until(() => /linked sections refreshed/i.test(page.el("#status").textContent), "the completed schedule refresh");
   assert.match(page.el(".plan-item").textContent, /CSE 2221/);
@@ -108,8 +109,8 @@ test("a shared plan that replaces saved sections offers them back", async (t) =>
   t.after(() => { globalThis.localStorage = before; });
 
   const mine = await mountApp({ url: `https://aireethebot.github.io/ProfScout/?term=${TERM}&q=CSE+2221` });
-  await until(() => mine.el('.section[data-class-number="1001"]'), "the section row");
-  mine.el('.section[data-class-number="1001"]').click();
+  await until(() => mine.el('.section[data-class-number="1011"]'), "the section row");
+  mine.el('.section[data-class-number="1011"]').click();
   mine.el("#detail-body .d-plan").click();
   assert.equal(mine.el("#schedule-count").textContent, "1");
 
@@ -117,8 +118,8 @@ test("a shared plan that replaces saved sections offers them back", async (t) =>
   await until(() => page.el(".plan-restore"), "the restore bar");
   assert.match(page.el(".plan-restore").textContent, /replaced your 1 saved section/);
   page.el(".plan-restore button").click();
-  await until(() => page.all(".plan-item").length === 2 || /1001/.test(page.location.search), "my section back");
-  assert.match(page.location.search, /1001/);
+  await until(() => page.all(".plan-item").length === 2 || /1011/.test(page.location.search), "my section back");
+  assert.match(page.location.search, /1011/);
   assert.equal(page.el(".plan-restore"), null);
 });
 
@@ -208,4 +209,105 @@ test("leaving the schedule while it refreshes does not pull the page back to it"
   assert.equal(page.el(".plan-item"), null, "the finished refresh replaced the list with the schedule");
   assert.ok(page.el('.section[data-class-number="1001"]'), "the list results are still on screen");
   assert.equal(page.el("#schedule-count").textContent, "1", "the saved section is kept");
+});
+
+/** A page with one section already saved in this browser. */
+async function withSaved(t, number, serving = serve()) {
+  t.after(serving);
+  const before = globalThis.localStorage;
+  globalThis.localStorage = memoryStorage();
+  t.after(() => { globalThis.localStorage = before; });
+  const page = await mountApp({ query: "CSE 2221", term: TERM });
+  await until(() => page.el(`.section[data-class-number="${number}"]`), "the section row");
+  page.el(`.section[data-class-number="${number}"]`).click();
+  page.el("#detail-body .d-plan").click();
+  return page;
+}
+
+test("reloading a search with saved sections opens the search, not the schedule", async (t) => {
+  const page = await withSaved(t, 1011);
+  const again = await mountApp({ url: page.location.href });
+  await until(() => again.el('.section[data-class-number="1001"]'), "the search again");
+  assert.equal(again.el("#view-list").getAttribute("aria-pressed"), "true");
+  assert.equal(again.el("#schedule-count").textContent, "1");
+});
+
+test("the offer to put replaced sections back survives a repaint and a reload", async (t) => {
+  await withSaved(t, 1012);
+  const url = `https://aireethebot.github.io/ProfScout/?term=${TERM}&plan=1011`;
+  const page = await mountApp({ url });
+  await until(() => page.el(".plan-restore"), "the restore bar");
+  page.el("#view-schedule").click();
+  await until(() => /refreshed/.test(page.el("#status").textContent), "the refresh");
+  assert.ok(page.el(".plan-restore"), "one repaint threw the offer away");
+  const again = await mountApp({ url: page.location.href });
+  await until(() => again.el(".plan-restore"), "the offer after a reload");
+  again.all(".plan-restore button")[1].click();
+  assert.equal(again.el(".plan-restore"), null);
+});
+
+test("a shared link that Ohio State does not answer for changes nothing", async (t) => {
+  await withSaved(t, 1012);
+  const saved = globalThis.localStorage.getItem("finder.schedule.v1");
+  t.after(stubFetch([
+    [/searchableTermsV2/, { data: { data: [{ strm: TERM, descr: "Autumn 2026" }] } }],
+    [/\/classes\/search/, () => ({ ok: false, status: 400, json: async () => null })],
+    ["data/ratings.json", RATINGS], ["data/seats.json", SEATS_INDEX], [`data/seats-${TERM}.json`, SEATS_TERMS[TERM]],
+  ]));
+  const page = await mountApp({ url: `https://aireethebot.github.io/ProfScout/?term=${TERM}&plan=1011` });
+  await until(() => /did not answer/.test(page.el("#status").textContent), "the outage note");
+  assert.equal(globalThis.localStorage.getItem("finder.schedule.v1"), saved);
+  assert.match(page.location.search, /plan=1011/, "a reload can still open the link");
+  assert.equal(page.all(".plan-item").length, 1);
+});
+
+test("the home page gives way to the schedule, and Back returns to it", async (t) => {
+  await withSaved(t, 1011);
+  const page = await mountApp();
+  await until(() => page.el("#welcome-saved").hidden === false, "the saved schedule button");
+  page.el("#welcome-saved").click();
+  assert.equal(page.el("#welcome").hidden, true);
+  assert.equal(page.all(".plan-item").length, 1);
+});
+
+test("reloading and opening the schedule keeps the lecture a recitation brings", async (t) => {
+  const page = await withSaved(t, 1011);
+  page.el("#view-schedule").click();
+  await until(() => /refreshed/.test(page.el("#status").textContent), "the first refresh");
+  const kept = () => JSON.parse(globalThis.localStorage.getItem("finder.schedule.v1")).items[0].included.map((part) => String(part.section.classNumber));
+  assert.deepEqual(kept(), ["1001"]);
+  // A new visit: the seat file, which holds the links, has not arrived.
+  const again = await mountApp({ url: page.location.href });
+  await until(() => again.el(".plan-item"), "the saved schedule");
+  again.el("#view-schedule").click();
+  await until(() => /refreshed/.test(again.el("#status").textContent), "the second refresh");
+  assert.deepEqual(kept(), ["1001"]);
+  assert.equal(again.el(".plan-restore"), null);
+});
+
+test("a second shared link does not push out the student's own sections", async (t) => {
+  await withSaved(t, 1012);
+  for (const plan of ["1011", "1013"]) {
+    const page = await mountApp({ url: `https://aireethebot.github.io/ProfScout/?term=${TERM}&plan=${plan}` });
+    await until(() => page.el(".plan-restore") && page.el(".plan-item")?.dataset.classNumber === plan, `the ${plan} link`);
+  }
+  const slot = JSON.parse(globalThis.localStorage.getItem("profscout.setaside.v1"))[TERM];
+  assert.deepEqual(slot.items.map((item) => String(item.section.classNumber)), ["1012"]);
+});
+
+test("a class shared with one friend's link comes back after a second link", async (t) => {
+  const page = await withSaved(t, 1012);
+  page.el('.section[data-class-number="1013"]').click();
+  page.el("#detail-body .d-plan").click();
+  assert.equal(page.el("#schedule-count").textContent, "2");
+  for (const plan of ["1013", "1011"]) {
+    const next = await mountApp({ url: `https://aireethebot.github.io/ProfScout/?term=${TERM}&plan=${plan}` });
+    await until(() => next.el(".plan-restore") && next.el(".plan-item")?.dataset.classNumber === plan, `the ${plan} link`);
+    if (plan === "1013") assert.match(next.el(".plan-restore").textContent, /replaced your 1 saved section /);
+    else {
+      assert.match(next.el(".plan-restore").textContent, /replaced your 2 saved sections/);
+      next.el(".plan-restore button").click();
+      assert.deepEqual(next.all(".plan-item").map((node) => node.dataset.classNumber).sort(), ["1011", "1012", "1013"]);
+    }
+  }
 });

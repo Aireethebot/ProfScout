@@ -218,7 +218,12 @@ export function withSeatInstructors(entries, term) {
       // can duplicate the same person in compact and full-name forms.
       let fallbackInstructors = instructorsFor(section.classNumber, term)
         .filter((person) => person.role === "PI");
-      if (!fallbackInstructors.length) fallbackInstructors = recoveredInstructors(entry.course, section, term);
+      // A surname match is a guess, so it only fills a blank. Ohio State naming a
+      // TA is an answer: adding the course's professor to it listed him as
+      // teaching seven labs he does not teach.
+      if (!fallbackInstructors.length && !apiPeople.some((person) => person?.displayName?.trim())) {
+        fallbackInstructors = recoveredInstructors(entry.course, section, term);
+      }
       return fallbackInstructors.length ? { ...section, fallbackInstructors } : section;
     }),
   }));
@@ -310,6 +315,38 @@ export function unreachable(classNumber, term) {
   // True whatever this section's own capacity is, including unpublished.
   if (linked.enrolls.some((n) => seatsFor(n, term)?.full)) return true;
   return everyWayInFull(seatsFor(classNumber, term), linked.enrolledBy, term);
+}
+
+function freeSeats(classNumber, term) {
+  const seats = seatsFor(classNumber, term);
+  // An over-enrolled section has no seats left, not negative seats.
+  return seats ? Math.max(0, seats.limit - seats.enrolled) : null;
+}
+
+/**
+ * The seats a student can actually take in one section, or null when unknown.
+ *
+ * That is the scarcest link in the registration it belongs to. A lecture with
+ * 59 free seats whose recitations have 1 between them has 1 seat. The ways in
+ * only count when they account for everyone in the section, for the reason
+ * everyWayInFull gives.
+ */
+export function openSeats(classNumber, term) {
+  const own = freeSeats(classNumber, term);
+  if (own == null) return null;
+  if (unreachable(classNumber, term)) return 0;
+  const linked = linkedTo(classNumber, term);
+  let least = own;
+  for (const partner of linked?.enrolls ?? []) {
+    const free = freeSeats(partner, term);
+    if (free != null && free < least) least = free;
+  }
+  const ways = (linked?.enrolledBy ?? []).map((way) => seatsFor(way, term));
+  if (ways.length && ways.every(Boolean)
+    && ways.reduce((sum, way) => sum + way.enrolled, 0) === seatsFor(classNumber, term).enrolled) {
+    least = Math.min(least, ways.reduce((sum, way) => sum + Math.max(0, way.limit - way.enrolled), 0));
+  }
+  return least;
 }
 
 /**

@@ -64,7 +64,7 @@ kbd { border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 5p
 .detail { position: relative; display: block; grid-column: 2; grid-row: 2; padding: 36px 28px; border-left: 1px solid var(--rule); }
 .detail-back { display: inline-flex; align-items: center; justify-content: center; position: absolute; right: 20px; top: 20px; width: 28px; height: 28px; padding: 0; margin: 0; border: 0; border-radius: 8px; background: transparent; color: var(--mute); cursor: pointer; font: 24px var(--body); }
 .detail-back:hover { background: var(--sunk); color: var(--ink); }
-.d-name { font-size: 25px; letter-spacing: -0.8px; padding-right: 16px; margin-bottom: 6px; display: flex; gap: 12px; align-items: center; }
+.d-name { flex-wrap: wrap; overflow-wrap: anywhere; font-size: 25px; letter-spacing: -0.8px; padding-right: 36px; margin-bottom: 6px; display: flex; gap: 12px; align-items: center; }
 .d-face { width: 46px; height: 46px; min-width: 46px; margin: 0; border-radius: 50%; }
 .d-mono::before { font: 600 15px var(--body); }
 .d-sub { font-size: 12px; margin: 4px 0 14px 58px; color: var(--mute); }

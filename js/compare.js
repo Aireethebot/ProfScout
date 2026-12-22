@@ -8,7 +8,7 @@
 import { instructorsOf } from "./format.js";
 import { ratingFor } from "./ratings.js";
 import { gradesFor } from "./grades.js";
-import { seatsFor, unreachable } from "./seats.js";
+import { openSeats } from "./seats.js";
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -20,16 +20,18 @@ function el(tag, className, text) {
 /** One row per instructor group: the stats for the compare table. */
 export function compareRows(groups, course, term) {
   return groups.map((group) => {
-    const person = group.people[0] ?? { name: group.key };
-    const rating = group.people.length ? ratingFor(person.name) : null;
-    const grade = group.people.length ? gradesFor(person, course) : null;
+    // A rating or a GPA belongs to one person. A team gets a dash, as in the
+    // detail pane, rather than its first member's numbers.
+    const person = group.people.length === 1 ? group.people[0] : null;
+    const rating = person ? ratingFor(person.name) : null;
+    const grade = person ? gradesFor(person, course) : null;
     let open = 0;
     let known = false;
     for (const section of group.sections) {
-      const seats = seatsFor(section.classNumber, term);
-      if (!seats) continue;
+      const free = openSeats(section.classNumber, term);
+      if (free == null) continue;
       known = true;
-      if (!seats.full && !unreachable(section.classNumber, term)) open += Math.max(0, seats.limit - seats.enrolled);
+      open += free;
     }
     return {
       name: group.key,

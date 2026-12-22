@@ -15,7 +15,7 @@ test("a weekly section becomes one repeating event from its first meeting day", 
   assert.match(ics, /^BEGIN:VCALENDAR\r\n/);
   assert.match(ics, /DTSTART;TZID=America\/New_York:20270112T080000/); // Jan 11 is a Monday, first class Tuesday
   assert.match(ics, /DTEND;TZID=America\/New_York:20270112T085500/);
-  assert.match(ics, /RRULE:FREQ=WEEKLY;BYDAY=TU,TH;UNTIL=20270426T235959Z/);
+  assert.match(ics, /RRULE:FREQ=WEEKLY;BYDAY=TU,TH;UNTIL=20270427T035959Z/);
   assert.match(ics, /SUMMARY:CSE 2221 Lecture/);
   assert.match(ics, /LOCATION:Dreese Lab 357/);
   assert.equal((ics.match(/BEGIN:VEVENT/g) ?? []).length, 1);
@@ -33,4 +33,11 @@ test("spring break and MLK Day are skipped on the days the class meets", () => {
   const other = scheduleToIcs([{ course, section: { ...section, meetings: [mwf] } }], { now: new Date(Date.UTC(2026, 11, 20)) });
   // Long lines are folded, so compare the unfolded text.
   assert.match(other.replace(/\r\n /g, ""), /EXDATE;TZID=America\/New_York:20270118T080000,20270315T080000,20270317T080000,20270319T080000\r\n/);
+});
+
+test("one class in two rooms at once is one event naming both", () => {
+  const rooms = [{ ...meeting, buildingDescription: "Gerlach Hall", buildingDescriptionShort: "GE" }, { ...meeting, buildingDescription: "Schoenbaum Hall", buildingDescriptionShort: "SB" }];
+  const ics = scheduleToIcs([{ course, section: { ...section, meetings: rooms } }], { now: new Date(Date.UTC(2026, 11, 20)) });
+  assert.equal(ics.match(/BEGIN:VEVENT/g).length, 1);
+  assert.match(ics, /LOCATION:Gerlach Hall and Schoenbaum Hall/);
 });

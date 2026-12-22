@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { mountApp, fire, until } from "./dom.js";
+import { mountApp, fire, settle, until } from "./dom.js";
 import { stubFetch } from "./helpers.js";
 import { RATINGS, SEATS_INDEX, SEATS_TERMS, entry, taught } from "./fixtures.js";
 
@@ -72,7 +72,7 @@ test("the schedule view generates and adopts a ranked multi-course schedule", as
   fire(page.el(".gen-preferences"), "submit");
   await until(() => page.el(".gen-result"), "a generated schedule");
   assert.match(page.el("#status").textContent, /conflict-free schedules/);
-  assert.doesNotMatch(page.el(".gen-result").textContent, /Sections 1101.*Sections 2002/s,
+  assert.doesNotMatch(page.el(".gen-result").textContent, / 1101 ·.* 2002 ·/s,
     "the overlapping pair is not offered together");
 
   page.el(".gen-pin").click();
@@ -259,9 +259,9 @@ test("the builder keeps clear of the busy blocks in the rail", async (t) => {
   await until(() => page.el(".gen-result"), "a generated schedule");
 
   const text = page.all(".gen-result").map((card) => card.textContent).join(" ");
-  assert.match(text, /Sections 1102/);
-  assert.match(text, /Sections 2001/);
-  assert.doesNotMatch(text, /Sections 1101|Sections 2002/, "a section inside the busy block was scheduled");
+  assert.match(text, / 1102 ·/);
+  assert.match(text, / 2001 ·/);
+  assert.doesNotMatch(text, / 1101 ·| 2002 ·/, "a section inside the busy block was scheduled");
 });
 
 // Barrett pairs lecture 5001 with labs 5002 and 5003, but Ohio State lists only
@@ -316,4 +316,51 @@ test("a linked lab whose lookup fails still stops the plan and says to try again
   const page = await planChem();
   await until(() => /did not answer for every lab or recitation in CHEM 1210/.test(page.el("#status").textContent), "the lookup failure note");
   assert.equal(page.all(".gen-result").length, 0);
+});
+
+test("a change after generating clears the schedules it no longer describes", async (t) => {
+  t.after(serve());
+  const page = await mountApp();
+  await twoCourses(page);
+  fire(page.el(".gen-preferences"), "submit");
+  await until(() => page.el(".gen-result"), "the schedules");
+  page.el(".gen-bounds input").value = "09:30";
+  fire(page.el(".gen-preferences"), "change");
+  assert.equal(page.el(".gen-result"), null);
+  assert.match(page.el(".gen-note").textContent, /Press Generate schedules to update/);
+});
+
+test("limits nothing can meet are named instead of blaming full classes", async (t) => {
+  t.after(serve());
+  const page = await mountApp();
+  await twoCourses(page);
+  const [from, to] = page.all(".gen-bounds input");
+  from.value = "17:00";
+  to.value = "09:00";
+  fire(page.el(".gen-preferences"), "submit");
+  assert.match(page.el(".gen-note").textContent, /"No class before" has to be earlier/);
+});
+
+test("finishing in the background does not pull the page back to the planner", async (t) => {
+  t.after(serve());
+  const page = await mountApp();
+  await twoCourses(page);
+  fire(page.el(".gen-preferences"), "submit");
+  page.el("#view-schedule").click();
+  await settle();
+  assert.equal(page.el(".generator"), null);
+  page.el("#view-plan").click();
+  assert.ok(page.el(".gen-result"), "the schedules are waiting on Plan");
+});
+
+test("a pinned course can be unpinned from its own chip", async (t) => {
+  t.after(serve());
+  const page = await mountApp();
+  await twoCourses(page);
+  fire(page.el(".gen-preferences"), "submit");
+  await until(() => page.el(".gen-result"), "the schedules");
+  page.el(".gen-result .gen-pin").click();
+  await until(() => page.el(".gen-unpin"), "the chip's unpin button");
+  page.el(".gen-unpin").click();
+  assert.equal(page.el(".gen-unpin"), null);
 });

@@ -43,23 +43,44 @@ export function surnameKey(full) {
   return parts[parts.length - 1] ?? "";
 }
 
+function joinedName(full) {
+  return String(full ?? "").toLowerCase().replace(/[^\p{L}]/gu, "");
+}
+
 function firstName(full) {
   return nameKey(full).split(" ")[0] ?? "";
 }
+
+// Short forms people actually go by. Sharing the first few letters is not
+// enough: it gave Guangyu Li the 1.2 that belongs to Guang Li, and Youngseok
+// Kim the 2.5 that belongs to Young Kim.
+const NICKNAMES = new Map(Object.entries({
+  abby: "abigail", alex: "alexander alexandra alexandre alexis", art: "arthur", barb: "barbara",
+  ben: "benjamin", brad: "bradley bradford", chris: "christopher christine christina christian",
+  cliff: "clifford", dan: "daniel danielle", deb: "deborah debra", don: "donald", doug: "douglas douglass",
+  frank: "franklin", fred: "frederick fredrick", geoff: "geoffrey", gil: "gilbert", greg: "gregory gregor",
+  jan: "janet", jeff: "jeffrey jeffery jeffory", jen: "jennifer", jess: "jessica", jon: "jonathan jonathon", josh: "joshua",
+  kam: "kameron", ken: "kenneth", kim: "kimberly", kris: "kristin kristen kristina", mat: "mathew matthew", matt: "matthew",
+  max: "maxwell", meg: "megan", mel: "melissa melanie", mitch: "mitchell", nathan: "nathaniel",
+  nic: "nicholas nickolas", nick: "nickolas nickolaus", norm: "norman", pam: "pamela", pat: "patrick patricia", pete: "peter",
+  phil: "philip phillip", ray: "raymond", rich: "richard", rob: "robert", ron: "ronald", russ: "russell",
+  sam: "samuel samantha", sara: "sarah", satya: "satyanarayana", stan: "stanley", stef: "stefani stefanie", steph: "stephanie",
+  steve: "steven", theo: "theodore", tim: "timothy", val: "valerie", vic: "victor victoria",
+  vince: "vincent", vlad: "vladimir", walt: "walter", wes: "wesley weston", will: "william",
+  zac: "zachary zachery", zach: "zachary zachery",
+}).map(([short, long]) => [short, long.split(" ")]));
 
 /**
  * Do two first names plausibly belong to the same person?
  *
  * OSU uses legal names, RMP uses whatever students typed, so "Timothy" appears
- * as "Tim". Only a real abbreviation counts. Two letters would let Ji Wang
- * answer for Jiangmeng Wang, and a shared initial would let Amy Gregg answer
- * for Anne Gregg.
+ * as "Tim". Only a known short form counts. No rating is better than somebody
+ * else's.
  */
 function compatibleFirstNames(a, b) {
   if (!a || !b) return false;
   if (a === b) return true;
-  const [shorter, longer] = a.length <= b.length ? [a, b] : [b, a];
-  return shorter.length >= 3 && longer.startsWith(shorter);
+  return Boolean(NICKNAMES.get(a)?.includes(b) || NICKNAMES.get(b)?.includes(a));
 }
 
 export async function loadRatings(baseUrl = "data/ratings.json") {
@@ -140,6 +161,11 @@ export function ratingFor(name, idx = index) {
   if (exact?.length === 1) return exact[0];
   if (exact?.length > 1) return null; // genuinely ambiguous, do not guess
 
+  // The same letters, split differently: Chun Ning Lau and ChunNing Lau.
+  const joined = joinedName(name);
+  const same = (idx.bySurname.get(surnameKey(name)) ?? []).filter((p) => joinedName(`${p.firstName} ${p.lastName}`) === joined);
+  if (same.length === 1) return same[0];
+
   // Fallback: same surname, plausible first name, resolving to exactly one person.
   const candidates = idx.bySurname.get(surnameKey(name)) ?? [];
   if (!candidates.length) return null;
@@ -151,6 +177,13 @@ export function ratingFor(name, idx = index) {
   // instead of clearing the way for Jin Wang.
   const related = theirs.filter((t) => t.startsWith(first) || first.startsWith(t));
   return viable.length === 1 && related.length === 1 ? viable[0] : null;
+}
+
+/** Are two spellings one person: the same first and last name, or the same RateMyProfessors profile? */
+export function samePerson(a, b) {
+  if (nameKey(a).includes(" ") && nameKey(a) === nameKey(b)) return true;
+  const one = ratingFor(a);
+  return Boolean(one) && one === ratingFor(b);
 }
 
 /**
