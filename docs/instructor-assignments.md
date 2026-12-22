@@ -48,8 +48,8 @@ course codes through the live API before filtering sections.
 
 ## Refresh and failure behavior
 
-The nightly workflow refreshes CSE first, then subjects with the oldest checks,
-within 45 minutes. Larger subjects finish before the next begins. Manual runs
+The workflow runs once per term. It refreshes CSE first, then subjects with the oldest checks,
+within the time limit it is given. Larger subjects finish before the next begins. Manual runs
 can select a term and subjects. Newest term selection follows the committed
 course index, so the job follows the next registration term automatically.
 Automatic rotation skips subjects successfully checked in the preceding twelve
@@ -61,4 +61,4 @@ that no longer match. Malformed, capped, incomplete, or unavailable search
 responses fail the subject and retain its previous data and original date.
 A drop of over 40% in a subject with at least ten assignments is also refused.
 Successful subjects are saved even if another fails. The site ignores checks
-older than ten days, and can retry a failed file download during the session.
+older than 140 days, about one term, and can retry a failed file download during the session.

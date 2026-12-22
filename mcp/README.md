@@ -14,8 +14,8 @@ It runs ProfScout's own code from `js/`, so names, seats and grades match the si
 
 Where the data comes from:
 - Sections, times, rooms and instructors: Ohio State's class API, live.
-- Seats: Barrett's schedule, refreshed nightly (Ohio State's own per-section seat numbers are wrong).
-- Ratings: RateMyProfessors, refreshed nightly. About a third of instructors have one.
+- Seats: Barrett's schedule, refreshed daily around registration and weekly otherwise (Ohio State's own per-section seat numbers are wrong).
+- Ratings: RateMyProfessors, refreshed once a term. About a third of instructors have one.
 - Grades: every Columbus class from Spring 2018 to Spring 2026, from public records request 27-0272.
 
 ## Set it up
@@ -34,4 +34,4 @@ Restart Claude Code, then ask things like:
 - "Who's the easiest grader for CSE 2231, going by the last few years?"
 - "Which ML classes still have seats?"
 
-By default it reads ProfScout's data from the live site, so it is always as fresh as the nightly jobs. Set `FINDER_DATA=local` to read this checkout's `data/` instead.
+By default it reads ProfScout's data from the live site, so it is as fresh as the site. Set `FINDER_DATA=local` to read this checkout's `data/` instead.

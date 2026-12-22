@@ -155,7 +155,7 @@ js/
   trend.js            what moved between two seat snapshots
   courses.js          lazily loaded course index
   format.js           days, times, units, names
-  hit.js              one page-view ping, skipped on localhost
+  hit.js              one page-view ping, off until the worker has an address
   analytics.js        the one place the worker URL lives
   stats.js            the /stats dashboard
 scripts/              the snapshot jobs, and the records import
@@ -223,13 +223,13 @@ Opening search adds the local catalog, grade identity index and photo index.
 Professor queries can make a debounced request to the OSU class API to discover
 verified instructor addresses. Only matching people from the latest query can
 enrich suggestions. Photos load from `opic.osu.edu` when OSU lists one. Class
-searches request live sections and up to four subject grade archives for the
-comparison list; other subjects load on opening a section. Rating course counts
+searches request live sections and the grade archives of the subjects they list;
+related subjects load when that list or a section is opened. Rating course counts
 load on first detail. Failures stay retryable and ambiguous identities are not
 guessed. No third-party fonts, icon CDN, or external JavaScript is used.
 
-The production site sends a page-view ping to the first-party analytics worker.
-Local browser checks skip it. Schedules stay in this browser unless explicitly
+A page-view counter is built but not switched on, so the site collects no visit
+data. Schedules stay in this browser unless explicitly
 shared from the optional schedule view.
 
 </details>

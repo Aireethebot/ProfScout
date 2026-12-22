@@ -137,6 +137,7 @@ export function renderGenerator({
   const suggestions = el("ul", "gen-suggestions");
   suggestions.setAttribute("id", "gen-suggestions");
   suggestions.setAttribute("role", "listbox");
+  suggestions.setAttribute("aria-label", "Course suggestions");
   suggestions.hidden = true;
   let suggestionRequest = 0;
   const showSuggestions = async () => {
@@ -146,8 +147,9 @@ export function renderGenerator({
     suggestions.replaceChildren();
     for (const choice of choices) {
       const item = el("li");
-      item.setAttribute("role", "option");
+      item.setAttribute("role", "presentation");
       const button = el("button", "gen-suggestion");
+      button.setAttribute("role", "option");
       button.type = "button";
       button.append(el("strong", null, choice.code), el("span", null, choice.title));
       button.addEventListener("click", async () => {

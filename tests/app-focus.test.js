@@ -130,3 +130,26 @@ test("a welcome example hands focus on before the welcome screen goes", async (t
   assert.equal(page.el("#welcome").hidden, true, "the button is still on screen, so nothing was lost");
   assert.equal(focus(page), "results");
 });
+
+test("saving with the keyboard keeps focus on the redrawn Save button", async (t) => {
+  t.after(serve());
+  const page = await mountApp({ query: "CSE 2221", term: TERM });
+  await until(() => page.all(".section").length > 0, "the results");
+  page.el(".section").click();
+  await settle(5);
+  const before = page.el("#detail-body .d-plan");
+  before.focus();
+  before.click();
+  const after = page.el("#detail-body .d-plan");
+  assert.notEqual(after, before, "the pane was redrawn");
+  assert.equal(page.document.activeElement, after);
+});
+
+test("the hide full box is off the schedule however the page got there", async (t) => {
+  t.after(serve());
+  const page = await mountApp({ url: `${PAGE}?plan=1001&term=${TERM}` });
+  await until(() => page.el(".plan-item"), "the shared schedule");
+  assert.equal(page.el(".quick-full").hidden, true);
+  page.el("#view-list").click();
+  assert.equal(page.el(".quick-full").hidden, false);
+});

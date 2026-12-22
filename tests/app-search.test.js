@@ -266,3 +266,20 @@ test("the open section survives a switch to the calendar and a filter that keeps
   assert.match(page.location.search, /class=9001/);
   await settle(5);
 });
+
+test("a professor whose extra lookups failed is not shown as complete", async (t) => {
+  const listed = [entry("CSE", "2221", "Software 1", [taught(7001, ["monday"], "9:00 AM", "9:55 AM", ["Elizabeth Beggrow"])])];
+  t.after(stubFetch([
+    [/searchableTermsV2/, { data: { data: [{ strm: "1268", descr: "Autumn 2026" }] } }],
+    [/\/classes\/search/, (raw) => (new URL(raw).searchParams.get("subject")
+      ? { ok: false, status: 400, json: async () => null }
+      : { data: { totalItems: 1, totalPages: 1, courses: listed } })],
+    // The saved lookup knows of another course, whose live sections do not arrive.
+    ["data/instructors.json", { version: 1, terms: { 1268: { MATH: { checkedAt: new Date().toISOString(),
+      sections: { 7002: { catalogNumber: "1151", people: [{ name: "Elizabeth Beggrow" }] } } } } } }],
+    ["data/ratings.json", RATINGS], ["data/seats.json", SEATS_INDEX], ["data/seats-1268.json", SEATS_TERMS["1268"]],
+  ]));
+  const page = await mountApp({ url: "https://aireethebot.github.io/ProfScout/?q=Elizabeth+Beggrow&person=Elizabeth+Beggrow&term=1268" });
+  await until(() => page.all(".section").length === 1, "the one section that arrived");
+  assert.match(page.el("#results").textContent, /did not load/);
+});

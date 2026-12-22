@@ -162,3 +162,17 @@ test("the note counts the list on screen, not the folded-away pile", async () =>
   assert.equal(page.el("#f-sort-note").hidden, true);
   restore();
 });
+
+test("a grade file that failed is named instead of blaming the professors", async (t) => {
+  const restore = serve();
+  const served = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (String(url) === "data/grades.json") return { ok: true, status: 200, json: async () => ({ released: "2026", subjects: { CSE: "grades/CSE.json" }, instructors: {} }) };
+    if (String(url) === "data/grades/CSE.json") return { ok: false, status: 503, json: async () => null };
+    return served(url, init);
+  };
+  t.after(restore);
+  const page = await mountApp({ url: `https://aireethebot.github.io/ProfScout/?q=CSE+2221&term=${TERM}&sort=gpa` });
+  await until(() => order(page).length === 3, "the sections");
+  assert.match(note(page), /did not load/);
+});

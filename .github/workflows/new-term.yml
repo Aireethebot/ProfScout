@@ -41,17 +41,27 @@ jobs:
   seats:
     needs: courses
     uses: ./.github/workflows/seats.yml
+    with:
+      # Ohio State can list a term weeks before Barrett does, and an old term
+      # can leave the list the same week. Neither should fail this run.
+      keepTerms: true
+  # Each of these still waits its turn, but one that fails does not cost the
+  # rest: courses.json already has the term, so next Monday would not retry.
   ratings:
-    needs: seats
+    needs: [courses, seats]
+    if: ${{ !cancelled() && needs.courses.result == 'success' }}
     uses: ./.github/workflows/ratings.yml
   headshots:
-    needs: ratings
+    needs: [courses, ratings]
+    if: ${{ !cancelled() && needs.courses.result == 'success' }}
     uses: ./.github/workflows/headshots.yml
   instructors:
-    needs: headshots
+    needs: [courses, headshots]
+    if: ${{ !cancelled() && needs.courses.result == 'success' }}
     uses: ./.github/workflows/instructors.yml
     with:
       max_minutes: '330'
   categories:
-    needs: instructors
+    needs: [courses, instructors]
+    if: ${{ !cancelled() && needs.courses.result == 'success' }}
     uses: ./.github/workflows/gen-categories.yml

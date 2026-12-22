@@ -3,7 +3,7 @@
 //
 // It runs ProfScout's own modules (js/), so matching, seat and grade rules are the
 // same as the site's. Live class data comes from Ohio State's API; seats,
-// ratings, grades and trends come from ProfScout's nightly snapshots on the live
+// ratings, grades and trends come from ProfScout's saved snapshots on the live
 // site (or a local checkout with FINDER_DATA=local).
 
 import { readFile } from "node:fs/promises";
@@ -171,7 +171,7 @@ const server = new McpServer({ name: "finder", version: "1.0.0" }, {
   instructions: [
     "ProfScout answers questions about Ohio State (Columbus) classes.",
     "Live sections, times, rooms and instructors come from Ohio State's class API.",
-    "Seat counts come from Barrett's schedule, refreshed nightly; OSU's own seat numbers are wrong per section and are not used.",
+    "Seat counts come from Barrett's schedule, refreshed daily around registration and weekly otherwise; OSU's own seat numbers are wrong per section and are not used.",
     "Ratings are RateMyProfessors (about a third of instructors have one). Grades are historical distributions from a public records request, Spring 2018 to Spring 2026, per instructor and course.",
     "A missing rating or grade record means unknown, never bad. Say so instead of guessing.",
     "Term codes: 1 + two-digit year + 2/4/8 for Spring/Summer/Autumn (1272 = Spring 2027).",
