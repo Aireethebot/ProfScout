@@ -107,6 +107,24 @@ test("the builder's courses come back after a reload", async (t) => {
   assert.match(again.el(".gen-course-chip").textContent, /CSE 2221/);
 });
 
+// Students reported being "stuck on tie-breaker": every course added redrew the
+// form from the last Generate, so their times and answers went back to default.
+test("adding a course keeps the times and answers already chosen", async (t) => {
+  t.after(serve());
+  const page = await mountApp({ url: "https://aireethebot.github.io/ProfScout/?view=generator" });
+  await until(() => page.el("#gen-course") && page.el("#term").options.length, "the builder");
+  page.el(".gen-bounds input").value = "10:00";
+  const seats = page.all(".gen-weight input").slice(0, 4);
+  seats.forEach((radio, index) => { radio.checked = index === 3; });
+  fire(page.el(".gen-preferences"), "change");
+
+  page.el("#gen-course").value = "CSE 2221";
+  fire(page.el(".gen-add"), "submit");
+  await until(() => page.all(".gen-course-chip").length === 1, "CSE 2221 to be added");
+  assert.equal(page.el(".gen-bounds input").value, "10:00");
+  assert.deepEqual(page.all(".gen-weight input").slice(0, 4).map((radio) => radio.checked), [false, false, false, true]);
+});
+
 test("an unsuffixed course can select any decimal version, including asynchronous online sections", async (t) => {
   t.after(serve());
   const page = await mountApp();
@@ -244,4 +262,58 @@ test("the builder keeps clear of the busy blocks in the rail", async (t) => {
   assert.match(text, /Sections 1102/);
   assert.match(text, /Sections 2001/);
   assert.doesNotMatch(text, /Sections 1101|Sections 2002/, "a section inside the busy block was scheduled");
+});
+
+// Barrett pairs lecture 5001 with labs 5002 and 5003, but Ohio State lists only
+// 5002. CHEM 1210 looked like this in Spring 2027 and could not be planned.
+function serveUnlistedLab(lookup) {
+  const CHEM = entry("CHEM", "1210", "General Chemistry", [
+    taught(5001, ["monday"], "10:00 AM", "10:55 AM", ["Lecture Person"]),
+    taught(5002, ["tuesday"], "10:00 AM", "10:55 AM", ["Lab Person"]),
+  ]);
+  const seats = {
+    term: TERM,
+    sections: { 5001: [10, 40, 0], 5002: [10, 40, 0], 5003: [0, 0, 0] },
+    groups: [[5001, 5002, 5003]],
+  };
+  return stubFetch([
+    [/searchableTermsV2/, { data: { data: [{ strm: TERM, descr: "Autumn 2026" }] } }],
+    [(url) => /\/classes\/search\?/.test(url) && new URL(url).searchParams.get("q") === "5003", lookup],
+    [/\/classes\/search\?/, { data: { totalItems: 1, totalPages: 1, courses: [CHEM] } }],
+    ["data/ratings.json", RATINGS],
+    ["data/courses.json", { terms: { [TERM]: { subjects: [
+      { code: "CHEM", name: "Chemistry", courses: [["1210", "General Chemistry", 5, 5]] },
+    ] } } }],
+    ["data/seats.json", SEATS_INDEX],
+    [`data/seats-${TERM}.json`, seats],
+    ["data/grades.json", { ok: false, status: 404, json: async () => null }],
+  ]);
+}
+
+async function planChem() {
+  const page = await mountApp({ url: "https://aireethebot.github.io/ProfScout/?view=generator" });
+  await until(() => page.el("#term").options.length, "the term list");
+  await until(() => page.el("#gen-course"), "the builder");
+  page.el("#gen-course").value = "CHEM 1210";
+  fire(page.el(".gen-add"), "submit");
+  await until(() => page.all(".gen-course-chip").length === 1, "CHEM 1210 to be added");
+  fire(page.el(".gen-preferences"), "submit");
+  return page;
+}
+
+test("a linked lab Ohio State does not list is skipped instead of blocking the course", async (t) => {
+  t.after(serveUnlistedLab({ data: { totalItems: 0, totalPages: 0, courses: [] } }));
+  const page = await planChem();
+  await until(() => page.el(".gen-result"), "a schedule without the unlisted lab");
+  assert.equal(page.all(".gen-result").length, 1);
+  assert.match(page.el(".gen-result").textContent, /5001/);
+  assert.match(page.el(".gen-result").textContent, /5002/);
+  assert.doesNotMatch(page.el(".gen-result").textContent, /5003/);
+});
+
+test("a linked lab whose lookup fails still stops the plan and says to try again", async (t) => {
+  t.after(serveUnlistedLab({ ok: false, status: 503, json: async () => ({}) }));
+  const page = await planChem();
+  await until(() => /did not answer for every lab or recitation in CHEM 1210/.test(page.el("#status").textContent), "the lookup failure note");
+  assert.equal(page.all(".gen-result").length, 0);
 });

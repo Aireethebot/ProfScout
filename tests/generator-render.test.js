@@ -21,7 +21,12 @@ test("the builder exposes clear constraints and only available ranking prioritie
   page.document.body.append(view);
   assert.equal(view.querySelector("#gen-course").placeholder, "Course number or name");
   assert.equal(view.querySelectorAll(".gen-course-chip").length, 2);
-  assert.equal(view.querySelectorAll(".gen-weight input").length, 5);
+  assert.equal(view.querySelectorAll(".gen-weight").length, 5);
+  // Every answer is readable at once, under a question that says what it is for.
+  assert.equal(view.querySelectorAll(".gen-weight input").length, 20);
+  assert.match(view.textContent, /How important is each of these to you\?/);
+  assert.match(view.textContent, /Not at all.*A little.*Important.*Very/);
+  assert.doesNotMatch(view.textContent, /Tie-breaker/);
   assert.match(view.textContent, /Open seats/);
   assert.match(view.textContent, /RateMyProfessors rating/);
   assert.match(view.textContent, /Shorter gaps/);
@@ -44,6 +49,20 @@ test("submitting preferences returns the visible bounds and weights", () => {
   assert.deepEqual(received.allowedModes, ["inPerson", "hybrid", "distance", "arranged"]);
   assert.equal(received.weights.seats, 1);
   assert.equal(Object.keys(received.weights).length, 5);
+});
+
+test("a choice is handed over as it is made, before Generate", () => {
+  const page = setupDom();
+  let kept = null;
+  const view = renderGenerator(options({
+    preferences: { earliest: "09:00", latest: "17:00", excludeFull: true, weights: { seats: 3 } },
+    onPreferences: (value) => { kept = value; },
+  }));
+  page.document.body.append(view);
+  view.querySelector(".gen-bounds input").value = "10:00";
+  fire(view.querySelector(".gen-preferences"), "change");
+  assert.equal(kept.earliest, "10:00");
+  assert.equal(kept.weights.seats, 3);
 });
 
 test("course suggestions show course names and add the selected choice", async () => {

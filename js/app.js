@@ -690,9 +690,13 @@ async function packagesForExactCourse(code, term) {
   // omits a linked partner, resolve that class number exactly before refusing
   // to generate incomplete registration packages.
   let expanded = expandCoursePackages(entry, term, linkedTo);
+  // Partners whose lookup failed, so nobody knows whether they are offered.
+  let unresolved = [];
   if (expanded.missing.length) {
     const pulled = await Promise.allSettled(expanded.missing.map((number) => searchAllPages({ q: number, term })));
     const additions = [];
+    unresolved = expanded.missing.filter((_, index) =>
+      pulled[index].status !== "fulfilled" || pulled[index].value.pagesFailed > 0);
     pulled.forEach((answer, index) => {
       if (answer.status !== "fulfilled") return;
       const wanted = expanded.missing[index];
@@ -703,13 +707,17 @@ async function packagesForExactCourse(code, term) {
     });
     entry = { ...entry, sections: [...entry.sections, ...additions] };
     expanded = expandCoursePackages(entry, term, linkedTo);
+    // Barrett keeps rows for sections Ohio State does not offer. When Ohio State
+    // answered and does not list one, nobody can register for it, so it only
+    // costs the packages that need it, which expandCoursePackages already omits.
+    unresolved = unresolved.filter((number) => expanded.missing.includes(number));
   }
 
   return {
     code,
     packages: expanded.packages.map((pkg) => describePackage(pkg, term, { seatsFor, ratingFor })),
     missingCourse: false,
-    missingLinked: expanded.missing,
+    missingLinked: unresolved,
     // A result page that failed may have carried sections of this course.
     partial: (result.pagesFailed ?? 0) > 0,
   };
@@ -813,7 +821,7 @@ async function runGenerator(preferences) {
     if (missing.length || incomplete.length) {
       const notes = [];
       if (missing.length) notes.push(`Not offered: ${missing.join(", ")}.`);
-      if (incomplete.length) notes.push(`Could not resolve every linked section for ${incomplete.map((group) => group.label).join(", ")}.`);
+      if (incomplete.length) notes.push(`Ohio State did not answer for every lab or recitation in ${incomplete.map((group) => group.label).join(", ")}. Try again in a moment.`);
       generator.phase = "error";
       generator.note = notes.join(" ");
       paintGenerator();
@@ -908,6 +916,10 @@ function paintGenerator(term = els.term.value) {
     onRemove: removeDesiredCourse,
     onSuggest: generatorSuggestions,
     onGenerate: runGenerator,
+    onPreferences: (preferences) => {
+      generator.preferences = preferences;
+      if (term) savePlanner(term);
+    },
     onUse: (result) => useGeneratedSchedule(result, term),
     onPin: toggleGeneratorPin,
   }));

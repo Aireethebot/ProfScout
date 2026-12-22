@@ -1265,22 +1265,27 @@ body {
 
 .gen-weights {
   display: grid;
-  grid-template-columns: repeat(2, minmax(12rem, 1fr));
-  gap: 0.5rem 1rem;
-  margin: 1rem 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem 1.4rem;
+  min-width: 0;
+  margin: 1.1rem 0;
+  padding: 1rem 0 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
 }
 
-.gen-weight {
-  display: grid;
-  grid-template-columns: minmax(9rem, 1fr) minmax(6rem, 1fr) 5.5rem;
-  align-items: center;
-  gap: 0.6rem;
-  color: var(--mute);
-  font-size: 0.78rem;
-}
-
-.gen-weight input { width: 100%; accent-color: var(--scarlet); }
-.gen-weight-value { color: var(--ink); font-size: 0.7rem; text-align: right; }
+.gen-weights > legend { float: left; grid-column: 1 / -1; width: 100%; margin: 0; padding: 0; }
+.gen-weights-note { grid-column: 1 / -1; margin: -0.6rem 0 0; color: var(--mute); font-size: 0.78rem; }
+.gen-weight { min-width: 0; margin: 0; padding: 0; border: 0; }
+.gen-weight-name { padding: 0; margin-bottom: 0.35rem; color: var(--ink); font-size: 0.8rem; font-weight: 500; }
+.gen-choices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; padding: 3px; border-radius: 10px; background: var(--sunk); }
+.gen-choice { position: relative; display: flex; cursor: pointer; }
+.gen-choice input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.gen-choice span { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 2.1rem; padding: 0 0.2rem; border-radius: 7px; color: var(--mute); font-size: 0.74rem; text-align: center; }
+.gen-choice:hover span { color: var(--ink); }
+.gen-choice input:checked + span { background: var(--paper); color: var(--scarlet); font-weight: 600; box-shadow: 0 1px 3px #0000001f; }
+.gen-choice input:focus-visible + span { outline: 2px solid var(--scarlet); outline-offset: 1px; }
+.gen-need { margin: 0.6rem 0 0; color: var(--mute); font-size: 0.78rem; }
 .gen-note { margin: 0 0 1rem; color: var(--mute); font-size: 0.85rem; }
 .gen-note.is-error { color: var(--scarlet); }
 .gen-results { margin-top: 1.4rem; }
@@ -1322,7 +1327,7 @@ body {
   .gen-head .plan-action { margin-top: 0.7rem; }
   .gen-bounds { grid-template-columns: 1fr 1fr; }
   .gen-check { grid-column: 1 / -1; }
-  .gen-weights { grid-template-columns: 1fr; }
+  .gen-weights { grid-template-columns: minmax(0, 1fr); }
   .gen-metrics { grid-template-columns: repeat(3, 1fr); }
   .gen-sections li { grid-template-columns: 1fr; gap: 0.15rem; }
 }
@@ -1330,7 +1335,9 @@ body {
 @media (max-width: 28rem) {
   .gen-add { grid-template-columns: 1fr; }
   .gen-add-button { grid-column: 1; }
-  .gen-bounds { grid-template-columns: 1fr; }
+  .gen-bounds { grid-template-columns: minmax(0, 1fr); }
+  /* iPhones give a time box its own width, which pushes it out of the card. */
+  .gen-bounds input[type="time"] { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; box-sizing: border-box; }
   .gen-check { grid-column: 1; }
   .gen-result-head { display: block; }
   .gen-use { margin-top: 0.7rem; }

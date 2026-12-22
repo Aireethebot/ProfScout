@@ -18,7 +18,8 @@ const MODE_CHOICES = [
   ["arranged", "Arranged / other"],
 ];
 
-const PRIORITY_LABELS = ["Ignore", "Tie-breaker", "Important", "Very important"];
+// Index is the weight the planner uses, 0 to 3.
+const PRIORITY_LABELS = ["Not at all", "A little", "Important", "Very"];
 const FACTOR_LABELS = new Map(WEIGHTS);
 
 function el(tag, className, text) {
@@ -102,6 +103,7 @@ function resultCard(result, index, preferences, pins, onUse, onPin) {
 export function renderGenerator({
   desired, preferences, results = [], phase = "idle", note = "", pins = {},
   onBack, onAdd, onRemove, onSuggest = async () => [], onGenerate, onUse, onPin = () => {},
+  onPreferences = () => {},
 }) {
   const wrap = el("section", "generator");
   const head = el("header", "gen-head");
@@ -181,7 +183,7 @@ export function renderGenerator({
   wrap.append(chips);
 
   const form = el("form", "gen-preferences");
-  form.append(el("h3", "gen-subtitle", "Constraints and priorities"));
+  form.append(el("h3", "gen-subtitle", "Your limits"));
 
   const bounds = el("div", "gen-bounds");
   const earliestLabel = el("label", "f-label", "No class before");
@@ -222,11 +224,15 @@ export function renderGenerator({
   modes.append(el("span", "gen-mode-note", "Online / distance includes classes with no set meeting time."));
   form.append(modes);
 
-  const weights = el("div", "gen-weights");
+  const weights = el("fieldset", "gen-weights");
+  weights.append(el("legend", "gen-subtitle", "How important is each of these to you?"));
+  weights.append(el("p", "gen-weights-note", "Your answers decide which schedules are listed first."));
   const controls = new Map();
   for (const [key, text] of WEIGHTS) {
-    const control = el("label", "gen-weight");
-    const name = el("span", "gen-weight-name", text);
+    // Buttons with every answer in view, not a slider: a slider showed one word
+    // at a time, so nobody could tell what the word was measured against.
+    const control = el("fieldset", "gen-weight");
+    const name = el("legend", "gen-weight-name", text);
     if (key === "rating") {
       const help = el("span", "gen-help", "ⓘ");
       help.title = "Uses the instructor's overall RateMyProfessors rating when at least 5 ratings are available. Unrated instructors are neutral.";
@@ -235,17 +241,21 @@ export function renderGenerator({
       name.append(document.createTextNode(" "), help);
     }
     control.append(name);
-    const range = el("input");
-    range.type = "range";
-    range.min = "0";
-    range.max = "3";
-    range.step = "1";
-    range.value = String(preferences.weights?.[key] ?? 1);
-    range.setAttribute("aria-label", `${text} priority, zero to three`);
-    const output = el("output", "gen-weight-value", PRIORITY_LABELS[Number(range.value)]);
-    range.addEventListener("input", () => { output.textContent = PRIORITY_LABELS[Number(range.value)]; });
-    controls.set(key, range);
-    control.append(range, output);
+    const saved = Math.round(Number(preferences.weights?.[key] ?? 1));
+    const choices = el("div", "gen-choices");
+    const radios = PRIORITY_LABELS.map((word, value) => {
+      const choice = el("label", "gen-choice");
+      const radio = el("input");
+      radio.type = "radio";
+      radio.name = `gen-weight-${key}`;
+      radio.value = String(value);
+      radio.checked = value === saved;
+      choice.append(radio, el("span", null, word));
+      choices.append(choice);
+      return radio;
+    });
+    controls.set(key, radios);
+    control.append(choices);
     weights.append(control);
   }
   form.append(weights);
@@ -254,15 +264,23 @@ export function renderGenerator({
   generate.type = "submit";
   generate.disabled = phase === "loading" || desired.length < 2;
   form.append(generate);
+  if (desired.length < 2 && phase !== "loading") {
+    form.append(el("p", "gen-need", desired.length ? "Add one more course to generate schedules." : "Add at least two courses to generate schedules."));
+  }
+  const chosen = () => ({
+    earliest: earliest.value,
+    latest: latest.value,
+    excludeFull: excludeFull.checked,
+    allowedModes: [...modeControls].filter(([, checkbox]) => checkbox.checked).map(([key]) => key),
+    weights: Object.fromEntries([...controls].map(([key, radios]) =>
+      [key, Number(radios.find((radio) => radio.checked)?.value ?? 1)])),
+  });
+  // Adding a course redraws this whole form, so a choice is handed over as it
+  // is made. Waiting for Generate threw it away.
+  form.addEventListener("change", () => onPreferences(chosen()));
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    onGenerate({
-      earliest: earliest.value,
-      latest: latest.value,
-      excludeFull: excludeFull.checked,
-      allowedModes: [...modeControls].filter(([, checkbox]) => checkbox.checked).map(([key]) => key),
-      weights: Object.fromEntries([...controls].map(([key, range]) => [key, Number(range.value)])),
-    });
+    onGenerate(chosen());
   });
   wrap.append(form);
 
