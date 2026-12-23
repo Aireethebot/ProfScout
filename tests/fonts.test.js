@@ -10,8 +10,8 @@ const read = (file) => readFileSync(join(root, file), "utf8");
 const sheet = "css/fonts.css";
 // Only shared.css ever held a Google URL. The app stylesheets are checked too so
 // a reintroduction gets caught wherever someone puts it.
-const consumers = ["css/finder.css", "css/stats.css", "wireframes/shared.css"];
-const pages = [["index.html", "css/fonts.css"], ["stats/index.html", "../css/fonts.css"]];
+const consumers = ["css/finder.css", "wireframes/shared.css"];
+const pages = [["index.html", "css/fonts.css"]];
 
 test("no page or stylesheet reaches for Google's font hosts", () => {
   for (const file of [...pages.map(([page]) => page), sheet, ...consumers]) {
@@ -21,9 +21,9 @@ test("no page or stylesheet reaches for Google's font hosts", () => {
   }
 });
 
-// The href differs per page and a wrong one still looks like a link, so resolve
-// it against the page's own directory instead of matching the tag.
-test("both pages link the local faces", () => {
+// A wrong href still looks like a link, so resolve it against the page's own
+// directory instead of matching the tag.
+test("the page links the local faces", () => {
   for (const [page, href] of pages) {
     assert.ok(read(page).includes(`href="${href}"`), page);
     readFileSync(join(root, dirname(page), href));

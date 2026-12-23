@@ -1,5 +1,5 @@
 // ProfScout's own analytics collector. /hit takes one beacon per page load from the site,
-// /stats.json hands back aggregates for the public dashboard at /ProfScout/stats.
+// /stats.json hands back aggregates.
 
 const SITE = 'https://aireethebot.github.io';
 
@@ -29,7 +29,7 @@ export default {
 };
 
 function cors(request, url) {
-  // The dashboard is public, so reads are open. Writes are not.
+  // The totals are public, so reads are open. Writes are not.
   if (url.pathname === '/stats.json') {
     return {
       'access-control-allow-origin': '*',

@@ -14,7 +14,7 @@ __pycache__/
 .wrangler/
 
 # Browser verification writes a probe page, and sometimes a capture to feed it,
-# next to the real page so the relative paths resolve. stats/ is served by
-# Pages, so a stray probe left there would ship.
+# next to the real page so the relative paths resolve. Pages
+# serves the whole repo, so a stray probe would ship.
 probe*.html
 probe*.json

@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 // Regression. The first-party counter landed on top of the beacon without
-// removing it, so both fired while two pages promised no third-party analytics.
+// removing it, so both fired while the site promised no third-party analytics.
 // Any vendor's script breaks that promise, not just this one.
-const PAGES = ["index.html", "stats/index.html"];
+const PAGES = ["index.html"];
 
 function scriptSources(html) {
   const tags = html.matchAll(/<script\b[^>]*\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi);

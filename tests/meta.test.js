@@ -10,7 +10,6 @@ const SITE = "https://aireethebot.github.io/ProfScout/";
 
 const root = new URL("../", import.meta.url);
 const html = readFileSync(new URL("index.html", root), "utf8");
-const stats = readFileSync(new URL("stats/index.html", root), "utf8");
 
 function tags(source, pattern) {
   return [...source.matchAll(pattern)].map((match) => {
@@ -86,9 +85,4 @@ test("the home page example marks the real best of the rows it shows", () => {
 test("both icons are linked and committed", () => {
   assert.match(readFileSync(asset(icon(html, "icon")), "utf8"), /<svg[\s>]/);
   assert.deepEqual(pngSize(asset(icon(html, "apple-touch-icon"))), [180, 180]);
-});
-
-test("the stats page stays unshareable", () => {
-  assert.equal(meta(stats, "robots", "name"), "noindex");
-  assert.equal(metas(stats).filter((t) => /^(og|twitter):/.test(t.property ?? t.name ?? "")).length, 0);
 });

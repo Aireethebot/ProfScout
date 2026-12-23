@@ -125,7 +125,6 @@ index.html            the whole page
 css/finder.css        shared calendar, schedule and filter primitives
 css/workspace.css     the workspace, command palette and responsive design
 css/fonts.css         the three families, self hosted
-css/stats.css         the /stats page
 css/refresh.css       card layout, brand, theme switch and compare table
 assets/fonts/         the woff2 files and their licenses
 js/
@@ -157,7 +156,6 @@ js/
   format.js           days, times, units, names
   hit.js              one page-view ping, off until the worker has an address
   analytics.js        the one place the worker URL lives
-  stats.js            the /stats dashboard
 scripts/              the snapshot jobs, and the records import
 mcp/                  the MCP server for AI agents
 data/                 the snapshots, committed
@@ -165,7 +163,6 @@ docs/                 what OSU's API, Barrett's schedule and the records get wro
 tests/                node:test, zero dependencies
 wireframes/           three layouts considered first
 analytics/            the page-view counter, a Cloudflare Worker
-stats/                the page that reads the counter
 ```
 
 ### Details

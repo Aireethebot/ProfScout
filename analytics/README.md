@@ -1,6 +1,6 @@
 # finder-analytics
 
-The counter behind [/ProfScout/stats](https://aireethebot.github.io/ProfScout/stats/).
+A page-view counter for ProfScout, built but not switched on.
 A single Cloudflare Worker with a D1 database. No third-party analytics service
 is involved, and no IP address ever reaches storage.
 
@@ -9,7 +9,7 @@ is involved, and no IP address ever reaches storage.
 - `POST /hit` — one beacon per page load, sent by `js/hit.js`. Rejects anything
   whose `Origin` is not the site, and drops known bots. Always answers `204` so
   a dropped hit looks the same as a counted one.
-- `GET /stats.json?days=30` — public aggregates for the dashboard.
+- `GET /stats.json?days=30` — public aggregates.
 
 ## How a visitor is counted
 
