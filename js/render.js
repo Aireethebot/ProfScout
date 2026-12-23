@@ -345,7 +345,8 @@ export function renderCourse({ course, sections }, term, sort = "", { forceOpen 
     compareButton.addEventListener("click", () => {
       const opening = compareButton.getAttribute("aria-expanded") !== "true";
       if (opening && !panel) {
-        panel = renderCompare(lectureGroups, course, term);
+        // Grouped again, as grades that landed since can change the order.
+        panel = renderCompare(groupByInstructor(lectureGroups.flatMap((group) => group.sections), sort, term, course), course, term);
         head.after(panel);
       }
       if (panel) panel.hidden = !opening;
@@ -415,7 +416,8 @@ export function renderCourse({ course, sections }, term, sort = "", { forceOpen 
       if (inHeading) back = heading.querySelector(".teacher-open");
     }
     if (panel) {
-      const next = renderCompare(lectureGroups, course, term);
+      const groups = groupByInstructor(lectureGroups.flatMap((group) => group.sections), sort, term, course);
+      const next = renderCompare(groups, course, term);
       next.hidden = panel.hidden;
       const buttons = (from, kind) => [...from.querySelectorAll(kind)];
       const sorted = buttons(panel, ".compare-sort").findIndex((button) => button.parentNode.hasAttribute("aria-sort"));

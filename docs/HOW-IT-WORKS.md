@@ -42,7 +42,7 @@ browser does all the work.
 
 ## Tests
 
-`npm test` runs about 800 tests in `tests/`. They load the real `index.html` into a fake browser,
+`npm test` runs more than 900 tests in `tests/`. They load the real `index.html` into a fake browser,
 so they check the page the way a student uses it.
 
 ## Where to start reading

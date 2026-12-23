@@ -14,7 +14,7 @@ import { gradeLoadState, loadGrades, loadGradeCourse, gradesFailed } from "./gra
 import { linkedTo, loadSeats as loadSeatCounts, seatsFor, seatsTerm, seatsUpdated, seatsSectionCount, seatsFailed, withSeatInstructors } from "./seats.js";
 import { loadInstructorAssignments, recoveredCoursesFor } from "./instructors.js";
 import { loadTrend } from "./trend.js";
-import { markSaved, renderDetail } from "./detail.js";
+import { addCourseShare, markSaved, renderDetail } from "./detail.js";
 import { loadHeadshots } from "./headshots.js";
 import { applyFilters, hiddenFor, isActive, parseBusy, formatBusy, DEFAULTS } from "./filters.js";
 import { busyLabel } from "./format.js";
@@ -153,6 +153,7 @@ let generatorRequest = 0;
 let pendingClass = "";
 // Metadata shared by all detail panes.
 let detailFiles = null;
+let courseCodes = null;
 let detailVersion = 0;
 // A `gen` link built before Ohio State reworded the category it names.
 let staleGen = null;
@@ -458,6 +459,20 @@ function planUrl() {
 const NOT_STORED = "This browser could not store your schedule change, so it will be gone when you close this page. Use Share on the Schedule tab to keep a copy.";
 // Said in the open pane too, which covers the status line on a phone.
 let notStored = false;
+// The status line the warning took the place of. Any newer line forgets it.
+let beforeWarning = null;
+
+function warnNotStored(message) {
+  const was = beforeWarning ?? { text: els.status.textContent, kind: els.status.dataset.kind };
+  setStatus(message, "error");
+  beforeWarning = was;
+}
+
+/** The schedule is stored after all, so the line comes back as it was. */
+function clearNotStored() {
+  notStored = false;
+  if (beforeWarning) setStatus(beforeWarning.text, beforeWarning.kind);
+}
 
 function storeSchedule() {
   // An edit makes the schedule on screen the student's own answer to the link.
@@ -485,6 +500,7 @@ function followOtherTab(event) {
   // The terms are still loading, and the page draws itself once they are here.
   if (!term) return;
   els.scheduleCount.textContent = String(scheduleIds(schedule, term).length);
+  showSavedLink(term);
   if (state.view === "schedule") {
     if (!asideAgain && planIds(term) === before) return;
     writeUrl({ ...urlState(), term, plan: planParam(term), classNumber: "" });
@@ -567,7 +583,11 @@ function toggleSchedule(found, term) {
   else {
     const row = els.results.querySelector(`[data-class-number="${number}"]`);
     if (row) keepingSaveFocus(() => applySelection(row));
-    if (scheduleNote) setStatus(scheduleNote, "error");
+    if (notStored) warnNotStored(scheduleNote);
+    else {
+      clearNotStored();
+      if (scheduleNote) setStatus(scheduleNote, "error");
+    }
     scheduleNote = "";
   }
 }
@@ -683,13 +703,15 @@ async function refreshSchedule(ids, term, { addMissing = false } = {}) {
     schedule = mergeScheduleItem(schedule, scheduleItem(found, term, [...resolvedEntries, ...fallbacks], old));
   }
   const stored = saveSchedule(schedule);
-  notStored = !stored;
+  if (stored) clearNotStored();
+  // Storing the same classes again and failing loses nothing. A link's are new.
+  else if (addMissing) notStored = true;
   const missed = wanted.filter((number) => !baseByNumber.has(number) && !unanswered.includes(number) && stillWanted(number));
   const notes = [];
   if (unanswered.length) notes.push(`Ohio State did not answer for section${unanswered.length === 1 ? "" : "s"} ${unanswered.join(", ")}. Try again in a moment.`);
   if (missed.length) notes.push(`Could not refresh section${missed.length === 1 ? "" : "s"} ${missed.join(", ")}; ${missed.length === 1 ? "it" : "they"} may no longer be offered this term.`);
   if (seatsFailed(term)) notes.push("The file that links lectures to labs and recitations did not load, so those could not be checked. Try again in a moment.");
-  if (!stored) notes.push(NOT_STORED);
+  if (notStored) notes.push(NOT_STORED);
   if (missingLinked.size) notes.push(`Could not load linked section${missingLinked.size === 1 ? "" : "s"} ${[...missingLinked].join(", ")}.`);
   return { note: notes.join(" ") || "Schedule and linked sections refreshed from Ohio State.", failed: unanswered.length, before };
 }
@@ -1251,7 +1273,6 @@ function applySelection(row, { quiet = false } = {}) {
     // on the next click, and a loader that fails drops its own in-flight memo, so
     // without this every later click would start the dead fetch again.
     detailFiles ??= Promise.all([
-      loadRatingCourses().catch((error) => console.warn("rating course codes unavailable", error)),
       loadHeadshots().catch((error) => console.warn("headshots unavailable", error)),
       // Resolves to null, not an error, until the records request is fulfilled.
       loadGrades().catch((error) => console.warn("grade curves unavailable", error)),
@@ -1260,10 +1281,16 @@ function applySelection(row, { quiet = false } = {}) {
     // while the files were still in flight would never get its pane back.
     // Redrawing the body rather than calling showDetail again leaves focus alone.
     const opened = row.dataset.classNumber;
+    const stillOpen = () => openedVersion === detailVersion && opened === els.results.querySelector(".is-selected")?.dataset.classNumber;
+    const redraw = () => keepingSaveFocus(() => els.detailBody.replaceChildren(draw()));
     Promise.all([detailFiles, loadGradeCourse(found.course).catch((error) => console.warn("grade history unavailable", error))]).then(() => {
-      if (openedVersion === detailVersion && opened === els.results.querySelector(".is-selected")?.dataset.classNumber) {
-        keepingSaveFocus(() => els.detailBody.replaceChildren(draw()));
-      }
+      if (stillOpen()) redraw();
+    });
+    // One line needs this file, so the photo and grades do not wait for it.
+    courseCodes ??= loadRatingCourses().catch((error) => console.warn("rating course codes unavailable", error));
+    courseCodes.then(() => {
+      // The ratings themselves can land after the pane was drawn without them.
+      if (stillOpen() && !addCourseShare(els.detailBody, found.section, found.course)) redraw();
     });
   }
   return true;
@@ -1310,6 +1337,7 @@ function focusResults() {
 // The status element is never removed or hidden, only its text changes. A live
 // region that was hidden when content arrived usually goes unannounced.
 function setStatus(message, kind = "info") {
+  beforeWarning = null;
   els.status.textContent = message ?? "";
   els.status.dataset.kind = kind;
 }
@@ -1406,6 +1434,15 @@ function restoreSearch(entry) {
   runSearch({ ...entry, term: els.term.value });
 }
 
+/** The home page's way back to the saved classes, there only when there are some. */
+function showSavedLink(term) {
+  const link = document.querySelector("#welcome-saved");
+  const saved = scheduleIds(schedule, term).length;
+  if (!saved && document.activeElement === link) document.querySelector("#welcome-plan").focus({ preventScroll: true });
+  link.hidden = !saved;
+  document.querySelector("#welcome-saved-note").textContent = `${saved} saved section${saved === 1 ? "" : "s"} for ${termName(term)}`;
+}
+
 /**
  * The landing screen. Everything here comes from snapshots already in memory,
  * so it costs no extra request and never delays first paint. It also does not
@@ -1439,9 +1476,7 @@ function showWelcome(term) {
 
   document.querySelector("#w-head").hidden = !best.length;
   // Saved sections are a tap away from the landing screen, not only after a search.
-  const saved = scheduleIds(schedule, term).length;
-  document.querySelector("#welcome-saved").hidden = !saved;
-  document.querySelector("#welcome-saved-note").textContent = `${saved} saved section${saved === 1 ? "" : "s"} for ${termName(term)}`;
+  showSavedLink(term);
   els.wList.replaceChildren(
     ...best.map((person) => {
       const name = `${person.firstName} ${person.lastName}`;
@@ -2267,6 +2302,8 @@ async function init() {
     if (!onScreen()) {
       saveSchedule(schedule);
       els.scheduleCount.textContent = String(scheduleIds(schedule, els.term.value).length);
+      // Not when the browser refused them: they are gone with this page.
+      if (!notStored) showSavedLink(els.term.value);
       return;
     }
     scheduleNote = note;

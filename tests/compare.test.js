@@ -13,7 +13,7 @@ test("an instructor with no open seats can't be best while others have seats", (
   const best = winners(rows);
   assert.equal(best.gpa, undefined, "only one open instructor has a GPA, so nobody wins it");
   assert.equal(best.rating, 3.2);
-  assert.equal(best.open, 25);
+  assert.equal("open" in best, false, "more empty seats is not a better professor");
 });
 
 test("when every section is full, nobody is marked closed", () => {

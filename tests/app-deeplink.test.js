@@ -312,3 +312,32 @@ test("grades for related courses fill in without redrawing the page", async (t) 
   assert.equal(card.querySelector(".compare-scroll").scrollLeft, 115);
   assert.equal(card.querySelector("th[aria-sort]")?.textContent, label);
 });
+
+test("Compare opened after grades arrive follows the GPA order", async (t) => {
+  const math = entry("MATH", "1151", "Calculus 1", [
+    taught(3001, MWF, "9:00 AM", "9:55 AM", ["Ada Teacher"]), taught(3002, MWF, "1:00 PM", "1:55 PM", ["Paolo Bucci"]),
+    taught(3003, MWF, "2:00 PM", "2:55 PM", ["Aaron Able"]),
+  ]);
+  for (const sort of ["gpa", ""]) {
+    let release;
+    const held = new Promise((resolve) => { release = resolve; });
+    t.after(serve());
+    const served = globalThis.fetch;
+    globalThis.fetch = async (url, init) => {
+      if (String(url) === "data/grades.json") return { ok: true, status: 200, json: async () => ({ released: "2026", subjects: { MATH: "grades/MATH.json" }, instructors: { "bucci.2": { name: "Paolo Bucci", terms: 9, courses: {} } } }) };
+      if (String(url) === "data/grades/MATH.json") { await held; return { ok: true, status: 200, json: async () => ({ subject: "MATH", instructors: { "bucci.2": { "MATH 1151": GRADES.instructors["bucci.2"].courses["CSE 2221"] } } }) }; }
+      if (/classes.search/.test(String(url))) return { ok: true, status: 200, json: async () => ({ data: { totalItems: 2, totalPages: 1, courses: [COURSES[0], math] } }) };
+      return served(url, init);
+    };
+    const page = await followed(`${PAGE}?sort=${sort}`, { rows: 2 });
+    const details = page.el("details.related");
+    details.open = true;
+    fire(details, "toggle");
+    const card = details.querySelector(".course");
+    release();
+    await until(() => card.querySelector(".teacher-gpa"), "the GPA");
+    card.querySelector(".course-compare").click();
+    const names = card.querySelectorAll(".compare-name").map((node) => node.textContent);
+    assert.deepEqual(names, sort ? ["Paolo Bucci", "Aaron Able", "Ada Teacher"] : ["Aaron Able", "Paolo Bucci", "Ada Teacher"]);
+  }
+});

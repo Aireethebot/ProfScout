@@ -159,3 +159,55 @@ test("a section opened while the snapshot is in flight still gets its photo", as
   assert.equal(face(page).tagName, "IMG");
   assert.equal(face(page).src, "https://opic.osu.edu/gomori.1?width=100");
 });
+
+const scope = (page) => page.all("#detail-body .d-scope");
+
+test("a stalled course-codes file holds back only its own line", async () => {
+  const heldCodes = hold();
+  const page = await mountApp({ query: "CSE 2221", term: TERM, fetch: serve({ heldCodes }) });
+  await until(() => page.all(".section").length === 2, "the sections to paint");
+  click(page, 1001);
+  click(page, 1002);
+  await until(() => face(page).tagName === "IMG", "the photo, without the codes");
+  assert.equal(scope(page).length, 0);
+
+  const reviews = page.el("#detail-body .review-details");
+  const save = page.el("#detail-body .d-plan");
+  reviews.open = true;
+  save.focus();
+  heldCodes.release();
+  await until(() => scope(page).length, "the line");
+  await settle();
+  assert.equal(scope(page).length, 1);
+  assert.match(scope(page)[0].textContent, /CSE 2221/);
+  assert.equal(page.el("#detail-body .review-details"), reviews, "the pane was not redrawn");
+  assert.equal(reviews.open, true);
+  assert.equal(page.document.activeElement, save);
+});
+
+test("the codes line still arrives after Save redraws the pane", async (t) => {
+  const before = globalThis.localStorage;
+  const values = new Map();
+  globalThis.localStorage = { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
+  t.after(() => { globalThis.localStorage = before; });
+  const heldCodes = hold();
+  const page = await mountApp({ query: "CSE 2221", term: TERM, fetch: serve({ heldCodes }) });
+  await until(() => page.all(".section").length === 2, "the sections to paint");
+  click(page, 1002);
+  page.el("#detail-body .d-plan").click();
+  await settle();
+  heldCodes.release();
+  await until(() => scope(page).length === 1, "the line");
+});
+
+test("codes that land after the pane was closed add nothing", async () => {
+  const heldCodes = hold();
+  const page = await mountApp({ query: "CSE 2221", term: TERM, fetch: serve({ heldCodes }) });
+  await until(() => page.all(".section").length === 2, "the sections to paint");
+  click(page, 1002);
+  page.el("#detail-back").click();
+  const shown = page.el("#detail-body").textContent;
+  heldCodes.release();
+  await settle(5);
+  assert.equal(page.el("#detail-body").textContent, shown);
+});

@@ -1,9 +1,9 @@
 // In plain English: Builds the right-hand panel you see after clicking a section: grade history, ratings, seats,
 // room, and the Save button.
 //
-// The right pane. Nothing here fetches. The course codes it reads are the one
-// thing not already in memory when a section is selected, and app.js redraws
-// the body once they land.
+// The right pane. Nothing here fetches. The photo, grades and course codes may
+// not be in memory when a section is selected. app.js redraws the body once for
+// the first two, and adds the one line the codes give with addCourseShare.
 
 import { formatWhen, formatUnits, instructorsOf, distinctMeetings, attributesOf, attributeLabel, sectionFlags, trendLabel } from "./format.js";
 import { assignmentNote } from "./instructors.js";
@@ -457,6 +457,24 @@ function gradeBlock(person, course) {
   return wrap;
 }
 
+/**
+ * Add the "how many of these ratings are for this course" line to a pane drawn
+ * before that file landed, touching nothing else in it. False when the pane was
+ * drawn before the ratings too, and so has no reviews to add it to.
+ */
+export function addCourseShare(pane, section, course) {
+  const people = instructorsOf(section);
+  const rating = people.length === 1 ? ratingFor(people[0]) : null;
+  if (!rating) return true;
+  const reviews = pane.querySelector(".review-details");
+  if (!reviews) return false;
+  const share = courseShare(rating, course);
+  if (share && !reviews.querySelector(".d-scope")) {
+    (reviews.querySelector(".spread-cap") ?? reviews.querySelector(".d-figs")).after(el("p", "d-note d-scope", scopeLine(share)));
+  }
+  return true;
+}
+
 export function renderDetail({ section, course, term, entries, formatDate, shareUrl, scheduled = false, onSchedule, notice = "" }) {
   const wrap = document.createDocumentFragment();
   const people = instructorsOf(section);
@@ -498,9 +516,10 @@ export function renderDetail({ section, course, term, entries, formatDate, share
       reviews.append(spreadBar(spread));
       reviews.append(el("div", "d-cap spread-cap", "1 to 5, left to right"));
     }
-    // Null while data/ratings-courses.json is still on its way. app.js redraws.
+    // Null while data/ratings-courses.json is still on its way. addCourseShare
+    // puts the line here once it lands.
     const share = courseShare(rating, course);
-    if (share) reviews.append(el("p", "d-note", scopeLine(share)));
+    if (share) reviews.append(el("p", "d-note d-scope", scopeLine(share)));
 
     if (rating.numRatings < 5) {
       reviews.append(el("p", "d-note", `Only ${rating.numRatings} ratings, so treat this as thin evidence.`));

@@ -562,3 +562,155 @@ test("another tab's change before the terms load leaves a shared link's term alo
   release();
   await until(() => page.el(".plan-item"), "the shared schedule");
 });
+
+/** Storage that refuses writes while `full` is set. */
+function flakyStorage(t) {
+  const before = globalThis.localStorage;
+  const store = memoryStorage();
+  const flaky = { full: false, getItem: store.getItem, setItem: (key, value) => { if (flaky.full) throw new Error("QuotaExceededError"); store.setItem(key, value); } };
+  globalThis.localStorage = flaky;
+  t.after(() => { globalThis.localStorage = before; });
+  return flaky;
+}
+
+async function flakyPage(t, gate = null) {
+  t.after(serve([], gate));
+  const storage = flakyStorage(t);
+  const page = await mountApp({ query: "CSE 2221", term: TERM });
+  await until(() => page.el('.section[data-class-number="1011"]'), "the section rows");
+  const open = (number) => page.el(`.section[data-class-number="${number}"]`).click();
+  const save = () => page.el("#detail-body .d-plan").click();
+  const line = () => page.el("#status").textContent;
+  const warned = () => Boolean(page.el("#detail-body .d-warning"));
+  return { page, storage, open, save, line, warned };
+}
+const WARNING = /could not store your schedule/;
+
+test("a refresh that cannot be stored does not warn about a change nobody made", async (t) => {
+  const { page, storage, open, save, line, warned } = await flakyPage(t);
+  open(1012);
+  save();
+  storage.full = true;
+  page.el("#view-schedule").click();
+  await until(() => /refreshed|linked section/.test(line()), "the refresh");
+  assert.doesNotMatch(line(), WARNING);
+  page.el("#view-list").click();
+  open(1011);
+  assert.equal(warned(), false);
+});
+
+test("a shared link that cannot be stored warns", async (t) => {
+  t.after(serve());
+  flakyStorage(t).full = true;
+  const page = await mountApp({ url: `https://aireethebot.github.io/ProfScout/?term=${TERM}&plan=1011` });
+  await until(() => page.el(".plan-item"), "the shared schedule");
+  assert.match(page.el("#status").textContent, WARNING);
+});
+
+test("a save that works puts back the line the warning replaced", async (t) => {
+  const { page, storage, open, save, line, warned } = await flakyPage(t);
+  const counts = line();
+  const kind = page.el("#status").dataset.kind;
+  open(1011);
+  storage.full = true;
+  save();
+  save();
+  assert.match(line(), WARNING);
+  assert.equal(page.el("#status").dataset.kind, "error");
+  storage.full = false;
+  save();
+  assert.equal(line(), counts, "two failures still remember the line before the first");
+  assert.equal(page.el("#status").dataset.kind, kind);
+  assert.equal(warned(), false);
+});
+
+test("a line written since the warning is not replaced by an older one", async (t) => {
+  const { page, storage, open, save, line } = await flakyPage(t);
+  const counts = line();
+  open(1011);
+  storage.full = true;
+  save();
+  page.el("#view-schedule").click();
+  await until(() => page.el(".plan-remove"), "the schedule");
+  page.el(".plan-remove").click();
+  assert.match(line(), WARNING);
+  // A search on its way keeps List from repainting, so the warning stays up.
+  const served = globalThis.fetch;
+  globalThis.fetch = (url, init) => (/classes.search/.test(String(url)) ? new Promise(() => {}) : served(url, init));
+  page.el("#q").value = "MATH 1151";
+  fire(page.el("#search"), "submit");
+  const now = line();
+  storage.full = false;
+  const button = page.el("#detail-body .d-plan");
+  if (button) button.click();
+  assert.equal(line(), now);
+  assert.notEqual(line(), counts);
+});
+
+test("a refresh that stores a failed save clears the warning on List too", async (t) => {
+  const gate = gated();
+  const { page, storage, open, save, line, warned } = await flakyPage(t, gate);
+  open(1011);
+  page.el("#view-schedule").click();
+  page.el("#view-list").click();
+  open(1011);
+  save();
+  page.el("#view-schedule").click();
+  page.el("#view-list").click();
+  const counts = line();
+  open(1012);
+  storage.full = true;
+  save();
+  assert.match(line(), WARNING);
+  storage.full = false;
+  gate.open();
+  await until(() => !WARNING.test(line()), "the line to clear");
+  assert.equal(line(), counts);
+  open(1013);
+  assert.equal(warned(), false);
+});
+
+test("the home page's saved link follows another tab", async (t) => {
+  await withSaved(t, 1012);
+  const saved = globalThis.localStorage.getItem("finder.schedule.v1");
+  const empty = JSON.stringify({ version: 1, items: [] });
+  globalThis.localStorage.setItem("finder.schedule.v1", empty);
+  const page = await mountApp({ url: `https://aireethebot.github.io/ProfScout/?term=${TERM}` });
+  await until(() => page.el("#w-stats").textContent !== "", "the home page");
+  const link = page.el("#welcome-saved");
+  const sync = (value) => { globalThis.localStorage.setItem("finder.schedule.v1", value); fire(page.window, "storage", { key: "finder.schedule.v1" }); };
+  assert.equal(link.hidden, true);
+  sync(saved);
+  assert.equal(link.hidden, false);
+  assert.match(page.el("#welcome-saved-note").textContent, /^1 saved section for/);
+  link.focus();
+  sync(saved.replaceAll(`"term":"${TERM}"`, '"term":"1272"'));
+  assert.equal(link.hidden, true, "another term's classes are not this one's");
+  assert.equal(page.document.activeElement, page.el("#welcome-plan"), "focus is not dropped with the link");
+});
+
+test("a shared link that lands on the home page shows the saved link", async (t) => {
+  const gate = gated();
+  t.after(serve([], gate));
+  flakyStorage(t);
+  const page = await mountApp({ url: `https://aireethebot.github.io/ProfScout/?term=${TERM}&plan=1011` });
+  await until(() => page.el("#term").value === TERM, "the terms");
+  page.el("#view-list").click();
+  assert.equal(page.el("#welcome-saved").hidden, true);
+  gate.open();
+  await until(() => page.el("#schedule-count").textContent === "1", "the link's classes");
+  await until(() => page.el("#welcome-saved").hidden === false, "the saved link");
+});
+
+test("a shared link that could not be stored is not called saved on the home page", async (t) => {
+  const gate = gated();
+  t.after(serve([], gate));
+  flakyStorage(t).full = true;
+  const page = await mountApp({ url: `https://aireethebot.github.io/ProfScout/?term=${TERM}&plan=1011` });
+  await until(() => page.el("#term").value === TERM, "the terms");
+  page.el("#view-list").click();
+  gate.open();
+  await until(() => page.el("#schedule-count").textContent === "1", "the link's classes");
+  await settle(3);
+  assert.equal(page.el("#welcome-saved").hidden, true);
+});

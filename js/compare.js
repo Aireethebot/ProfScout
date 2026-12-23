@@ -41,9 +41,10 @@ export function compareRows(groups, course, term) {
 }
 
 // Best value per column, and which way is better. Thin ratings (under 5) never win.
-// Open seats comes first: it decides whether the rest matters at all.
+// Open seats comes first: it decides whether the rest matters at all. It can be
+// sorted but never wins, since more empty seats does not mean a better professor.
 const COLUMNS = [
-  { key: "open", label: "Open seats", better: "high", fmt: (r) => String(r.open) },
+  { key: "open", label: "Open seats", better: "high", wins: false, fmt: (r) => String(r.open) },
   { key: "gpa", label: "Avg GPA", better: "high", fmt: (r) => r.gpa.toFixed(2), note: (r) => `${r.gradeCount.toLocaleString()} grades` },
   { key: "rating", label: "Rating", better: "high", fmt: (r) => `${r.rating.toFixed(1)}`, note: (r) => `${r.ratingCount} reviews`, eligible: (r) => r.ratingCount >= 5 },
   { key: "difficulty", label: "Difficulty", better: "low", fmt: (r) => r.difficulty.toFixed(1), eligible: (r) => r.ratingCount >= 5 },
@@ -64,7 +65,7 @@ export function isClosed(row, rows) {
 export function winners(rows) {
   const best = {};
   for (const col of COLUMNS) {
-    if (!col.better) continue;
+    if (!col.better || col.wins === false) continue;
     const pool = rows.filter((r) => r[col.key] != null && (!col.eligible || col.eligible(r)) && !isClosed(r, rows));
     if (pool.length < 2) continue;
     const pick = col.better === "high" ? Math.max(...pool.map((r) => r[col.key])) : Math.min(...pool.map((r) => r[col.key]));
@@ -156,6 +157,6 @@ export function renderCompare(groups, course, term) {
   table.append(body);
   scroller.append(table);
   wrap.append(scroller);
-  wrap.append(el("p", "compare-foot", "Highlighted is the best in each column among instructors with open seats. Click a heading to sort. Ratings with fewer than 5 reviews can't win. GPA is this course's historical average for that instructor."));
+  wrap.append(el("p", "compare-foot", "Highlighted is the best GPA, rating, difficulty and take again among instructors with open seats. Click a heading to sort. Ratings with fewer than 5 reviews can't win. GPA is this course's historical average for that instructor."));
   return wrap;
 }
