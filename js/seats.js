@@ -367,6 +367,11 @@ export function openSeatsAcross(sections, term) {
   return total;
 }
 
+/** Is every one of these sections known to have no seat left? Unknown is not full. */
+export function allFull(sections, term) {
+  return sections.length > 0 && sections.every((section) => openSeats(section.classNumber, term) === 0);
+}
+
 /**
  * How many sections a term covers, for the landing screen.
  *

@@ -670,6 +670,111 @@ test("a refresh that stores a failed save clears the warning on List too", async
   assert.equal(warned(), false);
 });
 
+test("a refresh that stores a failed save clears the warning in the open pane", async (t) => {
+  const gate = gated();
+  const { page, storage, open, save, warned } = await flakyPage(t, gate);
+  open(1011);
+  save();
+  page.el("#view-schedule").click();
+  page.el("#view-list").click();
+  open(1012);
+  storage.full = true;
+  save();
+  assert.equal(warned(), true);
+  // Photos and grades redraw the pane once when they land.
+  await settle();
+  const heading = page.el("#detail-body .d-name");
+  storage.full = false;
+  gate.open();
+  await until(() => !warned(), "the notice to go");
+  assert.equal(page.el("#detail-body .d-name"), heading, "the pane was not redrawn");
+});
+
+for (const other of [false, true]) test(`the pane's warning stays when another tab's save dropped ${other ? "a class not on screen" : "the class"}`, async (t) => {
+  const gate = gated();
+  const { page, storage, open, save, line, warned } = await flakyPage(t, gate);
+  open(1011);
+  save();
+  // Twice, so that two refreshes are on their way.
+  for (let i = 0; i < 2; i += 1) {
+    page.el("#view-schedule").click();
+    page.el("#view-list").click();
+  }
+  open(1012);
+  storage.full = true;
+  save();
+  if (other) open(1013);
+  await settle();
+  storage.full = false;
+  fire(page.window, "storage", { key: "finder.schedule.v1" });
+  gate.open();
+  await until(() => !WARNING.test(line()), "the refresh");
+  await settle();
+  assert.equal(page.el("#schedule-count").textContent, "1");
+  assert.equal(warned(), true, "the class really was not stored");
+});
+
+/** The saved schedule, reopened with the ratings, and the course codes if asked, held back. */
+async function reopenedWithout(t, { codes = false, fail = false } = {}) {
+  await withSaved(t, 1011);
+  const served = globalThis.fetch;
+  const ratings = gated();
+  const late = gated();
+  let asked = 0;
+  globalThis.fetch = async (url, init) => {
+    if (/ratings\.json/.test(String(url))) {
+      asked += 1;
+      await ratings.wait;
+      if (fail) return { ok: false, status: 404, json: async () => null };
+    }
+    if (codes && /ratings-courses\.json/.test(String(url))) await late.wait;
+    return served(url, init);
+  };
+  t.after(() => { globalThis.fetch = served; });
+  const page = await mountApp({ url: `https://aireethebot.github.io/ProfScout/?term=${TERM}&view=schedule` });
+  await until(() => page.el(".plan-open"), "the saved class");
+  const open = () => page.el('.plan-open[data-class-number="1011"]').click();
+  open();
+  await settle();
+  return { page, open, ratings, late, asked: () => asked, reviews: () => page.all("#detail-body .review-details").length };
+}
+
+test("reviews appear when the ratings land after everything else", async (t) => {
+  const { page, ratings, reviews } = await reopenedWithout(t);
+  assert.equal(reviews(), 0);
+  const heading = page.el("#detail-body .d-name");
+  const seats = page.all("#detail-body .d-block").length;
+  assert.match(heading.querySelector(".teacher-link").href, /search/);
+  ratings.open();
+  await until(() => reviews(), "the reviews");
+  await settle();
+  assert.equal(reviews(), 1);
+  assert.equal(page.el("#detail-body .d-name"), heading, "nothing else in the pane was redrawn");
+  assert.equal(page.all("#detail-body .d-block").length, seats);
+  assert.match(heading.querySelector(".teacher-link").href, /professor\/\d+/, "the name leads to the profile now");
+  assert.equal(page.all("#detail-body .d-scope").length, 1);
+});
+
+test("reviews do not wait for the course codes, and the codes line still follows", async (t) => {
+  const { page, ratings, late, reviews } = await reopenedWithout(t, { codes: true });
+  ratings.open();
+  await until(() => reviews(), "the reviews, without the codes");
+  assert.equal(page.all("#detail-body .d-scope").length, 0);
+  late.open();
+  await until(() => page.all("#detail-body .d-scope").length, "the codes line");
+  assert.equal(reviews(), 1);
+});
+
+test("a ratings file that failed is not fetched again by each class opened", async (t) => {
+  const { open, ratings, asked, reviews } = await reopenedWithout(t, { fail: true });
+  ratings.open();
+  await settle();
+  const before = asked();
+  for (let i = 0; i < 3; i += 1) { open(); await settle(); }
+  assert.equal(asked(), before);
+  assert.equal(reviews(), 0);
+});
+
 test("the home page's saved link follows another tab", async (t) => {
   await withSaved(t, 1012);
   const saved = globalThis.localStorage.getItem("finder.schedule.v1");

@@ -122,6 +122,24 @@ test("a sort key orders instructor blocks by their best rating", () => {
   ]);
 });
 
+test("whoever has no seats goes last under every sort, and unknown seats do not count as none", () => {
+  const sections = [
+    taught(1002, MWF, "8:00 AM", "8:55 AM", ["Diana Ikenberry Kline"]), // 40/40
+    taught(1003, MWF, "9:00 AM", "9:55 AM", ["Ann Abbott"]),            // 41/40
+    taught(1001, MWF, "10:00 AM", "10:55 AM", ["Timothy Long"]),        // 30/40
+    taught(9999, MWF, "11:00 AM", "11:55 AM", ["Zoe Zephyr"]),          // no seat row
+  ];
+  const names = (list, sort) => groupByInstructor(list, sort, "1268").map((g) => g.key);
+  assert.deepEqual(names(sections, ""), ["Timothy Long", "Zoe Zephyr", "Ann Abbott", "Diana Ikenberry Kline"]);
+  assert.deepEqual(names(sections, "rating"), ["Timothy Long", "Zoe Zephyr", "Diana Ikenberry Kline", "Ann Abbott"]);
+  assert.deepEqual(names(sections, "start"), ["Timothy Long", "Zoe Zephyr", "Diana Ikenberry Kline", "Ann Abbott"]);
+  assert.deepEqual(names(sections.slice(0, 2), ""), ["Ann Abbott", "Diana Ikenberry Kline"], "all full keeps the usual order");
+  const another = [...sections, taught(1007, MWF, "1:00 PM", "1:55 PM", ["Ann Abbott"])];
+  assert.deepEqual(names(another, "")[0], "Ann Abbott", "one open section is enough to stay up");
+  const unsure = [...sections, taught(9998, MWF, "1:00 PM", "1:55 PM", ["Ann Abbott"])];
+  assert.deepEqual(names(unsure, "")[0], "Ann Abbott", "so is one whose seats are unknown");
+});
+
 test("blocks the sort cannot place keep their alphabetical order at the end", () => {
   const groups = groupByInstructor([
     taught(1001, MWF, "9:00 AM", "9:55 AM", ["Zoe Zephyr"]),

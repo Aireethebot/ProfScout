@@ -210,9 +210,27 @@
       <div class="results" id="results" role="region" aria-label="Search results" tabindex="-1"></div>
 
       <section class="welcome" id="welcome">
-        <div class="welcome-intro"><span class="welcome-symbol" aria-hidden="true">p.</span><h2>Good classes.<br>Better decisions.</h2><p class="welcome-what">ProfScout helps Ohio State students pick classes. Look up a course or a professor and see ratings, past grades, class times and seats in one place. Then build a schedule where nothing overlaps.</p>
+        <div class="welcome-top">
+        <div class="welcome-intro"><img class="welcome-symbol" src="favicon.svg" alt="" width="60" height="60"><h2>Good classes.<br>Better decisions.</h2><p class="welcome-what">ProfScout helps Ohio State students pick classes. Look up a course or a professor and see ratings, past grades, class times and seats in one place. Then build a schedule where nothing overlaps.</p>
           <button type="button" class="welcome-search" id="welcome-search">Search for a class or professor</button>
           <p class="welcome-try">Or try one of these:</p><div class="quick-courses"><button type="button" data-q="CSE 2221">CSE 2221 <span aria-hidden="true">↗</span></button><button type="button" data-q="MATH 1151">MATH 1151 <span aria-hidden="true">↗</span></button><button type="button" data-q="ENGLISH 1110">ENGLISH 1110 <span aria-hidden="true">↗</span></button></div><button type="button" class="welcome-plan" id="welcome-plan"><strong>Plan a schedule</strong> <span>Pick your courses and get conflict-free schedules, ranked.</span></button><button type="button" class="welcome-plan welcome-saved" id="welcome-saved" hidden><strong>My schedule</strong> <span id="welcome-saved-note"></span></button></div>
+        <!-- Real numbers, copied by hand, so this paints with the page and waits
+             for no file. When refreshing them, change the date under the table. -->
+        <section class="example" aria-labelledby="example-head">
+          <h2 class="example-head" id="example-head">Who should you take for MATH 1151?</h2>
+          <table class="example-table">
+            <caption class="visually-hidden">Three MATH 1151 professors compared</caption>
+            <thead><tr><th scope="col">Professor</th><th scope="col">Avg GPA</th><th scope="col">Rating</th><th scope="col">Difficulty</th><th scope="col">Take again</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Bobby W Ramsey</th><td class="is-best">2.70<span aria-hidden="true"> ★</span><span class="visually-hidden"> best</span></td><td>4.2<small>107 reviews</small></td><td>3.4</td><td>81%</td></tr>
+              <tr><th scope="row">Julian Alonso Mejia Cordero</th><td>2.61</td><td class="is-best">4.4<span aria-hidden="true"> ★</span><span class="visually-hidden"> best</span><small>15 reviews</small></td><td class="is-best">3.0<span aria-hidden="true"> ★</span><span class="visually-hidden"> best</span></td><td class="is-best">94%<span aria-hidden="true"> ★</span><span class="visually-hidden"> best</span></td></tr>
+              <tr><th scope="row">Alexander Isaac Borland</th><td>2.27</td><td>4.2<small>60 reviews</small></td><td>3.6</td><td>82%</td></tr>
+            </tbody>
+          </table>
+          <p class="example-note">★ is the best of the three. Three of the five professors teaching it in Spring 2027, as of December 23, 2026.</p>
+          <button type="button" class="example-open" data-q="MATH 1151">See all MATH 1151 professors</button>
+        </section>
+        </div>
         <section class="guide" aria-labelledby="guide-head">
           <h2 class="w-head" id="guide-head">How to use it</h2>
           <ol class="guide-steps">

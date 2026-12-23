@@ -475,6 +475,17 @@ export function addCourseShare(pane, section, course) {
   return true;
 }
 
+/**
+ * Put the reviews into a pane drawn before the ratings landed, taking them from
+ * a fresh drawing of it. Redrawing the pane would shut what is open in it.
+ */
+export function addReviews(pane, fresh) {
+  const reviews = fresh.querySelector(".review-details");
+  const link = ".d-name .teacher-link";
+  pane.querySelector(link).href = fresh.querySelector(link).href;
+  pane.children[[...fresh.children].indexOf(reviews) - 1].after(reviews);
+}
+
 export function renderDetail({ section, course, term, entries, formatDate, shareUrl, scheduled = false, onSchedule, notice = "" }) {
   const wrap = document.createDocumentFragment();
   const people = instructorsOf(section);

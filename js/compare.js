@@ -7,7 +7,7 @@
 
 import { ratingFor } from "./ratings.js";
 import { gradesFor } from "./grades.js";
-import { openSeatsAcross } from "./seats.js";
+import { allFull, openSeatsAcross } from "./seats.js";
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -36,6 +36,7 @@ export function compareRows(groups, course, term) {
         ? Math.round(rating.wouldTakeAgainPercent) : null,
       sections: group.sections.length,
       open: openSeatsAcross(group.sections, term),
+      full: allFull(group.sections, term),
     };
   });
 }
@@ -74,12 +75,14 @@ export function winners(rows) {
   return best;
 }
 
-/** Rows sorted best-first on one column. Unknown values go last. */
+/** Rows sorted best-first on one column. Unknown values go last, then anyone who is full. */
 export function sortRows(rows, key) {
   const col = COLUMNS.find((c) => c.key === key);
   if (!col) return rows;
   const sign = col.better === "low" ? 1 : -1;
   return [...rows].sort((a, b) => {
+    const closed = Boolean(a.full) - Boolean(b.full);
+    if (closed) return closed;
     if (a[key] == null) return b[key] == null ? 0 : 1;
     if (b[key] == null) return -1;
     return sign * (a[key] - b[key]);

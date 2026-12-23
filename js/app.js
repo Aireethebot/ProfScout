@@ -14,7 +14,7 @@ import { gradeLoadState, loadGrades, loadGradeCourse, gradesFailed } from "./gra
 import { linkedTo, loadSeats as loadSeatCounts, seatsFor, seatsTerm, seatsUpdated, seatsSectionCount, seatsFailed, withSeatInstructors } from "./seats.js";
 import { loadInstructorAssignments, recoveredCoursesFor } from "./instructors.js";
 import { loadTrend } from "./trend.js";
-import { addCourseShare, markSaved, renderDetail } from "./detail.js";
+import { addCourseShare, addReviews, markSaved, renderDetail } from "./detail.js";
 import { loadHeadshots } from "./headshots.js";
 import { applyFilters, hiddenFor, isActive, parseBusy, formatBusy, DEFAULTS } from "./filters.js";
 import { busyLabel } from "./format.js";
@@ -459,6 +459,9 @@ function planUrl() {
 const NOT_STORED = "This browser could not store your schedule change, so it will be gone when you close this page. Use Share on the Schedule tab to keep a copy.";
 // Said in the open pane too, which covers the status line on a phone.
 let notStored = false;
+// Another tab's save replaced a change that was never stored, so it is gone and
+// the pane's warning about it is still true until the next edit.
+let changeLost = false;
 // The status line the warning took the place of. Any newer line forgets it.
 let beforeWarning = null;
 
@@ -471,12 +474,15 @@ function warnNotStored(message) {
 /** The schedule is stored after all, so the line comes back as it was. */
 function clearNotStored() {
   notStored = false;
+  // Only the notice: redrawing the pane resets what is being read in it.
+  if (!changeLost) els.detailBody.querySelector(".d-warning")?.remove();
   if (beforeWarning) setStatus(beforeWarning.text, beforeWarning.kind);
 }
 
 function storeSchedule() {
   // An edit makes the schedule on screen the student's own answer to the link.
   unopened = null;
+  changeLost = false;
   notStored = !saveSchedule(schedule);
   if (notStored && !scheduleNote.includes(NOT_STORED)) scheduleNote = `${scheduleNote} ${NOT_STORED}`.trim();
   els.scheduleCount.textContent = String(scheduleIds(schedule, els.term.value).length);
@@ -496,7 +502,10 @@ function followOtherTab(event) {
   const term = els.term.value;
   const before = planIds(term);
   if (asideAgain) setAside = loadSetAside();
-  if (savedAgain) schedule = loadSchedule();
+  if (savedAgain) {
+    changeLost ||= notStored;
+    schedule = loadSchedule();
+  }
   // The terms are still loading, and the page draws itself once they are here.
   if (!term) return;
   els.scheduleCount.textContent = String(scheduleIds(schedule, term).length);
@@ -1288,10 +1297,14 @@ function applySelection(row, { quiet = false } = {}) {
     });
     // One line needs this file, so the photo and grades do not wait for it.
     courseCodes ??= loadRatingCourses().catch((error) => console.warn("rating course codes unavailable", error));
-    courseCodes.then(() => {
+    const fillReviews = () => {
       // The ratings themselves can land after the pane was drawn without them.
-      if (stillOpen() && !addCourseShare(els.detailBody, found.section, found.course)) redraw();
-    });
+      if (stillOpen() && !addCourseShare(els.detailBody, found.section, found.course)) addReviews(els.detailBody, draw());
+    };
+    courseCodes.then(fillReviews);
+    // Either file can be the last to land. One that already failed is not asked
+    // for again here: the next search does that.
+    if (!ratingsFailed()) loadRatings().then(fillReviews, () => {});
   }
   return true;
 }

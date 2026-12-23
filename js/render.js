@@ -11,7 +11,7 @@
 
 import { formatWhen, formatPlace, formatUnits, instructorsOf, distinctMeetings, attributeLabel, courseBadges, sectionBadges, sectionFlags, seatAge } from "./format.js";
 import { ratingFor } from "./ratings.js";
-import { linkedTo, seatsFor, seatsUpdated, unreachable } from "./seats.js";
+import { allFull, linkedTo, seatsFor, seatsUpdated, unreachable } from "./seats.js";
 import { openedOn } from "./trend.js";
 import { orderBy } from "./sort.js";
 import { faceFor, initials } from "./headshots.js";
@@ -74,6 +74,9 @@ export function sortSections(sections, sort = "", term = "", course = null) {
  * Sections are keyed by their whole instructor set, not by each person, so a
  * co-taught section lands in exactly one block. Filing it under every teacher
  * would double-count sections and make a course look bigger than it is.
+ *
+ * Whoever has no seat left goes last under every sort. Not knowing the seats is
+ * not the same as having none, so those stay where they were.
  */
 export function groupByInstructor(sections, sort = "", term = "", course = null) {
   const groups = new Map();
@@ -84,7 +87,9 @@ export function groupByInstructor(sections, sort = "", term = "", course = null)
     groups.get(key).sections.push(section);
   }
 
-  return orderBy([...groups.values()], (group) => group.sections, sort, term, bySurname, () => course);
+  const isFull = (group) => allFull(group.sections, term);
+  const ordered = orderBy([...groups.values()], (group) => group.sections, sort, term, bySurname, () => course);
+  return [...ordered.filter((group) => !isFull(group)), ...ordered.filter(isFull)];
 }
 
 function bySurname(a, b) {

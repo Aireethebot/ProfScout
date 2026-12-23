@@ -72,6 +72,17 @@ test("og:image is a committed 1200x630 file and says so", () => {
   assert.equal(meta(html, "og:image:height"), "630");
 });
 
+test("the home page example marks the real best of the rows it shows", () => {
+  const table = html.match(/<table class="example-table">[\s\S]*?<\/table>/)[0];
+  const rows = [...table.matchAll(/<tr><th scope="row">[\s\S]*?<\/tr>/g)].map(([row]) => [...row.matchAll(/<td( class="is-best")?>([\d.]+)/g)]);
+  assert.equal(rows.length, 3);
+  ["max", "max", "min", "max"].forEach((best, column) => {
+    const values = rows.map((cells) => Number(cells[column][2]));
+    const marked = rows.filter((cells) => cells[column][1]).map((cells) => Number(cells[column][2]));
+    assert.deepEqual(marked, [Math[best](...values)], `column ${column + 1}`);
+  });
+});
+
 test("both icons are linked and committed", () => {
   assert.match(readFileSync(asset(icon(html, "icon")), "utf8"), /<svg[\s>]/);
   assert.deepEqual(pngSize(asset(icon(html, "apple-touch-icon"))), [180, 180]);
