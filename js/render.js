@@ -417,9 +417,18 @@ export function renderCourse({ course, sections }, term, sort = "", { forceOpen 
     if (panel) {
       const next = renderCompare(lectureGroups, course, term);
       next.hidden = panel.hidden;
-      const at = [...panel.querySelectorAll("button")].indexOf(focused);
-      if (at >= 0) back = next.querySelectorAll("button")[at];
+      const buttons = (from, kind) => [...from.querySelectorAll(kind)];
+      const sorted = buttons(panel, ".compare-sort").findIndex((button) => button.parentNode.hasAttribute("aria-sort"));
+      if (sorted >= 0) buttons(next, ".compare-sort")[sorted].click();
+      if (panel.contains(focused)) {
+        const heading = buttons(panel, ".compare-sort").indexOf(focused);
+        // By professor, since the new grades can move the rows.
+        back = heading >= 0 ? buttons(next, ".compare-sort")[heading]
+          : buttons(next, ".compare-name").find((button) => button.dataset.openClass === focused.dataset.openClass);
+      }
+      const across = panel.querySelector(".compare-scroll").scrollLeft;
       panel.replaceWith(next);
+      next.querySelector(".compare-scroll").scrollLeft = across;
       panel = next;
     }
     if (sort === "gpa" && teachers.size > 1) {

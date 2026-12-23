@@ -84,7 +84,8 @@ export function instructionModeOf(section) {
  * course, so only packages with the course's main component are kept, and
  * `alsoOffers` names what the student may still have to add. Which lab goes
  * with which lecture is unknown there, so none is picked for them. `unmatched`
- * names the components of the packages left out.
+ * names the components of the packages left out, and `leftOut` those of them a
+ * package already has, so other choices of it exist.
  */
 export function expandCoursePackages(entry, term, linkedFor) {
   const sections = entry?.sections ?? [];
@@ -141,14 +142,21 @@ export function expandCoursePackages(entry, term, linkedFor) {
     return !row.enrolls.length && !row.enrolledBy.length;
   });
   const componentsOf = (from) => [...new Set(from.map((section) => section.component).filter(Boolean))];
-  const whole = (pkg) => !offersMain || has(pkg, main);
+  // A few courses are listed under their recitation, and a lecture there can be
+  // one that has none.
+  const loneLecture = (pkg) => pkg.sections.length === 1 && pkg.sections[0].component === "Lecture" && unlinked.includes(pkg.sections[0]);
+  const whole = (pkg) => !offersMain || has(pkg, main) || loneLecture(pkg);
   const all = [...complete.values()];
+  const unmatched = componentsOf(all.filter((pkg) => !whole(pkg)).flatMap((pkg) => pkg.sections));
   const packages = all.filter(whole).map((pkg) => {
     // Nothing is known about a lone unlinked section, so anything else may go with it.
     const alone = pkg.sections.length === 1 && unlinked.includes(pkg.sections[0]);
-    return { ...pkg, alsoOffers: componentsOf(alone ? sections : unlinked).filter((component) => !has(pkg, component)) };
+    return {
+      ...pkg,
+      alsoOffers: componentsOf(alone ? sections : unlinked).filter((component) => !has(pkg, component)),
+      leftOut: unmatched.filter((component) => has(pkg, component)),
+    };
   });
-  const unmatched = componentsOf(all.filter((pkg) => !whole(pkg)).flatMap((pkg) => pkg.sections));
   return { packages, missing: [...missing].sort(), unmatched };
 }
 

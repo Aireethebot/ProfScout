@@ -55,6 +55,23 @@ export function mergeCourses(entries) {
   return [...merged.values()];
 }
 
+/**
+ * One course by its exact code, or null. Ohio State lists many 5000-level
+ * courses twice, once per career, and the student may only register under their
+ * own, so the undergraduate listing wins where there is one. A long course
+ * comes in several pieces, which are put back together.
+ */
+export function exactCourse(entries, code) {
+  const [subject, number] = String(code).toUpperCase().split(" ");
+  const listed = (entries ?? []).filter(({ course }) => String(course?.subject).toUpperCase() === subject
+    && String(course?.catalogNumber).toUpperCase() === number);
+  const first = listed.find(({ course }) => course.academicCareer === "Undergraduate") ?? listed[0];
+  if (!first) return null;
+  const sections = new Map(listed.filter(({ course }) => course.academicCareer === first.course.academicCareer)
+    .flatMap((entry) => entry.sections ?? []).map((section) => [String(section.classNumber), section]));
+  return { ...first, sections: [...sections.values()] };
+}
+
 function scoreCourse({ course, sections }, parsed) {
   const subject = (course.subject ?? "").toUpperCase();
   const number = (course.catalogNumber ?? "").toUpperCase();

@@ -47,6 +47,13 @@ function figure(value, label, tone) {
 /**
  * Class number, compact copy action, and an optional saved-schedule action.
  */
+/** Say on the button what pressing it will do. */
+export function markSaved(button, saved) {
+  button.replaceChildren(icon(saved ? "check" : "plus", 15), saved ? "Saved" : "Save");
+  button.title = saved ? "Remove from schedule" : "Save to your schedule";
+  button.setAttribute("aria-pressed", String(saved));
+}
+
 function sectionHead(section, course, shareUrl, scheduled, onSchedule) {
   const head = el("div", "d-head");
   head.append(el("p", "eyebrow", `Section ${section.classNumber}`));
@@ -75,11 +82,9 @@ function sectionHead(section, course, shareUrl, scheduled, onSchedule) {
   }
 
   if (onSchedule) {
-    const plan = el("button", "d-act d-plan", scheduled ? "Saved" : "Save");
-    plan.prepend(icon(scheduled ? "check" : "plus", 15));
-    plan.title = scheduled ? "Remove from schedule" : "Save to your schedule";
+    const plan = el("button", "d-act d-plan");
     plan.type = "button";
-    plan.setAttribute("aria-pressed", String(Boolean(scheduled)));
+    markSaved(plan, Boolean(scheduled));
     plan.addEventListener("click", onSchedule);
     head.append(plan);
   }
@@ -452,7 +457,7 @@ function gradeBlock(person, course) {
   return wrap;
 }
 
-export function renderDetail({ section, course, term, entries, formatDate, shareUrl, scheduled = false, onSchedule }) {
+export function renderDetail({ section, course, term, entries, formatDate, shareUrl, scheduled = false, onSchedule, notice = "" }) {
   const wrap = document.createDocumentFragment();
   const people = instructorsOf(section);
 
@@ -462,6 +467,7 @@ export function renderDetail({ section, course, term, entries, formatDate, share
   const bits = [`${course.subject} ${course.catalogNumber}`, section.component, units].filter(Boolean);
   wrap.append(el("p", "d-sub", bits.join(" · ")));
   wrap.append(sectionHead(section, course, shareUrl, scheduled, onSchedule));
+  if (notice) wrap.append(el("p", "d-note d-warning", notice));
   for (const person of people) {
     const note = assignmentNote(person);
     if (!note) continue;

@@ -69,6 +69,8 @@ body {
 }
 
 .search button:focus-visible { outline-color: var(--ink); }
+/* Focus lands here after a search so the next Tab reaches the first result. It is not a control. */
+.results:focus-visible { outline: none; }
 
 @media (forced-colors: active) {
   :focus-visible { outline: 2px solid Highlight; }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isWholeQuery, namesIt, normalizeSearch, searchChoices, searchScore, instructorMatches, spaceCourseCode } from '../js/search-index.js';
+import { isWholeQuery, joinSurname, namesIt, normalizeSearch, searchChoices, searchScore, instructorMatches, spaceCourseCode } from '../js/search-index.js';
 import { filterInstructorCourses, parseQuery } from '../js/rank.js';
 import { subjectScope } from '../js/api.js';
 import { entry, taught } from './fixtures.js';
@@ -95,4 +95,10 @@ test('a surname typed with a space for its apostrophe is still a whole surname',
   const hits = [{ kind: 'person', label: "Erin O'Brien", extra: 'English' }];
   for (const typed of ['o brien', 'obrien', "o'brien"]) assert.equal(isWholeQuery(typed, hits), true, typed);
   assert.equal(isWholeQuery('o bri', hits), false);
+});
+
+test('a surname typed with a space is searched as one word', () => {
+  assert.equal(joinSurname('o brien'), 'obrien');
+  assert.equal(joinSurname("O Neill"), 'ONeill');
+  for (const typed of ['o chem', 'O Chemistry', 'd day', 'vitamin d deficiency', "o'brien", 'cse 2221', 'd 12', 'paolo bucci', '']) assert.equal(joinSurname(typed), typed);
 });

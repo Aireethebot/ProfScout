@@ -41,7 +41,7 @@ const { loadSeats, openSeatsAcross, seatsFor, linkedTo, withSeatInstructors } = 
 const { loadTrend, trendFor } = await import("../js/trend.js");
 const { instructorsOf, distinctMeetings, formatDays, formatTime, buildingOf } = await import("../js/format.js");
 const { parseBlock, parseTime } = await import("./times.mjs");
-const { filterCourses } = await import("../js/rank.js");
+const { exactCourse, filterCourses } = await import("../js/rank.js");
 const {
   DEFAULT_GENERATOR_WEIGHTS, INSTRUCTION_MODES, describePackage, expandCoursePackages, generateSchedules, packageKey, instructionModeOf,
 } = await import("../js/generator.js");
@@ -86,11 +86,9 @@ function normalizeCode(raw) {
   return `${m[1]} ${m[2]}`;
 }
 
-async function exactCourse(code, term) {
+async function courseByCode(code, term) {
   const result = await searchAllPages({ q: code, term });
-  const [subject, number] = code.split(" ");
-  let entry = (result.courses ?? []).find((e) =>
-    String(e.course?.subject).toUpperCase() === subject && String(e.course?.catalogNumber).toUpperCase() === number);
+  const entry = exactCourse(result.courses, code);
   if (!entry) return null;
   return withSeatInstructors([entry], term)[0];
 }
@@ -223,7 +221,7 @@ server.registerTool("finder_course", {
   const t = await resolveTerm(term);
   const c = normalizeCode(code);
   await prepare(t);
-  const entry = await exactCourse(c, t);
+  const entry = await courseByCode(c, t);
   if (!entry) return { term: t, code: c, offered: false };
   await loadGradeCourse(entry.course).catch(() => null);
   const { course, sections } = entry;
@@ -299,7 +297,7 @@ server.registerTool("finder_schedule", {
   const groups = [];
   const problems = [];
   for (const code of codes) {
-    let entry = await exactCourse(code, t);
+    let entry = await courseByCode(code, t);
     if (!entry) { problems.push(`${code} is not offered in ${t}.`); continue; }
     await loadGradeCourse(entry.course).catch(() => null);
     let expanded = expandCoursePackages(entry, t, linkedTo);
@@ -358,6 +356,8 @@ server.registerTool("finder_schedule", {
         package: packageKey(pkg.sections),
         // Components the data does not link to these sections. The student may need one.
         ...(pkg.alsoOffers?.length ? { mayAlsoNeed: pkg.alsoOffers } : {}),
+        // Sections of these kinds exist that could not be matched up, so are not offered.
+        ...(pkg.leftOut?.length ? { otherUnmatched: pkg.leftOut } : {}),
       })),
     })),
   };

@@ -5,15 +5,16 @@
 import { scheduleToIcs, downloadIcs } from "./ics.js";
 import { mountThemeToggle } from "./theme.js";
 import { fetchTerms, defaultTerm, searchAllPages, GEN_CATEGORIES, ApiError } from "./api.js";
-import { filterCourses, filterInstructorCourses } from "./rank.js";
+import { exactCourse, filterCourses, filterInstructorCourses } from "./rank.js";
 import { initCommandSearch } from "./command-search.js";
+import { joinSurname } from "./search-index.js";
 import { refreshGrades, renderResults } from "./render.js";
 import { loadRatings, loadRatingCourses, loadFavorites, favoritesFor, favoritesSettled, topRated, ratedCount, ratingFor, ratingsFailed, hasProfileNamed, samePerson, surnameKey } from "./ratings.js";
 import { gradeLoadState, loadGrades, loadGradeCourse, gradesFailed } from "./grades.js";
 import { linkedTo, loadSeats as loadSeatCounts, seatsFor, seatsTerm, seatsUpdated, seatsSectionCount, seatsFailed, withSeatInstructors } from "./seats.js";
 import { loadInstructorAssignments, recoveredCoursesFor } from "./instructors.js";
 import { loadTrend } from "./trend.js";
-import { renderDetail } from "./detail.js";
+import { markSaved, renderDetail } from "./detail.js";
 import { loadHeadshots } from "./headshots.js";
 import { applyFilters, hiddenFor, isActive, parseBusy, formatBusy, DEFAULTS } from "./filters.js";
 import { busyLabel } from "./format.js";
@@ -455,11 +456,14 @@ function planUrl() {
 }
 
 const NOT_STORED = "This browser could not store your schedule change, so it will be gone when you close this page. Use Share on the Schedule tab to keep a copy.";
+// Said in the open pane too, which covers the status line on a phone.
+let notStored = false;
 
 function storeSchedule() {
   // An edit makes the schedule on screen the student's own answer to the link.
   unopened = null;
-  if (!saveSchedule(schedule) && !scheduleNote.includes(NOT_STORED)) scheduleNote = `${scheduleNote} ${NOT_STORED}`.trim();
+  notStored = !saveSchedule(schedule);
+  if (notStored && !scheduleNote.includes(NOT_STORED)) scheduleNote = `${scheduleNote} ${NOT_STORED}`.trim();
   els.scheduleCount.textContent = String(scheduleIds(schedule, els.term.value).length);
   // The term too: a refused link's is still in the address.
   writeUrl({ ...urlState(), term: els.term.value, plan: planParam(els.term.value), classNumber: "" });
@@ -478,6 +482,8 @@ function followOtherTab(event) {
   const before = planIds(term);
   if (asideAgain) setAside = loadSetAside();
   if (savedAgain) schedule = loadSchedule();
+  // The terms are still loading, and the page draws itself once they are here.
+  if (!term) return;
   els.scheduleCount.textContent = String(scheduleIds(schedule, term).length);
   if (state.view === "schedule") {
     if (!asideAgain && planIds(term) === before) return;
@@ -486,8 +492,10 @@ function followOtherTab(event) {
     return;
   }
   // The open section's button would still say Save, and pressing it would remove.
+  // Only the button: redrawing the pane resets what is being read in it.
+  const button = els.detailBody.querySelector(".d-plan");
   const row = els.results.querySelector(".is-selected");
-  if (row) keepingSaveFocus(() => applySelection(row, { quiet: true }));
+  if (button && row) markSaved(button, Boolean(savedWith(schedule, lastResult?.term ?? term, row.dataset.classNumber)));
 }
 
 /**
@@ -675,6 +683,7 @@ async function refreshSchedule(ids, term, { addMissing = false } = {}) {
     schedule = mergeScheduleItem(schedule, scheduleItem(found, term, [...resolvedEntries, ...fallbacks], old));
   }
   const stored = saveSchedule(schedule);
+  notStored = !stored;
   const missed = wanted.filter((number) => !baseByNumber.has(number) && !unanswered.includes(number) && stillWanted(number));
   const notes = [];
   if (unanswered.length) notes.push(`Ohio State did not answer for section${unanswered.length === 1 ? "" : "s"} ${unanswered.join(", ")}. Try again in a moment.`);
@@ -841,14 +850,6 @@ function removeDesiredCourse(key) {
   paintGenerator();
 }
 
-function exactCourse(courses, code) {
-  const [subject, catalogNumber] = code.split(" ");
-  return (courses ?? []).find((entry) =>
-    String(entry.course?.subject).toUpperCase() === subject
-    && String(entry.course?.catalogNumber).toUpperCase() === catalogNumber
-  ) ?? null;
-}
-
 async function packagesForExactCourse(code, term) {
   const result = await searchAllPages({ q: code, term });
   let entry = exactCourse(result.courses, code);
@@ -955,7 +956,7 @@ function generatorFailureNote(diagnostics) {
       time: `${every} falls outside your time limits`,
       busy: `${every} overlaps one of your busy times`,
       mode: `${every} uses an instruction mode you turned off`,
-      pin: "the section you pinned is no longer offered. Unpin it above to see the others",
+      pin: "the choice you pinned is no longer available here. Unpin it above to see the others",
       unknown: "it has no complete registration choices",
     };
     let hint = "";
@@ -1237,6 +1238,7 @@ function applySelection(row, { quiet = false } = {}) {
     ...found, term, entries: currentEntries, formatDate, shareUrl: link,
     scheduled: Boolean(savedWith(schedule, term, found.section.classNumber)),
     onSchedule: () => toggleSchedule(found, term),
+    notice: notStored ? NOT_STORED : "",
   });
   showDetail(draw(), { quiet });
   const openedVersion = detailVersion;
@@ -1540,6 +1542,7 @@ async function runSearch(search) {
   }
   els.welcome.hidden = true;
 
+  const asked = joinSurname(q);
   const requestId = ++latestRequest;
   inFlightSearch = `${q.trim()}|${term}|${selectedPerson}`;
   setBusy(true);
@@ -1551,7 +1554,7 @@ async function runSearch(search) {
     // never redraw. Awaited alongside the search rather than before it, so the
     // cost is the slower of the two and only on the first search.
     const [{ courses, totalItems, pagesFetched, pagesFailed }] = await Promise.all([
-      searchAllPages({ q, term, genCategory: gen }),
+      searchAllPages({ q: asked, term, genCategory: gen }),
       loadRatings().catch(() => null),
       // Seats are per term since an earlier fix, so this term's snapshot has to be in hand
       // before the paint, or the first view after a switch shows none.
@@ -1564,7 +1567,7 @@ async function runSearch(search) {
     // adds no request to a course search.
     // A name query cannot discover unpublished assignments through the API.
     // Read the corresponding exact courses, keeping live times and rooms.
-    const extraCodes = gen ? [] : recoveredCoursesFor(selectedPerson || q, term);
+    const extraCodes = gen ? [] : recoveredCoursesFor(selectedPerson || asked, term);
     const extra = [];
     // Keep a common surname from issuing dozens of simultaneous API calls.
     for (let i = 0; i < extraCodes.length; i += 4) {
@@ -1577,7 +1580,7 @@ async function runSearch(search) {
       ...extra.map((result) => (result.status === "fulfilled" ? result.value : { pagesFetched: 1, pagesFailed: 1 }))];
     const additions = extra.flatMap((result) => result.status === "fulfilled" ? result.value.courses : []);
     const roster = withSeatInstructors([...courses, ...additions], term);
-    let filtered = selectedPerson ? filterInstructorCourses(roster, selectedPerson, samePerson, hasProfileNamed) : filterCourses(roster, q);
+    let filtered = selectedPerson ? filterInstructorCourses(roster, selectedPerson, samePerson, hasProfileNamed) : filterCourses(roster, asked);
     if (selectedPerson && !filtered.primary.length) {
       // Ohio State matches the full name it holds, so a short first name finds
       // nobody. The surname finds everyone who could be them.
@@ -1717,7 +1720,7 @@ function hiddenNote(text, offer, extra = "") {
  */
 async function loadRelatedGrades(pile, related, term) {
   const subjects = [...new Set(related.map((entry) => entry.course.subject))]
-    .filter((subject) => gradeLoadState({ subject }) === "loading");
+    .filter((subject) => ["loading", "failed"].includes(gradeLoadState({ subject })));
   if (!subjects.length) return;
   for (let i = 0; i < subjects.length && pile.isConnected; i += 8) {
     await Promise.allSettled(subjects.slice(i, i + 8).map((subject) => loadGradeCourse({ subject })));

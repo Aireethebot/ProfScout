@@ -98,6 +98,9 @@ function resultCard(result, index, preferences, pins, onUse, onPin) {
     if (pkg.alsoOffers?.length) {
       times.append(el("span", "gen-also", `${code} also has ${pkg.alsoOffers.join(" and ")} sections. Ohio State's data does not say which go with this one, so check if you need to add one.`));
     }
+    if (pkg.leftOut?.length) {
+      times.append(el("span", "gen-also", `${code} has other ${pkg.leftOut.join(" and ")} sections that Ohio State's data does not link to a lecture, so they are not offered here.`));
+    }
     item.append(times);
     if (people.length) item.append(el("span", null, people.join(" & ")));
     list.append(item);

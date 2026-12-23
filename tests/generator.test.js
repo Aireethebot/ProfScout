@@ -332,3 +332,32 @@ test("a course whose matched choices are full names the sections it could not ma
   const { diagnostics } = generateSchedules([{ key: "ECE 3047", packages, unmatched: expanded.unmatched }]);
   assert.deepEqual(diagnostics.blockedGroups[0].unmatched, ["Laboratory"]);
 });
+
+test("a lecture with no recitation is offered in a course listed under its recitation", () => {
+  const found = entry("HISTART", "2001", "Western Art", [
+    taught(1001, ["monday"], "9:00 AM", "9:55 AM", ["Ada Teacher"]),
+    taught(1002, ["tuesday"], "9:00 AM", "9:55 AM", ["Ada Teacher"]),
+    taught(1021, ["friday"], "9:00 AM", "9:55 AM", ["Ada Teacher"], { component: "Recitation" }),
+  ]);
+  found.course.component = "Recitation";
+  const { packages } = expandCoursePackages(found, TERM, linked({
+    1001: { enrolledBy: ["1021"], enrolls: [] }, 1021: { enrolls: ["1001"], enrolledBy: [] },
+  }));
+  const alone = packages.find((pkg) => pkg.sections.length === 1);
+  assert.equal(alone?.sections[0].classNumber, 1002);
+  assert.deepEqual(alone.alsoOffers, ["Recitation"], "with a note, in case it needs one");
+});
+
+test("a choice says when other labs of its course could not be matched up", () => {
+  const found = entry("ECE", "3047", "Devices", [
+    taught(1001, ["monday"], "9:00 AM", "9:55 AM", ["Ada Teacher"]),
+    taught(1011, ["tuesday"], "9:00 AM", "9:55 AM", ["Ada Teacher"], { component: "Laboratory" }),
+    taught(1012, ["friday"], "9:00 AM", "9:55 AM", ["Ada Teacher"], { component: "Laboratory" }),
+  ]);
+  found.course.component = "Lecture";
+  const { packages } = expandCoursePackages(found, TERM, linked({
+    1001: { enrolledBy: ["1011"], enrolls: [] }, 1011: { enrolls: ["1001"], enrolledBy: [] },
+  }));
+  assert.equal(packages.length, 1);
+  assert.deepEqual(packages[0].leftOut, ["Laboratory"]);
+});

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { parseQuery, mergeCourses, rankCourses, filterCourses, filterInstructorCourses, isIndividualStudy } from "../js/rank.js";
+import { exactCourse, parseQuery, mergeCourses, rankCourses, filterCourses, filterInstructorCourses, isIndividualStudy } from "../js/rank.js";
 import { entry, section, taught } from "./fixtures.js";
 
 // A small corpus with the shape that caused the noise problem: one course
@@ -359,4 +359,16 @@ test("a rated professor is kept beside a namesake listed by exactly their name",
 test("a professor recorded under two middle names is still found", () => {
   assert.deepEqual(picked("Mary Elizabeth Cole", ["Mary Beth Cole"], () => true), ["Mary Beth Cole"]);
   assert.deepEqual(picked("Allison C. Davis", ["Allison Pitinii Pitinii Davis"], () => true), ["Allison Pitinii Pitinii Davis"]);
+});
+
+test("an exact course is the undergraduate listing, with all of its pieces", () => {
+  const piece = (career, numbers) => {
+    const found = entry("ISE", "5520", "Course", numbers.map((number) => taught(number, ["monday"], "9:00 AM", "9:55 AM", ["Ada Teacher"])));
+    found.course.academicCareer = career;
+    return found;
+  };
+  const numbers = (list) => exactCourse(list, "ISE 5520")?.sections.map((item) => item.classNumber);
+  assert.deepEqual(numbers([piece("Graduate", [1]), piece("Undergraduate", [2, 3]), piece("Undergraduate", [3, 4])]), [2, 3, 4]);
+  assert.deepEqual(numbers([piece("Graduate", [1])]), [1], "a graduate-only course is still found");
+  assert.equal(exactCourse([piece("Graduate", [1])], "ISE 5521"), null);
 });

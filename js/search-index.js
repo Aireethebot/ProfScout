@@ -12,6 +12,11 @@ export function spaceCourseCode(raw) {
     .replace(/(\d[A-Za-z]*)[!?,;:.]+(?=\s|$)/g, '$1');
 }
 
+/** "o brien" as "obrien", but not "o chem". Ohio State reads the lone letter as a word of its own and matches everything. */
+export function joinSurname(raw) {
+  return String(raw ?? '').replace(/^\s*(o) (?!chem)(\p{L}{3,})\s*$/iu, '$1$2');
+}
+
 /** The words of a name as "obrien" and as "o brien", since people type both. */
 function nameWords(name) {
   return [...new Set([...normalizeSearch(name).split(' '), ...normalizeSearch(String(name ?? '').replace(/['‘’`]/g, ' ')).split(' ')])];

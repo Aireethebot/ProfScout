@@ -152,7 +152,7 @@ export async function loadRatingCourses(baseUrl = "data/ratings-courses.json") {
   if (courses) return courses;
 
   coursesLoading ??= (async () => {
-    const response = await fetch(baseUrl);
+    const response = await fetch(baseUrl, { signal: AbortSignal.timeout?.(8000) });
     if (!response.ok) throw new Error(`ratings courses ${response.status}`);
     return (await response.json()).professors ?? {};
   })().catch((error) => {

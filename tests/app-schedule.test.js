@@ -417,6 +417,7 @@ test("a save the browser refuses says so", async (t) => {
   page.el('.section[data-class-number="1011"]').click();
   page.el("#detail-body .d-plan").click();
   assert.match(page.el("#status").textContent, /could not store your schedule/);
+  assert.match(page.el("#detail-body").textContent, /could not store your schedule/, "where a phone can see it");
   page.el("#view-schedule").click();
   await until(() => /could not store your schedule/.test(page.el("#status").textContent), "the same warning after the refresh");
 });
@@ -494,9 +495,16 @@ test("Save in this tab is not Remove after another tab saved the same class", as
   page.el("#detail-body .d-plan").click();
   assert.equal(page.el("#detail-body .d-plan").textContent, "Save");
 
+  const button = page.el("#detail-body .d-plan");
+  // A search on its way has let go of the selection, with the class still on screen.
+  const served = globalThis.fetch;
+  globalThis.fetch = (url, init) => (/classes.search/.test(String(url)) ? new Promise(() => {}) : served(url, init));
+  page.el("#q").value = "MATH 1151";
+  fire(page.el("#search"), "submit");
   globalThis.localStorage.setItem("finder.schedule.v1", saved);
   fire(page.window, "storage", { key: "finder.schedule.v1" });
   assert.equal(page.el("#detail-body .d-plan").textContent, "Saved", "the button says what pressing it will do");
+  assert.equal(page.el("#detail-body .d-plan"), button, "the same button, so focus and the pane stay put");
 });
 
 test("a link opened in another tab offers the replaced classes back here too", async (t) => {
@@ -520,4 +528,37 @@ test("an edit after a refused link puts the right term in the address", async (t
   assert.match(page.location.search, /term=1258/, "a reload can still try the link");
   page.el(".plan-remove").click();
   assert.match(page.location.search, new RegExp(`term=${TERM}`));
+});
+
+test("another tab saving a different class leaves the open pane alone", async (t) => {
+  const page = await withSaved(t, 1012);
+  const [mine] = JSON.parse(globalThis.localStorage.getItem("finder.schedule.v1")).items;
+  const other = JSON.parse(JSON.stringify(mine).replaceAll("1012", "4444"));
+  const button = page.el("#detail-body .d-plan");
+  globalThis.localStorage.setItem("finder.schedule.v1", JSON.stringify({ version: 1, items: [mine, other] }));
+  fire(page.window, "storage", { key: "finder.schedule.v1" });
+  assert.equal(page.el("#schedule-count").textContent, "2");
+  assert.equal(page.el("#detail-body .d-plan"), button, "the pane was not rebuilt under the reader");
+});
+
+test("a pane that was closed stays closed when another tab saves", async (t) => {
+  const page = await withSaved(t, 1012);
+  page.el("#detail-back").click();
+  assert.doesNotMatch(page.location.search, /class=/);
+  globalThis.localStorage.setItem("finder.schedule.v1", JSON.stringify({ version: 1, items: [] }));
+  fire(page.window, "storage", { key: "finder.schedule.v1" });
+  assert.doesNotMatch(page.location.search, /class=/);
+});
+
+test("another tab's change before the terms load leaves a shared link's term alone", async (t) => {
+  await withSaved(t, 1012);
+  const served = globalThis.fetch;
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  globalThis.fetch = async (url, init) => { if (/searchableTerms/.test(String(url))) await held; return served(url, init); };
+  const page = await mountApp({ url: `https://aireethebot.github.io/ProfScout/?term=${TERM}&plan=1011&view=schedule` });
+  fire(page.window, "storage", { key: "profscout.setaside.v1" });
+  assert.match(page.location.search, new RegExp(`term=${TERM}`));
+  release();
+  await until(() => page.el(".plan-item"), "the shared schedule");
 });

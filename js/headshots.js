@@ -32,7 +32,7 @@ export async function loadHeadshots(baseUrl = "data/headshots.json") {
   if (ids) return ids;
 
   loading ??= (async () => {
-    const response = await fetch(baseUrl);
+    const response = await fetch(baseUrl, { signal: AbortSignal.timeout?.(8000) });
     if (!response.ok) throw new Error(`headshots ${response.status}`);
     return new Set((await response.json()).ids ?? []);
   })().catch((error) => {

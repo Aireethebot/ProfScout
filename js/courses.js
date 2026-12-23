@@ -17,7 +17,7 @@ export async function loadCourses(url = "data/courses.json") {
   if (loading) return loading;
 
   loading = (async () => {
-    const response = await fetch(url);
+    const response = await fetch(url, { signal: AbortSignal.timeout?.(20000) });
     if (!response.ok) throw new Error(`courses ${response.status}`);
     index = await response.json();
     return index;

@@ -331,3 +331,13 @@ test("an empty data field is a fault, not a search that found nothing", async ()
   capture({ data: null });
   await assert.rejects(searchClasses({ q: "CSE 2221", term: "1268" }), ApiError);
 });
+
+test("the files a page waits on all give up in the end", async (t) => {
+  const { fetch } = globalThis;
+  t.after(() => { globalThis.fetch = fetch; });
+  const limited = [];
+  globalThis.fetch = async (url, init) => { limited.push(Boolean(init?.signal)); throw new Error("offline"); };
+  const [courses, headshots, ratings] = await Promise.all(["courses", "headshots", "ratings"].map((name) => import(`../js/${name}.js?limits`)));
+  await Promise.allSettled([courses.loadCourses(), headshots.loadHeadshots(), ratings.loadRatingCourses()]);
+  assert.deepEqual(limited, [true, true, true]);
+});
