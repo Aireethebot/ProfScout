@@ -179,7 +179,7 @@ function conflictText(conflict) {
   return `${courseCode(conflict.a)} and ${courseCode(conflict.b)} overlap on ${days}.`;
 }
 
-export function renderSchedule(items, term, { calendar, onRemove, onClear, onShare, onChoose, onGenerate, onExport }) {
+export function renderSchedule(items, term, { calendar, onRemove, onClear, onShare, onChoose, onGenerate, onExport, friends = null }) {
   const current = items.filter((item) => String(item.term) === String(term));
   const wrap = el("section", "plan");
 
@@ -219,6 +219,7 @@ export function renderSchedule(items, term, { calendar, onRemove, onClear, onSha
 
   if (!current.length) {
     wrap.append(el("p", "plan-empty", "Open a section from any search and press Save."));
+    if (friends) wrap.append(friends);
     return wrap;
   }
 
@@ -265,7 +266,11 @@ export function renderSchedule(items, term, { calendar, onRemove, onClear, onSha
     wrap.append(el("p", "plan-ok", ok));
   }
 
-  wrap.append(calendar(scheduleEntries(current, term), term));
+  if (friends) wrap.append(friends);
+  // Hidden while friends are on, whose calendar has these classes too.
+  const week = el("div", "plan-week");
+  week.append(calendar(scheduleEntries(current, term), term));
+  wrap.append(week);
 
   const list = el("ul", "plan-list");
   for (const item of current) {

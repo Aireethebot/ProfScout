@@ -140,6 +140,7 @@ js/
   theme.js            light, dark or system theme switch
   calendar.js         week grid
   schedule.js         saved sections, sharing and conflict detection
+  friends.js          friends' schedules beside yours: shared classes and free time
   generator.js        linked packages, conflict search and schedule scoring
   generator-render.js automatic builder controls and ranked choices
   detail.js           right pane
@@ -211,9 +212,9 @@ teaching (the home page's Student favorites). Grades come from the records
 release. Filters work locally. Seats are also refreshed every day around registration and
 the start of a term, and every Monday otherwise; they are a dated snapshot and can change.
 
-Opening the page is at most 43 requests across two hosts: 42 files from this repo
+Opening the page is at most 44 requests across two hosts: 43 files from this repo
 and the term list from `content.osu.edu`. The budget includes HTML, four stylesheets,
-up to three font files, 28 modules, the ratings snapshot, two seat files,
+up to three font files, 29 modules, the ratings snapshot, two seat files,
 one instructor file, one favorites file and the favicon.
 
 Opening search adds the local catalog, grade identity index and photo index.
@@ -226,7 +227,7 @@ load on first detail. Failures stay retryable and ambiguous identities are not
 guessed. No third-party fonts, icon CDN, or external JavaScript is used.
 
 A page-view counter is built but not switched on, so the site collects no visit
-data. Schedules stay in this browser unless explicitly
+data. Schedules, and friends added beside them, stay in this browser unless explicitly
 shared from the optional schedule view.
 
 </details>

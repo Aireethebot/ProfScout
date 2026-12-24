@@ -14,6 +14,7 @@ import { gradeLoadState, loadGrades, loadGradeCourse, gradesFailed } from "./gra
 import { linkedTo, loadSeats as loadSeatCounts, seatsFor, seatsTerm, seatsUpdated, seatsSectionCount, seatsFailed, withSeatInstructors } from "./seats.js";
 import { loadInstructorAssignments, recoveredCoursesFor } from "./instructors.js";
 import { loadTrend } from "./trend.js";
+import { createFriends, resolveFriend } from "./friends.js";
 import { addCourseShare, addReviews, markSaved, renderDetail } from "./detail.js";
 import { loadHeadshots } from "./headshots.js";
 import { applyFilters, hiddenFor, isActive, parseBusy, formatBusy, DEFAULTS } from "./filters.js";
@@ -774,6 +775,27 @@ function offerRestore(term) {
   els.results.prepend(bar);
 }
 
+const friends = createFriends({
+  termName,
+  async resolve(ids, term, known = []) {
+    await loadSeats(term);
+    // Without this file a recitation's lecture would be left out unsaid.
+    if (seatsFailed(term)) throw new Error("linked sections could not be checked");
+    const answer = await resolveFriend(ids, async (number) => {
+      const have = known.find((part) => String(part.section.classNumber) === number);
+      if (have) return have;
+      const { courses, pagesFailed } = await searchAllPages({ q: number, term });
+      for (const course of courses) {
+        const section = course.sections?.find((candidate) => String(candidate.classNumber) === number);
+        if (section) return { course: course.course, section };
+      }
+      if (pagesFailed) throw new Error(`class ${number} could not be checked`);
+      return null;
+    }, (number) => linkedTo(number, term));
+    return { ...answer, unchecked: !seatsTerm(term) };
+  },
+});
+
 function paintSchedule(term = els.term.value) {
   state.view = "schedule";
   els.welcome.hidden = true;
@@ -782,8 +804,11 @@ function paintSchedule(term = els.term.value) {
   sectionIndex = new Map(entries.flatMap((entry) => entry.sections.map((section) => [
     String(section.classNumber), { section, course: entry.course },
   ])));
+  // The panel moves into the new drawing as it is, which drops focus on the way.
+  const typing = friends.node.contains(document.activeElement) ? document.activeElement : null;
   els.results.replaceChildren(renderSchedule(schedule, term, {
     calendar: renderCalendar,
+    friends: friends.node,
     onRemove: (item) => {
       schedule = removeScheduleItem(schedule, item.term, item.section.classNumber);
       storeSchedule();
@@ -815,6 +840,13 @@ function paintSchedule(term = els.term.value) {
       els.results.focus();
     },
   }));
+  friends.update({
+    term,
+    mine: entries.flatMap(({ course, sections }) => sections.map((section) => ({ course, section }))),
+    week: els.results.querySelector(".plan-week"),
+  });
+  if (typing?.isConnected) typing.focus({ preventScroll: true });
+  else if (typing?.dataset.key) friends.focusKey(typing.dataset.key);
   if (setAside[term]) offerRestore(term);
   resetDetail();
   els.app.dataset.view = "results";

@@ -47,7 +47,7 @@ function el(tag, className, text) {
   return node;
 }
 
-function clock(minutes) {
+export function clock(minutes) {
   const hour = Math.floor(minutes / 60);
   const suffix = hour < 12 ? "a" : "p";
   const display = hour % 12 === 0 ? 12 : hour % 12;
