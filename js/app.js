@@ -9,7 +9,7 @@ import { exactCourse, filterCourses, filterInstructorCourses } from "./rank.js";
 import { initCommandSearch } from "./command-search.js";
 import { joinSurname } from "./search-index.js";
 import { refreshGrades, renderResults } from "./render.js";
-import { loadRatings, loadRatingCourses, loadFavorites, favoritesFor, favoritesSettled, topRated, ratedCount, ratingFor, ratingsFailed, hasProfileNamed, samePerson, surnameKey } from "./ratings.js";
+import { loadRatings, loadRatingCourses, loadFavorites, favoritesFor, favoritesSettled, topRated, ratedCount, ratingFor, ratingsFailed, ratingsLanded, hasProfileNamed, samePerson, surnameKey } from "./ratings.js";
 import { gradeLoadState, loadGrades, loadGradeCourse, gradesFailed } from "./grades.js";
 import { linkedTo, loadSeats as loadSeatCounts, seatsFor, seatsTerm, seatsUpdated, seatsSectionCount, seatsFailed, withSeatInstructors } from "./seats.js";
 import { loadInstructorAssignments, recoveredCoursesFor } from "./instructors.js";
@@ -1302,9 +1302,9 @@ function applySelection(row, { quiet = false } = {}) {
       if (stillOpen() && !addCourseShare(els.detailBody, found.section, found.course)) addReviews(els.detailBody, draw());
     };
     courseCodes.then(fillReviews);
-    // Either file can be the last to land. One that already failed is not asked
-    // for again here: the next search does that.
-    if (!ratingsFailed()) loadRatings().then(fillReviews, () => {});
+    // Either file can be the last to land. One that failed is not asked for
+    // again here: the next search does that, and this hears if it works.
+    ratingsLanded.then(fillReviews);
   }
   return true;
 }

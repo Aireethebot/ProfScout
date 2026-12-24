@@ -775,6 +775,43 @@ test("a ratings file that failed is not fetched again by each class opened", asy
   assert.equal(reviews(), 0);
 });
 
+for (const during of [false, true]) test(`reviews appear when a retry works for a class opened ${during ? "during" : "before"} it`, async (t) => {
+  t.after(serve());
+  const served = globalThis.fetch;
+  const retry = gated();
+  let asked = 0;
+  let working = false;
+  globalThis.fetch = async (url, init) => {
+    // The second search stays on its way, so only the ratings can fill the pane.
+    if (working && /classes.search/.test(String(url))) return new Promise(() => {});
+    if (!/ratings\.json/.test(String(url))) return served(url, init);
+    asked += 1;
+    if (!working) return { ok: false, status: 404, json: async () => null };
+    await retry.wait;
+    return served(url, init);
+  };
+  const page = await mountApp({ query: "CSE 2221", term: TERM });
+  await until(() => page.el('.section[data-class-number="1011"]'), "the section rows");
+  const open = () => page.el('.section[data-class-number="1011"]').click();
+  const reviews = () => page.all("#detail-body .review-details").length;
+  if (!during) open();
+  await settle();
+  working = true;
+  const before = asked;
+  page.el("#q").value = "MATH 1151";
+  fire(page.el("#search"), "submit");
+  await until(() => asked > before, "the retry");
+  if (during) open();
+  await settle();
+  assert.ok(page.el("#detail-body .d-name"), "the class is open");
+  assert.equal(reviews(), 0);
+  retry.open();
+  await until(() => reviews(), "the reviews");
+  await settle();
+  assert.equal(reviews(), 1);
+  assert.equal(asked, before + 1, "opening the class asked for nothing itself");
+});
+
 test("the home page's saved link follows another tab", async (t) => {
   await withSaved(t, 1012);
   const saved = globalThis.localStorage.getItem("finder.schedule.v1");

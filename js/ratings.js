@@ -99,6 +99,10 @@ const NOT_THEIR_PROFILE = new Set([
   "wilson.6064", "yilmaz.11", "zhang.3978",
 ]);
 
+let announce;
+/** Settles when the ratings are in, on whichever attempt that is. Waiting on it never asks for the file. */
+export const ratingsLanded = new Promise((resolve) => { announce = resolve; });
+
 export async function loadRatings(baseUrl = "data/ratings.json") {
   if (index) return index;
   if (loading) return loading;
@@ -125,6 +129,7 @@ export async function loadRatings(baseUrl = "data/ratings.json") {
     index = { byKey, bySurname };
     // A retry that lands has to stop reading as failed, as seats.js does.
     failed = false;
+    announce();
     return index;
   })().catch((error) => {
     // A cached rejection would pin the failure for the life of the tab, and

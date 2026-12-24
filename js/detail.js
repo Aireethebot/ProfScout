@@ -483,7 +483,11 @@ export function addReviews(pane, fresh) {
   const reviews = fresh.querySelector(".review-details");
   const link = ".d-name .teacher-link";
   pane.querySelector(link).href = fresh.querySelector(link).href;
-  pane.children[[...fresh.children].indexOf(reviews) - 1].after(reviews);
+  // Under a grade history, above every other block. Not by position: the pane
+  // can still be waiting for grades the fresh drawing already has.
+  const first = pane.querySelector(".d-block");
+  if (first.classList.contains("grade-card")) first.after(reviews);
+  else pane.children[[...pane.children].indexOf(first) - 1].after(reviews);
 }
 
 export function renderDetail({ section, course, term, entries, formatDate, shareUrl, scheduled = false, onSchedule, notice = "" }) {

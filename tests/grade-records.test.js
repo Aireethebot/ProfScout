@@ -2,9 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
-import { stubFetch } from "./helpers.js";
+import { stubFetch, withRatings } from "./helpers.js";
 import { setupDom } from "./dom.js";
-import { renderDetail } from "../js/detail.js";
+import { addReviews, renderDetail } from "../js/detail.js";
 import * as grades from "../js/grades.js";
 
 const read = (path) => JSON.parse(readFileSync(new URL(`../data/${path}`, import.meta.url), "utf8"));
@@ -110,6 +110,25 @@ test("the real release renders term controls, exact outcomes, and comparison row
   assert.match(card.querySelector(".grade-sample").textContent, /1 class · 35 recorded enrollments/);
   assert.match(card.querySelector(".grade-content").textContent, /31letter grades/);
   assert.equal(card.querySelectorAll(".grade-table")[1].querySelectorAll("tbody tr").length, 20);
+});
+
+test("reviews that land late go above Seats, with or without the grade history drawn yet", async () => {
+  setupDom();
+  await withRatings();
+  const draw = () => {
+    const host = document.createElement("div");
+    host.append(renderDetail({ course, section: { classNumber: "123", meetings: [{ instructors: [{ displayName: person.name, email: person.email }] }] }, term: "1268", entries: [] }));
+    return host;
+  };
+  const order = (host) => [...host.children].map((node) => node.className);
+  for (const history of [true, false]) {
+    const pane = draw();
+    pane.querySelector(".review-details").remove();
+    if (!history) pane.querySelector(".grade-card").remove();
+    addReviews(pane, draw());
+    const names = order(draw());
+    assert.deepEqual(order(pane), history ? names : names.filter((name) => !/grade-card/.test(name)));
+  }
 });
 
 test("the XLSX importer rejects malformed counts and conflicting duplicates", () => {
