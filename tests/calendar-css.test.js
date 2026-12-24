@@ -29,6 +29,11 @@ test("regression #83: the chrome renderSlot budgets for stays on one line", () =
   }
 });
 
+test("the blank header above the hours is as tall as a day's", () => {
+  // With no text it lost its line, and every hour label sat 16px above its line.
+  assert.match(css, /\.cal-head:empty::before\s*{\s*content:\s*"\\200b"/);
+});
+
 const NARROW = /@container[^{]*\(\s*max-width:\s*([\d.]+)px\s*\)\s*{\s*([^{]+){([^}]*)}/g;
 
 /** The block width below which `selector` is dropped, in px. */

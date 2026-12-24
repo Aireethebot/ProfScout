@@ -60,7 +60,7 @@ async function onSchedule() {
 async function refresh(page) {
   page.el("#status").textContent = "";
   page.el("#view-schedule").click();
-  await until(() => /refreshed|Could not/.test(page.el("#status").textContent), "the refresh");
+  await until(() => /refreshed|Could not|does not list/.test(page.el("#status").textContent), "the refresh");
 }
 async function searched() {
   const page = await mountApp({ query: "CSE 2221", term: TERM });
@@ -173,11 +173,32 @@ test("saving another lab switches the recitation it comes with", async (t) => {
   assert.deepEqual(saved(), [[1002, 1013]], "and back again");
 });
 
+test("a refresh names the picked recitation when it did not load, and no other", async (t) => {
+  for (const [lost, said] of [[[1011], /Ohio State does not list linked section 1011\./], [[1012], /refreshed from Ohio State/]]) {
+    site(t, { items: [lectureWith(1011)], lost });
+    const page = await onSchedule();
+    await refresh(page);
+    assert.match(page.el("#status").textContent, said);
+    assert.deepEqual(saved(), [[1001, 1011]]);
+  }
+});
+
+test("a refresh names the picked recitation when Ohio State does not answer", async (t) => {
+  site(t, { items: [lectureWith(1011)] });
+  const answer = globalThis.fetch;
+  globalThis.fetch = async (url, options) => (/q=1011\b/.test(String(url))
+    ? { ok: false, status: 503, json: async () => null } : answer(url, options));
+  const page = await onSchedule();
+  await refresh(page);
+  assert.match(page.el("#status").textContent, /Could not load linked section 1011\./);
+  assert.deepEqual(saved(), [[1001, 1011]]);
+});
+
 test("a choice shows every time it signs you up for, and a full one says so", async (t) => {
   site(t, { items: [item(1001)], lost: [1012] });
   const page = await onSchedule();
   await refresh(page);
-  assert.match(page.el("#status").textContent, /Could not load linked section 1012/);
+  assert.match(page.el("#status").textContent, /Ohio State does not list linked section 1012\./);
   assert.deepEqual(page.all(".plan-choice-button").map((button) => button.textContent), [
     "Recitation 1011 · Tu 9:00a–9:55a", "Recitation 1013 · Th 9:00a–9:55a + Laboratory 1002 · Fr 9:00a–9:55a"]);
   page.all(".plan-choice-button")[0].click();

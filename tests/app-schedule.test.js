@@ -913,7 +913,7 @@ test("a section Ohio State does not list is named, never passed over", async (t)
   pickLab(page);
   assert.match(page.el(".plan-missing").textContent, /You also get section 1002.*does not list it/);
   page.el("#view-schedule").click();
-  await until(() => /Could not load linked section 1002/.test(page.el("#status").textContent), "the status to say so too");
+  await until(() => /Ohio State does not list linked section 1002/.test(page.el("#status").textContent), "the status to say so too");
 });
 
 test("saving the lab keeps a different recitation picked for the lecture", async (t) => {
@@ -983,9 +983,6 @@ for (const alone of [false, true]) test(`saving another recitation from search s
   if (alone) {
     page.el("#q").value = "1012";
     fire(page.el("#search"), "submit");
-    await until(() => page.el("details.related"), "the related course");
-    page.el("details.related").open = true;
-    fire(page.el("details.related"), "toggle");
     await until(() => page.all(".section").length === 1, "the one row");
   }
   await save("1012");

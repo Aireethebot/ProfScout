@@ -145,8 +145,13 @@ export function filterCourses(entries, rawQuery) {
   if (!ranked.length) return { primary: [], related: [], reason: "none" };
 
   const wantsStudy = /individual|research|thesis|dissertation/i.test(parsed.raw);
-  const setAside = wantsStudy ? [] : ranked.filter(isIndividualStudy);
-  const pool = wantsStudy ? ranked : ranked.filter((e) => !isIndividualStudy(e));
+  // A class number typed on its own, as copied from a section.
+  const classNumber = parsed.tokens.length === 1 && /^\d{4,5}$/.test(parsed.tokens[0]) ? parsed.tokens[0] : null;
+  const holdsClass = ({ sections }) => Boolean(classNumber)
+    && sections.some((section) => String(section.classNumber) === classNumber);
+  const demoted = (e) => !wantsStudy && isIndividualStudy(e) && !holdsClass(e);
+  const setAside = ranked.filter(demoted);
+  const pool = ranked.filter((e) => !demoted(e));
   // Nothing is ever discarded outright. Demoted results move to `related` so a
   // student who really did want CSE 4193 can still reach it.
   if (!pool.length) return { primary: ranked.slice(0, 25), related: ranked.slice(25), reason: "ranked" };
@@ -172,11 +177,11 @@ export function filterCourses(entries, rawQuery) {
   // Otherwise keep what scores near the top and drop the long tail.
   const relevant = pool.filter((entry) => {
     const title = `${entry.course.subject} ${entry.course.catalogNumber} ${entry.course.title} ${entry.course.subjectDesc ?? ""}`.toUpperCase();
-    return parsed.tokens.every((token) => title.includes(token))
+    return holdsClass(entry) || parsed.tokens.every((token) => title.includes(token))
       || entry.sections.some((section) => instructorsOf(section).some((person) => instructorMatches(person.name, parsed.raw)));
   });
   if (!relevant.length) return { primary: [], related: ranked, reason: "none" };
-  const scored = relevant.map((entry) => ({ entry, score: scoreCourse(entry, parsed) }));
+  const scored = relevant.map((entry) => ({ entry, score: scoreCourse(entry, parsed) + (holdsClass(entry) ? 100 : 0) }));
   const best = Math.max(...scored.map((s) => s.score));
   const floor = best > 200 ? best * 0.25 : 0;
   const kept = scored.filter((s) => s.score >= floor).map((s) => s.entry);

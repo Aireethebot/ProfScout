@@ -200,6 +200,15 @@ test("filterCourses answers an exact subject and number with that course alone",
   assert.equal(related.length, 5);
 });
 
+test("filterCourses finds the course a class number belongs to", () => {
+  assert.deepEqual(filterCourses(corpus(), "2102").primary.map(({ course }) => course.catalogNumber), ["2331"]);
+  // An independent study section is what was asked for when its own number is typed.
+  assert.deepEqual(filterCourses(corpus(), "4002").primary.map(({ course }) => course.catalogNumber), ["4193"]);
+  // A number that is both keeps the courses with that catalog number first.
+  const both = [...corpus(), entry("ART", "9000", "Studio", [taught(2321, ["monday"], "9:00 AM", "9:55 AM", ["Ann Taylor"])])];
+  assert.deepEqual(filterCourses(both, "2321").primary.map(({ course }) => course.subject), ["CSE", "MATH", "ART"]);
+});
+
 test("filterCourses treats an unsuffixed catalog query as its decimal family", () => {
   const results = [
     entry("STAT", "1350.01", "Elementary Statistics", [section(100)]),

@@ -751,9 +751,10 @@ async function refreshSchedule(ids, term, { addMissing = false } = {}) {
       ...[...(old?.choices ?? []), old?.choice].flatMap((part) => part?.brings ?? []),
     ].map((part) => ({ course: part.course, sections: [part.section] }));
     const item = scheduleItem(found, term, [...resolvedEntries, ...fallbacks], old);
-    // Once one is picked, only what it brings matters, not the others that could have been.
+    // Once one is picked, only it and what it brings matter, not the others that could have been.
     const linked = linkedTo(number, term);
-    const wayIn = item.choice ? linkedTo(item.choice.section.classNumber, term)?.enrolls : linked?.enrolledBy;
+    const pick = item.choice?.section.classNumber;
+    const wayIn = pick ? [pick, ...(linkedTo(pick, term)?.enrolls ?? [])] : linked?.enrolledBy;
     for (const partner of [...(linked?.enrolls ?? []), ...(wayIn ?? [])]) {
       if (!resolved.get(String(partner))) missingLinked.add(String(partner));
     }
@@ -769,7 +770,11 @@ async function refreshSchedule(ids, term, { addMissing = false } = {}) {
   if (missed.length) notes.push(`Could not refresh section${missed.length === 1 ? "" : "s"} ${missed.join(", ")}; ${missed.length === 1 ? "it" : "they"} may no longer be offered this term.`);
   if (seatsFailed(term)) notes.push("The file that links lectures to labs and recitations did not load, so those could not be checked. Try again in a moment.");
   if (notStored) notes.push(NOT_STORED);
-  if (missingLinked.size) notes.push(`Could not load linked section${missingLinked.size === 1 ? "" : "s"} ${[...missingLinked].join(", ")}.`);
+  // Trying again helps with one that did not load, not with one that is not listed.
+  const notListed = [...missingLinked].filter((number) => unlisted.has(`${term}:${number}`));
+  const notLoaded = [...missingLinked].filter((number) => !notListed.includes(number));
+  if (notLoaded.length) notes.push(`Could not load linked section${notLoaded.length === 1 ? "" : "s"} ${notLoaded.join(", ")}.`);
+  if (notListed.length) notes.push(`Ohio State does not list linked section${notListed.length === 1 ? "" : "s"} ${notListed.join(", ")}.`);
   return { note: notes.join(" ") || "Schedule and linked sections refreshed from Ohio State.", failed: unanswered.length, before };
 }
 

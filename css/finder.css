@@ -1380,6 +1380,10 @@ body {
   border-bottom: 1px solid var(--rule);
 }
 
+/* The one above the hours has no text, and without a line of its own it is
+   shorter than the days, which lifts every hour label off its line. */
+.cal-head:empty::before { content: "\200b"; }
+
 /* The floor is per column, from that day's own --cal-split, so one crowded
    Wednesday does not widen Monday with it. A split that divides a column's
    width is the original squeezed name, so the floor rises with the split. */
