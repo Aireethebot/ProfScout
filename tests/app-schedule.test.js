@@ -856,3 +856,167 @@ test("a shared link that could not be stored is not called saved on the home pag
   await settle(3);
   assert.equal(page.el("#welcome-saved").hidden, true);
 });
+
+// 1013 enrolls you in 1001 and in 1002, as a recitation with its own lab does.
+// 1002 meets when 1060 does, so losing it hides a real clash.
+async function choosingALab(t, { listed = true } = {}) {
+  const other = taught(1002, ["monday"], "2:00 PM", "3:50 PM", ["Paolo Bucci"], { component: "Laboratory" });
+  const clash = entry("MATH", "1151", "Calculus", [taught(1060, ["monday"], "3:00 PM", "3:55 PM", ["Ann Taylor"])]);
+  t.after(serve());
+  const served = globalThis.fetch;
+  globalThis.fetch = async (raw, init) => {
+    const q = /classes.search/.test(String(raw)) ? new URL(raw).searchParams.get("q") : "";
+    const only = q === "1002" && listed ? [{ ...COURSES[0], sections: [other] }] : q === "1060" ? [clash] : null;
+    return only ? { ok: true, status: 200, json: async () => ({ data: { totalItems: 1, totalPages: 1, courses: only } }) } : served(raw, init);
+  };
+  const before = globalThis.localStorage;
+  globalThis.localStorage = memoryStorage();
+  t.after(() => { globalThis.localStorage = before; });
+  const page = await mountApp({ url: `https://aireethebot.github.io/ProfScout/?term=${TERM}&plan=1001,1060` });
+  await until(() => page.all(".plan-choice-button").length, "the choices");
+  return page;
+}
+const pickLab = (page) => page.all(".plan-choice-button").find((button) => /1013/.test(button.textContent)).click();
+const SAVED = "finder.schedule.v1";
+
+test("a picked section brings the other section it signs you up for", async (t) => {
+  const page = await choosingALab(t);
+  assert.equal(page.el(".plan-conflicts"), null);
+  pickLab(page);
+  assert.match(page.el('.plan-item[data-class-number="1001"]').textContent, /Includes sections 1013, 1002/);
+  assert.match(page.el(".plan-conflicts").textContent, /overlap on Mon/);
+  assert.ok(page.all(".plan-week .cal-item").some((block) => block.dataset.classNumber === "1002"));
+  const held = globalThis.localStorage.getItem(SAVED);
+  page.el("#view-schedule").click();
+  await until(() => /refreshed/.test(page.el("#status").textContent), "the refresh");
+  assert.equal(globalThis.localStorage.getItem(SAVED), held, "a refresh keeps the pick and what it brings");
+  // The link names the pick alone, and opens as the same three sections.
+  assert.match(page.location.search, /plan=1013%2C1060|plan=1060%2C1013/);
+});
+
+test("a schedule saved without that section says so, and Schedule loads it", async (t) => {
+  const page = await choosingALab(t);
+  pickLab(page);
+  const saved = JSON.parse(globalThis.localStorage.getItem(SAVED));
+  for (const item of saved.items) for (const part of [...item.choices, item.choice]) if (part) delete part.brings;
+  globalThis.localStorage.setItem(SAVED, JSON.stringify(saved));
+  const later = await mountApp({ url: `https://aireethebot.github.io/ProfScout/?term=${TERM}&view=schedule` });
+  await until(() => /You also get section 1002, not shown here\. Press Schedule/.test(later.el(".plan-missing")?.textContent), "the warning");
+  assert.doesNotMatch(later.el(".plan-ok").textContent, /^No time conflicts\.$/);
+  later.el("#view-schedule").click();
+  await until(() => later.el(".plan-conflicts"), "the clash");
+  assert.match(later.el('.plan-item[data-class-number="1001"]').textContent, /1013, 1002/);
+});
+
+test("a section Ohio State does not list is named, never passed over", async (t) => {
+  const page = await choosingALab(t, { listed: false });
+  pickLab(page);
+  assert.match(page.el(".plan-missing").textContent, /You also get section 1002.*does not list it/);
+  page.el("#view-schedule").click();
+  await until(() => /Could not load linked section 1002/.test(page.el("#status").textContent), "the status to say so too");
+});
+
+test("saving the lab keeps a different recitation picked for the lecture", async (t) => {
+  const page = await choosingALab(t);
+  page.all(".plan-choice-button").find((button) => /1011/.test(button.textContent)).click();
+  const saved = JSON.parse(globalThis.localStorage.getItem(SAVED));
+  const lecture = saved.items.find((item) => String(item.section.classNumber) === "1001");
+  // The other lab, saved on its own with 1013 as its way in, as the last version did.
+  const lab = lecture.choices.find((part) => String(part.section.classNumber) === "1013");
+  const [other] = lab.brings;
+  saved.items.push({ ...other, term: TERM, included: [], choices: [], choice: { course: lab.course, section: lab.section } });
+  globalThis.localStorage.setItem(SAVED, JSON.stringify(saved));
+  const later = await mountApp({ url: `https://aireethebot.github.io/ProfScout/?term=${TERM}&view=schedule` });
+  await until(() => later.all(".plan-item").length === 3, "the three saved classes");
+  later.el("#status").textContent = "";
+  later.el("#view-schedule").click();
+  await until(() => /refreshed|Could not load/.test(later.el("#status").textContent), "the refresh");
+  const items = JSON.parse(globalThis.localStorage.getItem(SAVED)).items;
+  assert.ok(items.some((item) => String(item.choice?.section.classNumber) === "1011"), "the pick is still there");
+  assert.equal(later.el("#schedule-count").textContent, String(items.length));
+});
+
+test("a class that turns out to come with another leaves the count and the address right", async (t) => {
+  const page = await choosingALab(t);
+  pickLab(page);
+  const saved = JSON.parse(globalThis.localStorage.getItem(SAVED));
+  const lecture = saved.items.find((item) => String(item.section.classNumber) === "1001");
+  const [other] = lecture.choice.brings;
+  delete lecture.choice.brings;
+  saved.items.push({ ...other, term: TERM, included: [], choices: [], choice: null });
+  globalThis.localStorage.setItem(SAVED, JSON.stringify(saved));
+  const later = await mountApp({ url: `https://aireethebot.github.io/ProfScout/?term=${TERM}&view=schedule` });
+  await until(() => later.all(".plan-item").length === 3, "the three saved classes");
+  later.el("#view-schedule").click();
+  await until(() => later.all(".plan-item").length === 2, "the merge");
+  assert.equal(later.el("#schedule-count").textContent, "2");
+  assert.doesNotMatch(later.location.search, /1002/);
+});
+
+test("a time conflict does not hide a missing section", async (t) => {
+  const page = await choosingALab(t, { listed: false });
+  pickLab(page);
+  const saved = JSON.parse(globalThis.localStorage.getItem(SAVED));
+  saved.items.push({ term: TERM, course: { subject: "ART", catalogNumber: "1000" }, section: taught(1061, ["monday"], "3:00 PM", "3:55 PM", ["Ann Taylor"]) });
+  globalThis.localStorage.setItem(SAVED, JSON.stringify(saved));
+  const later = await mountApp({ url: `https://aireethebot.github.io/ProfScout/?term=${TERM}&view=schedule` });
+  await until(() => later.el(".plan-missing"), "the missing section");
+  assert.ok(later.el(".plan-conflicts"));
+});
+
+for (const alone of [false, true]) test(`saving another recitation from search switches to it${alone ? ", even when the search leaves out the lecture" : ""}`, async (t) => {
+  t.after(serve());
+  const before = globalThis.localStorage;
+  globalThis.localStorage = memoryStorage();
+  t.after(() => { globalThis.localStorage = before; });
+  const page = await mountApp({ query: "CSE 2221", term: TERM });
+  const save = async (number) => {
+    if (page.el("#view-schedule").getAttribute("aria-pressed") === "true") page.el("#view-list").click();
+    await until(() => page.el(`.section[data-class-number="${number}"]`), "the row");
+    page.el(`.section[data-class-number="${number}"]`).click();
+    page.el("#detail-body .d-plan").click();
+  };
+  await save("1001");
+  page.el("#view-schedule").click();
+  await until(() => page.all(".plan-choice-button").length === 3, "the choices");
+  page.all(".plan-choice-button")[0].click();
+  if (alone) {
+    page.el("#q").value = "1012";
+    fire(page.el("#search"), "submit");
+    await until(() => page.el("details.related"), "the related course");
+    page.el("details.related").open = true;
+    fire(page.el("details.related"), "toggle");
+    await until(() => page.all(".section").length === 1, "the one row");
+  }
+  await save("1012");
+  assert.equal(page.el("#schedule-count").textContent, "1");
+  const [item, ...rest] = JSON.parse(globalThis.localStorage.getItem(SAVED)).items;
+  assert.equal(rest.length, 0);
+  assert.equal(String(item.section.classNumber), "1012");
+  assert.deepEqual(item.included.map((part) => String(part.section.classNumber)), ["1001"]);
+});
+
+test("a second and third recitation saved from search switch too, and a lab is added beside them", async (t) => {
+  t.after(serve());
+  const before = globalThis.localStorage;
+  globalThis.localStorage = memoryStorage();
+  t.after(() => { globalThis.localStorage = before; });
+  const page = await mountApp({ query: "CSE 2221", term: TERM });
+  const save = async (number) => {
+    await until(() => page.el(`.section[data-class-number="${number}"]`), "the row");
+    page.el(`.section[data-class-number="${number}"]`).click();
+    page.el("#detail-body .d-plan").click();
+  };
+  const saved = () => JSON.parse(globalThis.localStorage.getItem(SAVED)).items.map((item) => String(item.section.classNumber));
+  await save("1011");
+  for (const [from, to] of [["1011", "1012"], ["1012", "1011"]]) {
+    await save(to);
+    assert.deepEqual(saved(), [to]);
+    assert.equal(page.el("#schedule-count").textContent, "1");
+    assert.ok(page.el("#status").textContent.startsWith(`Switched from section ${from} to ${to}. `));
+    assert.equal(page.el("#status").dataset.kind, "info");
+  }
+  // A lab into the same lecture can be taken with the recitation.
+  await save("1013");
+  assert.deepEqual(saved(), ["1011", "1013"]);
+});

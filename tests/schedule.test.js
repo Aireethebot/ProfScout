@@ -4,9 +4,11 @@ import assert from "node:assert/strict";
 import {
   SCHEDULE_STORAGE_KEY, addScheduleItem, formatPlan, isScheduled, loadSchedule,
   parsePlan, removeScheduleItem, saveSchedule, scheduleConflicts, scheduleEntries,
-  mergeScheduleItem, savedWith, shareIds,
+  mergeScheduleItem, savedWith, shareIds, switchesFrom,
 } from "../js/schedule.js";
+import { loadSeats } from "../js/seats.js";
 import { entry, meeting, taught } from "./fixtures.js";
+import { stubFetch } from "./helpers.js";
 
 const TERM = "1268";
 const MWF = ["monday", "wednesday", "friday"];
@@ -92,6 +94,9 @@ test("sections that share a lecture, or run in different halves of the term, do 
   recitation.section.meetings = [{ tuesday: true, startTime: "9:00 am", endTime: "9:55 am" }];
   assert.deepEqual(scheduleConflicts([lecture, recitation]), []);
   assert.deepEqual(mergeScheduleItem([lecture], recitation), [recitation], "the recitation brings its lecture");
+  const picked = { ...lecture, choice: { course: lecture.course, section: { classNumber: "9999", meetings: [] } } };
+  assert.deepEqual(mergeScheduleItem([picked], recitation), [picked, recitation], "unless another recitation was picked for it");
+  assert.equal(savedWith([recitation, picked], recitation.term, lecture.section.classNumber), picked, "a section's own item comes before one that brings it");
   assert.equal(savedWith([recitation], "1272", "1"), recitation);
   assert.deepEqual(shareIds([{ ...lecture, choice: part("2") }], "1272"), ["2"]);
 
@@ -110,4 +115,29 @@ test("a browser that blocks storage outright still gets an empty schedule and th
   assert.deepEqual(loadSchedule(), []);
   assert.equal(saveSchedule([]), false);
   assert.equal(savedTheme(), "auto");
+});
+
+test("only two ways into one lecture that nobody holds together are a switch", async (t) => {
+  const term = "1282";
+  const way = (classNumber, component = "Recitation", catalogNumber = "1250") => ({
+    term, course: { subject: "PHYSICS", catalogNumber }, section: { classNumber, component, meetings: [] },
+  });
+  assert.equal(switchesFrom(way("21"), way("22")), false, "nothing is known before the seat file loads");
+  t.after(stubFetch([
+    ["data/seats.json", { terms: [{ term, file: "seats-1282.json" }] }],
+    ["data/seats-1282.json", {
+      sections: { 10: [40, 60, 0], 21: [20, 30, 0], 22: [20, 30, 0], 50: [8, 30, 0], 51: [8, 30, 0], 52: [8, 30, 0] },
+      // 21 and 22 each bring a lab of their own, 11 and 12.
+      groups: [["10", "21", "22"], ["11", "21"], ["12", "22"], ["30", "31"], ["50", "51", "52"]],
+    }],
+  ]));
+  await loadSeats(term);
+  assert.equal(switchesFrom(way("21"), way("22")), true);
+  assert.equal(switchesFrom({ ...way("11", "Laboratory"), choice: way("21"), choices: [] }, way("22")), true, "a lab goes with its only way in");
+  assert.equal(switchesFrom({ ...way("10", "Lecture"), choice: null, choices: [way("21"), way("22")] }, way("22")), false);
+  assert.equal(switchesFrom(way("21"), way("31")), false, "another lecture");
+  assert.equal(switchesFrom(way("21"), way("22", "Laboratory")), false, "a lab beside a recitation");
+  assert.equal(switchesFrom(way("21"), way("22", "Recitation", "1260")), false, "another course");
+  assert.equal(switchesFrom({ ...way("21"), term: "1284" }, way("22")), false, "another term");
+  assert.equal(switchesFrom(way("51"), way("52")), false, "the same 8 students are in both");
 });

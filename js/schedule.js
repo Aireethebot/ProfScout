@@ -3,7 +3,7 @@
 
 import { datesOverlap, distinctMeetings, formatWhen, meetingDates, formatPlace, instructorsOf, sectionTimes } from "./format.js";
 import { toMinutes } from "./filters.js";
-import { seatsFailed, seatsFor, unreachable } from "./seats.js";
+import { linkedTo, seatsFor, seatsTerm, unreachable } from "./seats.js";
 
 export const SCHEDULE_STORAGE_KEY = "finder.schedule.v1";
 const DAY_KEYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
@@ -45,23 +45,82 @@ export function isScheduled(items, term, classNumber) {
 }
 
 /**
+ * What a saved item signs you up for beyond its own section: what it comes
+ * with, the partner picked for it, and whatever that partner brings, as a
+ * recitation with a lab brings the lab as well as the lecture.
+ */
+export function linkedPartsOf(item) {
+  const parts = [...(item.included ?? []), ...(item.choice ? [item.choice, ...(item.choice.brings ?? [])] : [])];
+  const seen = new Set([String(item.section.classNumber)]);
+  return parts.filter((part) => {
+    const number = String(part.section.classNumber);
+    return !seen.has(number) && seen.add(number);
+  });
+}
+
+function numbersIn(items) {
+  return new Set(items.flatMap((item) => [item, ...linkedPartsOf(item)]).map((part) => String(part.section.classNumber)));
+}
+
+/** Saved sections that need another one, such as a recitation, when none of those is saved: [number, its ways in]. */
+function withoutWayIn(items, term) {
+  const numbers = numbersIn(items);
+  return [...numbers].map((number) => [number, linkedTo(number, term)?.enrolledBy ?? []])
+    .filter(([, ways]) => ways.length && !ways.some((way) => numbers.has(String(way))));
+}
+
+/** Sections the saved ones come with that are not saved: not listed, not loaded, or kept from an older visit. */
+function unsavedParts(items, term) {
+  const numbers = numbersIn(items);
+  return [...new Set([...numbers].flatMap((number) => linkedTo(number, term)?.enrolls ?? []))]
+    .filter((number) => !numbers.has(String(number)));
+}
+
+/**
  * The saved item that signs you up for this section, or null: the section
- * itself, or one it comes with. A recitation brings its lecture, so that
+ * itself first, or else one it comes with. A recitation brings its lecture, so that
  * lecture is saved too.
  */
 export function savedWith(items, term, classNumber) {
   const wanted = String(classNumber);
-  return items.find((item) => String(item.term) === String(term)
-    && [item, ...(item.included ?? []), ...(item.choice ? [item.choice] : [])]
-      .some((part) => String(part.section.classNumber) === wanted)) ?? null;
+  const inTerm = items.filter((item) => String(item.term) === String(term));
+  return inTerm.find((item) => String(item.section.classNumber) === wanted)
+    ?? inTerm.find((item) => linkedPartsOf(item).some((part) => String(part.section.classNumber) === wanted)) ?? null;
 }
 
-/** Add an item, dropping a saved section it already brings along. */
+/**
+ * Does saving `item` take the place of `old`? Yes when both are the same kind of
+ * section of one course and bring the same lecture, which has one seat per student.
+ * Only for a save the student made: a refresh or a link must not drop anything.
+ */
+export function switchesFrom(old, item) {
+  const term = String(item.term);
+  if (String(old.term) !== term) return false;
+  // A lab with one way in is signed up for through it. With several, nothing is sure.
+  const wayOf = (one) => (one.choices?.length ? one : one.choice ?? one);
+  const next = wayOf(item);
+  const to = next.section.classNumber;
+  const lectures = linkedTo(to, term)?.enrolls ?? [];
+  // A saved lecture gives way through the recitation picked for it.
+  const way = lectures.map(String).includes(String(old.section.classNumber)) ? old.choice ?? old : wayOf(old);
+  if (way.section.component !== next.section.component || courseCode(way) !== courseCode(next)) return false;
+  const from = way.section.classNumber;
+  const shared = (linkedTo(from, term)?.enrolls ?? []).filter((number) => lectures.includes(number));
+  // More students in the two than in the lecture means some take both at once.
+  const count = (number) => seatsFor(number, term)?.enrolled ?? 0;
+  return shared.length > 0 && !shared.some((number) => seatsFor(number, term) && count(from) + count(to) > count(number));
+}
+
+/**
+ * Add an item, dropping a saved section it already brings along. Not one with a
+ * different partner picked for it, which would go without the student asking.
+ */
 export function mergeScheduleItem(items, item) {
-  const brought = new Set([...(item.included ?? []), ...(item.choice ? [item.choice] : [])]
-    .map((part) => String(part.section.classNumber)));
+  const brought = new Set(linkedPartsOf(item).map((part) => String(part.section.classNumber)));
+  const pickLost = (old) => old.choice && ![item, ...linkedPartsOf(item)]
+    .some((part) => String(part.section.classNumber) === String(old.choice.section.classNumber));
   return addScheduleItem(items.filter((old) => String(old.term) !== String(item.term)
-    || !brought.has(String(old.section.classNumber))), item);
+    || !brought.has(String(old.section.classNumber)) || pickLost(old)), item);
 }
 
 /**
@@ -114,11 +173,7 @@ export function saveSchedule(items, storage) {
 
 function ranges(item) {
   const found = [];
-  const sections = [
-    item.section,
-    ...(item.included ?? []).map((part) => part.section),
-    ...(item.choice ? [item.choice.section] : []),
-  ];
+  const sections = [item, ...linkedPartsOf(item)].map((part) => part.section);
   for (const section of sections) for (const meeting of distinctMeetings(section)) {
     const start = toMinutes(meeting.startTime);
     if (start == null) continue;
@@ -156,8 +211,7 @@ export function scheduleEntries(items, term) {
   for (const item of items.filter((candidate) => String(candidate.term) === String(term))) {
     const parts = [
       { course: item.course, section: item.section },
-      ...(item.included ?? []),
-      ...(item.choice ? [item.choice] : []),
+      ...linkedPartsOf(item),
     ];
     for (const part of parts) {
       const key = `${part.course.subject}:${part.course.catalogNumber}`;
@@ -179,7 +233,7 @@ function conflictText(conflict) {
   return `${courseCode(conflict.a)} and ${courseCode(conflict.b)} overlap on ${days}.`;
 }
 
-export function renderSchedule(items, term, { calendar, onRemove, onClear, onShare, onChoose, onGenerate, onExport, friends = null }) {
+export function renderSchedule(items, term, { calendar, onRemove, onClear, onShare, onChoose, onGenerate, onExport, friends = null, unlisted = () => false }) {
   const current = items.filter((item) => String(item.term) === String(term));
   const wrap = el("section", "plan");
 
@@ -233,11 +287,10 @@ export function renderSchedule(items, term, { calendar, onRemove, onClear, onSha
       group.append(el("p", null, `${courseCode(item)} section ${item.section.classNumber} needs one of these:`));
       const options = el("div", "plan-choice-options");
       for (const part of item.choices) {
-        const meeting = distinctMeetings(part.section)[0];
-        const label = [
-          `${part.section.component ?? "Section"} ${part.section.classNumber}`,
-          meeting ? formatWhen(meeting) : "No set time",
-        ].join(" · ");
+        // Every time it signs you up for, its own and those of a lab it brings.
+        const times = (section) => [`${section.component ?? "Section"} ${section.classNumber}`,
+          distinctMeetings(section).map(formatWhen).join(", ") || "No set time"].join(" · ");
+        const label = [part, ...(part.brings ?? [])].map((one) => times(one.section)).join(" + ");
         const button = el("button", "plan-choice-button", label);
         button.type = "button";
         button.addEventListener("click", () => onChoose(item, part));
@@ -250,6 +303,10 @@ export function renderSchedule(items, term, { calendar, onRemove, onClear, onSha
   }
 
   const conflicts = scheduleConflicts(current);
+  const unsaved = unsavedParts(current, term);
+  // Those with their choices listed above are asked about there.
+  const asked = new Set(needsChoice.map((item) => String(item.section.classNumber)));
+  const needing = withoutWayIn(current, term).filter(([number]) => !asked.has(number));
   if (conflicts.length) {
     const alert = el("section", "plan-conflicts");
     alert.setAttribute("role", "alert");
@@ -261,9 +318,23 @@ export function renderSchedule(items, term, { calendar, onRemove, onClear, onSha
   } else {
     const ok = needsChoice.length ? "No time conflicts so far. Pick the sections above to be sure."
       // The links between lectures and labs are in the seat file.
-      : seatsFailed(term) ? "No time conflicts between the sections shown."
+      : !seatsTerm(term) || unsaved.length || needing.length ? "No time conflicts between the sections shown."
       : "No time conflicts.";
     wrap.append(el("p", "plan-ok", ok));
+  }
+  const say = (numbers, rest) => {
+    if (!numbers.length) return;
+    wrap.append(el("p", "plan-missing", `You also get section${numbers.length === 1 ? "" : "s"} ${numbers.join(", ")}, not shown here. ${rest}`));
+  };
+  // Trying again only helps when Ohio State has not said it does not list it.
+  say(unsaved.filter((number) => !unlisted(number)), "Press Schedule to try loading what is missing.");
+  const gone = unsaved.filter((number) => unlisted(number));
+  say(gone, `Ohio State's class search does not list ${gone.length === 1 ? "it, so check its time" : "them, so check their times"} before you register.`);
+  for (const [number, ways] of needing) {
+    const some = `${ways.slice(0, 6).join(", ")}${ways.length > 6 ? ` and ${ways.length - 6} more` : ""}`;
+    wrap.append(el("p", "plan-missing", `Section ${number} also needs ${ways.length === 1 ? "section" : "one of"} ${some}, not shown here. ${
+      ways.every((way) => unlisted(way)) ? "Ohio State's class search does not list " + (ways.length === 1 ? "it" : "them") + ", so check before you register."
+        : "Press Schedule to try loading what is missing."}`));
   }
 
   if (friends) wrap.append(friends);
@@ -285,7 +356,7 @@ export function renderSchedule(items, term, { calendar, onRemove, onClear, onSha
     const meetings = distinctMeetings(item.section);
     if (!meetings.length) times.append(el("span", null, "No set time"));
     for (const meeting of meetings) times.append(el("span", null, `${formatWhen(meeting)} · ${formatPlace(meeting, item.section)}`));
-    const included = [...(item.included ?? []), ...(item.choice ? [item.choice] : [])];
+    const included = linkedPartsOf(item);
     if (included.length) {
       times.append(el("span", "plan-included", `Includes section${included.length === 1 ? "" : "s"} ${included.map((part) => part.section.classNumber).join(", ")}`));
       for (const part of included) times.append(el("span", null, sectionTimes(part.section)));
@@ -296,9 +367,11 @@ export function renderSchedule(items, term, { calendar, onRemove, onClear, onSha
     const people = [...new Set([item.section, ...included.map((part) => part.section)]
       .flatMap(instructorsOf).map((person) => person.name))].join(" & ");
     if (people) summary.append(el("span", null, people));
-    const seats = seatsFor(item.section.classNumber, term);
+    // Seats in the one that signs you up, which is the pick when there is one.
+    const way = (item.choice ?? item).section.classNumber;
+    const seats = seatsFor(way, term);
     if (seats) {
-      const full = unreachable(item.section.classNumber, term) || seats.full;
+      const full = unreachable(way, term) || seats.full;
       const status = full
         ? `Full · ${seats.enrolled}/${seats.limit}`
         : `${seats.limit - seats.enrolled} seat${seats.limit - seats.enrolled === 1 ? "" : "s"} left`;

@@ -28,7 +28,8 @@ import {
 import { isSortKey, sortEntries, unknownSections } from "./sort.js";
 import {
   addScheduleItem, formatPlan, isScheduled, loadSchedule, mergeScheduleItem, parsePlan, removeScheduleItem,
-  renderSchedule, savedWith, saveSchedule, scheduleEntries, scheduleIds, scheduleKey, shareIds, SCHEDULE_STORAGE_KEY,
+  renderSchedule, savedWith, saveSchedule, scheduleEntries, scheduleIds, scheduleKey, shareIds, switchesFrom,
+  SCHEDULE_STORAGE_KEY,
 } from "./schedule.js";
 import {
   DEFAULT_GENERATOR_WEIGHTS, INSTRUCTION_MODES, describePackage, expandCoursePackages, generateSchedules, packageKey,
@@ -428,25 +429,32 @@ function knownEntries(term) {
 }
 
 function scheduleItem(found, term, entries = knownEntries(term), old = null) {
-  // The lecture and lab links are in the seat file. Without it nothing is known
-  // about them, which is no reason to drop the ones already saved.
-  if (old && !seatsTerm(term)) {
+  // The lecture and lab links are in the seat file. When it is missing, or names
+  // none for this section, nothing is known, so the ones already saved stay.
+  if (old && !linkedTo(found.section.classNumber, term)) {
     return { ...found, term, included: old.included ?? [], choice: old.choice ?? null, choices: old.choices ?? [] };
   }
   const linked = linkedTo(found.section.classNumber, term);
   const included = linkedParts(linked?.enrolls ?? [], entries);
-  const alternatives = linkedParts(linked?.enrolledBy ?? [], entries);
+  // Each way in can bring more than this section, so it carries the rest along.
+  const alternatives = linkedParts(linked?.enrolledBy ?? [], entries).map((part) => ({
+    ...part,
+    brings: linkedParts((linkedTo(part.section.classNumber, term)?.enrolls ?? [])
+      .filter((number) => String(number) !== String(found.section.classNumber)), entries),
+  }));
   // One valid partner is a fact, not a choice. With several, preserve a choice
   // already made but never infer one from a matching clock time, or from being
   // the only one a filter or a failed lookup left to choose from.
   const oldChoice = String(old?.choice?.section?.classNumber ?? "");
   const partners = linked?.enrolledBy.length ?? 0;
-  const choice = partners === 1 && alternatives.length === 1
+  // A pick that is no longer offered is asked about again, never swapped.
+  const pickGone = Boolean(oldChoice) && !linked.enrolledBy.map(String).includes(oldChoice);
+  const choice = partners === 1 && alternatives.length === 1 && !pickGone
     ? alternatives[0]
     : alternatives.find((part) => String(part.section.classNumber) === oldChoice) ?? null;
   return {
     ...found, term, included, choice,
-    choices: partners > 1 ? alternatives : [],
+    choices: partners > 1 || pickGone ? alternatives : [],
   };
 }
 
@@ -583,11 +591,34 @@ function keepingSaveFocus(redraw) {
   if (had) (els.detailBody.querySelector(".d-plan") ?? els.results).focus({ preventScroll: true });
 }
 
+// What the status line said before it named a switch.
+let beforeSwitch = null;
+
 function toggleSchedule(found, term) {
   const number = found.section.classNumber;
   const saved = savedWith(schedule, term, number);
+  let switched = "";
+  if (beforeSwitch && els.status.textContent === beforeSwitch.shown) setStatus(beforeSwitch.text, beforeSwitch.kind);
+  beforeSwitch = null;
   if (saved) schedule = removeScheduleItem(schedule, term, saved.section.classNumber);
-  else schedule = mergeScheduleItem(schedule, scheduleItem(found, term));
+  else {
+    // A search for a name or a class number can leave out a lecture already saved.
+    // Not used for the choices: a list of only the saved ones would hide the rest.
+    const item = {
+      ...scheduleItem(found, term),
+      included: linkedParts(linkedTo(number, term)?.enrolls ?? [], [...knownEntries(term), ...scheduleEntries(schedule, term)]),
+    };
+    // Saving a recitation takes the place of the one saved for that lecture,
+    // whether the lecture or the recitation is what was saved.
+    const lectures = item.included.map((part) => String(part.section.classNumber));
+    const replaced = schedule.filter((old) => String(old.term) === String(term)
+      && (lectures.includes(String(old.section.classNumber)) || switchesFrom(old, item)));
+    schedule = mergeScheduleItem(schedule.filter((old) => !replaced.includes(old)), item);
+    // A lecture saved alone is still there, so only a recitation or lab is named.
+    const left = shareIds(replaced, term).filter((old) => !lectures.includes(old));
+    if (left.length) switched = `Switched from section${left.length === 1 ? "" : "s"} ${left.join(", ")} to ${number}.`;
+  }
+  scheduleNote = `${scheduleNote} ${switched}`.trim();
   storeSchedule();
   if (state.view === "schedule") keepingSaveFocus(() => paintSchedule(term));
   else {
@@ -596,7 +627,12 @@ function toggleSchedule(found, term) {
     if (notStored) warnNotStored(scheduleNote);
     else {
       clearNotStored();
-      if (scheduleNote) setStatus(scheduleNote, "error");
+      if (switched && scheduleNote === switched) {
+        // In front of what the search said, which may be a warning. The next save puts that back.
+        const { textContent: text, dataset: { kind } } = els.status;
+        beforeSwitch = { text, kind, shown: `${switched} ${text}`.trim() };
+        setStatus(beforeSwitch.shown, kind);
+      } else if (scheduleNote) setStatus(scheduleNote, "error");
     }
     scheduleNote = "";
   }
@@ -619,6 +655,8 @@ function shareSchedule() {
 
 // Bumped by every schedule refresh, so only the newest one may repaint.
 let scheduleRefresh = 0;
+// Sections Ohio State answered for and does not list, as "term:number".
+const unlisted = new Set();
 // The shared schedule still on its way, as { ids, term }, or null.
 let sharedLoad = null;
 // A shared schedule Ohio State did not answer for, in the same shape. Its link
@@ -665,6 +703,8 @@ async function refreshSchedule(ids, term, { addMissing = false } = {}) {
       }
     }
     resolved.set(number, exact);
+    if (exact) unlisted.delete(`${term}:${number}`);
+    else if (!result.pagesFailed) unlisted.add(`${term}:${number}`);
     return exact;
   }
 
@@ -676,10 +716,13 @@ async function refreshSchedule(ids, term, { addMissing = false } = {}) {
     if (result.status === "rejected") unanswered.push(wanted[index]);
   });
 
-  const partnerIds = [...new Set([...baseByNumber.keys()].flatMap((number) => {
+  // A way in can bring sections of its own, so those are partners too.
+  const partnersOf = (number) => {
     const linked = linkedTo(number, term);
-    return [...(linked?.enrolls ?? []), ...(linked?.enrolledBy ?? [])];
-  }))];
+    const ways = linked?.enrolledBy ?? [];
+    return [...new Set([...(linked?.enrolls ?? []), ...ways, ...ways.flatMap((way) => linkedTo(way, term)?.enrolls ?? [])].map(String))];
+  };
+  const partnerIds = [...new Set([...baseByNumber.keys()].flatMap(partnersOf))];
   const missingPartners = partnerIds.filter((number) => !resolved.get(String(number)));
   await Promise.allSettled(missingPartners.map(resolve));
 
@@ -701,16 +744,20 @@ async function refreshSchedule(ids, term, { addMissing = false } = {}) {
     if (!old && !addMissing) continue;
     // A link naming a recitation and its lecture: the first brought the second.
     if (!old && savedWith(schedule, term, number)) continue;
-    const linked = linkedTo(number, term);
-    for (const partner of [...(linked?.enrolls ?? []), ...(linked?.enrolledBy ?? [])]) {
-      if (!resolved.get(String(partner))) missingLinked.add(String(partner));
-    }
     const fallbacks = [
       ...(old?.included ?? []),
       ...(old?.choices ?? []),
       ...(old?.choice ? [old.choice] : []),
+      ...[...(old?.choices ?? []), old?.choice].flatMap((part) => part?.brings ?? []),
     ].map((part) => ({ course: part.course, sections: [part.section] }));
-    schedule = mergeScheduleItem(schedule, scheduleItem(found, term, [...resolvedEntries, ...fallbacks], old));
+    const item = scheduleItem(found, term, [...resolvedEntries, ...fallbacks], old);
+    // Once one is picked, only what it brings matters, not the others that could have been.
+    const linked = linkedTo(number, term);
+    const wayIn = item.choice ? linkedTo(item.choice.section.classNumber, term)?.enrolls : linked?.enrolledBy;
+    for (const partner of [...(linked?.enrolls ?? []), ...(wayIn ?? [])]) {
+      if (!resolved.get(String(partner))) missingLinked.add(String(partner));
+    }
+    schedule = mergeScheduleItem(schedule, item);
   }
   const stored = saveSchedule(schedule);
   if (stored) clearNotStored();
@@ -766,7 +813,12 @@ function offerRestore(term) {
       schedule = schedule.filter((item) => String(item.term) !== String(term) || !brought.includes(shareIds([item], term)[0]));
     }
     for (const item of items) {
-      if (missing(item)) schedule = mergeScheduleItem(schedule, item);
+      if (!missing(item)) continue;
+      // The same lecture with a newer pick: the old pick comes back beside it.
+      const { choice, ...lecture } = item;
+      const newer = choice && schedule.find((other) => scheduleKey(other) === scheduleKey(item))?.choice;
+      schedule = mergeScheduleItem(schedule, newer
+        ? { ...choice, term: item.term, included: [{ course: lecture.course, section: lecture.section }, ...(choice.brings ?? [])] } : item);
     }
     dropAside(term);
     storeSchedule();
@@ -809,6 +861,7 @@ function paintSchedule(term = els.term.value) {
   els.results.replaceChildren(renderSchedule(schedule, term, {
     calendar: renderCalendar,
     friends: friends.node,
+    unlisted: (number) => unlisted.has(`${term}:${number}`),
     onRemove: (item) => {
       schedule = removeScheduleItem(schedule, item.term, item.section.classNumber);
       storeSchedule();
@@ -2103,9 +2156,13 @@ async function init() {
     const ids = scheduleIds(schedule, term);
     if (!ids.length) return;
     const request = ++scheduleRefresh;
+    const before = planIds(term);
     setStatus("Refreshing your schedule...");
     refreshSchedule(ids, term).then(({ note }) => {
+      // A refresh can find that one saved class already comes with another.
+      if (els.term.value === term) els.scheduleCount.textContent = String(scheduleIds(schedule, term).length);
       if (!refreshStillCurrent(request, term)) return;
+      if (planIds(term) !== before) writeUrl({ ...urlState(), term, plan: planParam(term), classNumber: "" });
       scheduleNote = note;
       paintSchedule(term);
     });

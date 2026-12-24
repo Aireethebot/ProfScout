@@ -1050,6 +1050,7 @@ body {
 
 .plan-action:disabled { color: var(--mute); cursor: default; opacity: 0.6; }
 .plan-empty { color: var(--mute); }
+.plan-missing { margin: 0 0 0.8rem; font-size: 0.85rem; }
 .plan-ok { margin: 0 0 0.8rem; color: var(--open); font-size: 0.85rem; }
 
 .plan-conflicts {
