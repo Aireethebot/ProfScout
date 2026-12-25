@@ -341,3 +341,12 @@ test("Compare opened after grades arrive follows the GPA order", async (t) => {
     assert.deepEqual(names, sort ? ["Paolo Bucci", "Aaron Able", "Ada Teacher"] : ["Aaron Able", "Paolo Bucci", "Ada Teacher"]);
   }
 });
+
+test("a section link for a term that is gone does not open another class", async (t) => {
+  t.after(serve());
+  const page = await mountApp({ url: `${PAGE}?term=1262&q=CSE+2221&class=1001` });
+  await until(() => linkNote(page), "the note");
+  assert.match(linkNote(page).textContent, /in a term that is not available right now, so it was not opened\. This is Autumn 2026\./);
+  assert.equal(selected(page), null);
+  assert.match(page.location.search, /term=1268/);
+});

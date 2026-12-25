@@ -402,3 +402,14 @@ test("focus stays in the course box when schedules arrive while typing", async (
   await until(() => page.el(".gen-result"), "the schedules");
   assert.equal(page.document.activeElement.id, "gen-course");
 });
+
+test("a course blocked by two things names both", async (t) => {
+  t.after(serve());
+  const page = await mountApp({ url: `https://aireethebot.github.io/ProfScout/?term=${TERM}&view=generator&busy=Mo-600-660` });
+  await twoCourses(page);
+  page.all(".gen-bounds input")[1].value = "12:00";
+  fire(page.el(".gen-preferences"), "submit");
+  await until(() => /cannot be scheduled/.test(page.el(".gen-note").textContent), "the reason");
+  const note = page.el(".gen-note").textContent;
+  assert.match(note, /^CSE 2221 cannot be scheduled because none of its choices .*fits everything you set\. Some fall outside your time limits and some overlap one of your busy times\./);
+});

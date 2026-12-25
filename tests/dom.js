@@ -460,14 +460,16 @@ class FakeWindow extends Listeners {
   }
 }
 
-function makeHistory(location, window) {
+/** `state` is what the entry the page opens on already carries, as after a reload. */
+function makeHistory(location, window, state = null) {
   const previous = [];
   // Entries Back left, newest last. A push drops them, as a browser does.
   const ahead = [];
   return {
     get length() { return previous.length + 1 + ahead.length; },
-    pushState(_state, _title, next) { previous.push(location.href); ahead.length = 0; location.assign(next); },
-    replaceState(_state, _title, next) { location.assign(next); },
+    state,
+    pushState(next, _title, url) { this.state = next; previous.push(location.href); ahead.length = 0; location.assign(url); },
+    replaceState(next, _title, url) { this.state = next; location.assign(url); },
     back() {
       if (!previous.length) return;
       ahead.push(location.href);
@@ -501,7 +503,7 @@ function pageUrl(url, params) {
  * suites want mountApp() instead; this is the seam for a test that needs a
  * document without running the app against it.
  */
-export function setupDom(html = INDEX, { query = "", term = "", url = PAGE } = {}) {
+export function setupDom(html = INDEX, { query = "", term = "", url = PAGE, state = null } = {}) {
   const body = parseBody(readIndex(html));
   wireForms(body);
   focused = null;
@@ -519,7 +521,7 @@ export function setupDom(html = INDEX, { query = "", term = "", url = PAGE } = {
 
   const location = new FakeLocation(pageUrl(url, { q: query, term }));
   const window = new FakeWindow();
-  const history = makeHistory(location, window);
+  const history = makeHistory(location, window, state);
   Object.assign(window, { document, location, history });
 
   // Not globalThis. window.addEventListener has to exist in its own right, or
@@ -621,14 +623,14 @@ function isolateGlobals() {
  * js/seats.js and js/courses.js, cold. Two mounts in one file are independent:
  * fail a snapshot in the first and the second still fetches it.
  */
-export async function mountApp({ query = "", term = "", fetch, html = INDEX, url = PAGE } = {}) {
+export async function mountApp({ query = "", term = "", fetch, html = INDEX, url = PAGE, state = null } = {}) {
   // Registered on first use, so a file that only calls setupDom never starts
   // the loader thread.
   if (!mounts) {
     register(`data:text/javascript,${encodeURIComponent(PROPAGATE_MOUNT)}`);
     isolateGlobals();
   }
-  const page = setupDom(html, { query, term, url });
+  const page = setupDom(html, { query, term, url, state });
   if (fetch) globalThis.fetch = fetch;
   const mount = ++mounts;
   mountGlobals.set(mount, Object.fromEntries(PAGE_GLOBALS.map((name) => [name, globalThis[name]])));

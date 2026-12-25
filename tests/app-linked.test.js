@@ -287,3 +287,39 @@ test("a workshop nothing is linked to is named beside a linked lecture", async (
   assert.match(missing(page), /^CSE 2221 also has Workshop sections\./, "the linked lab is not in it");
   assert.equal(page.el(".plan-ok").textContent, "No time conflicts between the sections shown.");
 });
+
+test("the old schedule comes back without a friend's lecture that a recitation was picked for", async (t) => {
+  site(t, { items: [item(1003)] });
+  const page = await mountApp({ url: `${HOME}&plan=1001` });
+  await until(() => page.el(".plan-restore") && page.el(".plan-choice-button"), "the shared lecture");
+  page.el(".plan-choice-button").click();
+  page.el(".plan-restore button").click();
+  assert.deepEqual(saved(), [[1003, null]]);
+});
+
+test("a refresh that has no links names nothing it never asked for", async (t) => {
+  site(t, { items: [lectureWith(1011)], groups: [] });
+  const page = await onSchedule();
+  await refresh(page);
+  assert.match(page.el("#status").textContent, /refreshed/);
+});
+
+test("a recitation saved beside its lecture does not bring up the others", async (t) => {
+  site(t, { items: [item(1001), item(1011)], lost: [1013] });
+  const page = await onSchedule();
+  await refresh(page);
+  assert.match(page.el("#status").textContent, /refreshed/);
+  assert.deepEqual(saved(), [[1011, 1001, null]]);
+});
+
+test("a refresh keeps the day a phone is showing", async (t) => {
+  site(t, { items: [lectureWith(1011)] });
+  const page = await onSchedule();
+  const day = () => page.el('.cal-day[aria-pressed="true"]').textContent;
+  const monday = day();
+  page.all(".cal-day")[1].click();
+  const tuesday = day();
+  assert.notEqual(tuesday, monday);
+  await refresh(page);
+  assert.equal(day(), tuesday);
+});

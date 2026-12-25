@@ -341,3 +341,14 @@ test("the files a page waits on all give up in the end", async (t) => {
   await Promise.allSettled([courses.loadCourses(), headshots.loadHeadshots(), ratings.loadRatingCourses()]);
   assert.deepEqual(limited, [true, true, true]);
 });
+
+test("stats is searched for as the subject Ohio State knows", async () => {
+  const asked = [];
+  globalThis.fetch = async (url) => {
+    asked.push(new URL(url).searchParams.get("q"));
+    return { ok: true, status: 200, json: async () => ({ data: { totalItems: 0, totalPages: 1, courses: [] } }) };
+  };
+  await searchAllPages({ q: "Stats", term: "1272" });
+  await searchAllPages({ q: "intro stats", term: "1272" });
+  assert.deepEqual(asked, ["STAT", "intro stats"]);
+});

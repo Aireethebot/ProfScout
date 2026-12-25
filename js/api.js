@@ -3,7 +3,7 @@
 //
 // Client for OSU's public class API. See docs/osu-api.md.
 
-import { spaceCourseCode } from "./search-index.js";
+import { readStats, spaceCourseCode } from "./search-index.js";
 
 const BASE = "https://content.osu.edu/v2";
 const CAMPUS = "col";
@@ -217,6 +217,7 @@ export function subjectScope(raw) {
  * merged. rank.js dedupes by class number, so the extra page is free coverage.
  */
 export async function searchAllPages({ q, term, maxPages = 5, genCategory }) {
+  q = readStats(q);
   const scope = subjectScope(q);
   let params = scope ? { q: scope.q, subject: scope.subject, genCategory } : { q, genCategory };
 

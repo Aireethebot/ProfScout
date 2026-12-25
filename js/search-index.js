@@ -5,10 +5,12 @@
 export const normalizeSearch = (value) => String(value ?? '').normalize('NFKD')
   .replace(/\p{M}/gu, '').replace(/['‘’`]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
+/** What students call the subject, which Ohio State's search does not know. */
+export const readStats = (raw) => String(raw ?? '').replace(/^\s*stats(?=\s*(?:\d|$))/i, 'STAT');
+
 /** "cse2221" and "CSE 2221!" as "CSE 2221", and "stats" as its subject. Nothing else is touched. */
 export function spaceCourseCode(raw) {
-  return String(raw ?? '')
-    .replace(/^\s*stats(?=\s*(?:\d|$))/i, 'STAT')
+  return readStats(raw)
     .replace(/(^|\s)([A-Za-z]{2,8})(\d{3,4}(?:\.\d+)?[A-Za-z]*)(?=$|[\s!?,;:.])/g, '$1$2 $3')
     .replace(/(\d[A-Za-z]*)[!?,;:.]+(?=\s|$)/g, '$1');
 }

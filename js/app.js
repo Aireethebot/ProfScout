@@ -153,6 +153,8 @@ let generatorRequest = 0;
 // A section named by the URL. Applied on the next paint and then forgotten, so
 // changing a filter later does not drag the pane back to it.
 let pendingClass = "";
+// The link's section was in a term that is gone, where its number meant another class.
+let classTermGone = false;
 // Metadata shared by all detail panes.
 let detailFiles = null;
 let courseCodes = null;
@@ -492,7 +494,7 @@ function storeSchedule() {
   // An edit makes the schedule on screen the student's own answer to the link.
   unopened = null;
   changeLost = false;
-  notStored = !saveSchedule(schedule);
+  notStored = !keepSchedule();
   if (notStored && !scheduleNote.includes(NOT_STORED)) scheduleNote = `${scheduleNote} ${NOT_STORED}`.trim();
   els.scheduleCount.textContent = String(scheduleIds(schedule, els.term.value).length);
   // The term too: a refused link's is still in the address.
@@ -557,8 +559,24 @@ function loadSetAside() {
   } catch { return {}; }
 }
 
+// The browser refused the copy of what was set aside, so the stored schedule is the only one left.
+let asideUnsaved = false;
+
 function storeSetAside() {
-  try { globalThis.localStorage?.setItem(SET_ASIDE_KEY, JSON.stringify(setAside)); } catch { /* lasts for this visit */ }
+  try {
+    globalThis.localStorage?.setItem(SET_ASIDE_KEY, JSON.stringify(setAside));
+    asideUnsaved = false;
+  } catch { asideUnsaved = true; }
+}
+
+/** Store the schedule, but never over the only copy of one that was set aside. False when it was not stored. */
+function keepSchedule() {
+  if (!asideUnsaved) return saveSchedule(schedule);
+  const old = loadSchedule();
+  // A smaller schedule can leave the room the copy needs.
+  if (saveSchedule(schedule)) storeSetAside();
+  if (asideUnsaved) saveSchedule(old);
+  return !asideUnsaved;
 }
 
 /** `now` is what took their place, so later additions can be told from it. */
@@ -568,17 +586,21 @@ function keepAside(term, kind, items) {
   // and chose is, so a link that replaces it has to keep it.
   const chosen = slot?.kind === "plan" && kind === "link";
   const brought = slot && !chosen ? slot.now.split(",") : [];
-  let kept = slot?.items ?? [];
+  // What that one had replaced waits under it, so the two do not come back as one.
+  const under = chosen && !slot.under ? slot : slot?.under;
+  let kept = under === slot ? [] : slot?.items ?? [];
   for (const item of items) {
     if (!brought.includes(shareIds([item], item.term)[0])) kept = addScheduleItem(kept, item);
   }
   if (!kept.length) return;
-  setAside[term] = { kind, items: kept, now: planIds(term) };
+  setAside[term] = { kind, items: kept, now: planIds(term), ...(under ? { under } : {}) };
   storeSetAside();
 }
 
-function dropAside(term) {
-  delete setAside[term];
+/** Done with this one. What it was put on top of, if anything, is offered next. */
+function dropAside(term, { under } = {}) {
+  if (under) setAside[term] = under;
+  else delete setAside[term];
   storeSetAside();
 }
 
@@ -758,20 +780,25 @@ async function refreshSchedule(ids, term, { addMissing = false } = {}) {
       ...(old?.choice ? [old.choice] : []),
       ...[...(old?.choices ?? []), old?.choice].flatMap((part) => part?.brings ?? []),
     ].map((part) => ({ course: part.course, sections: [part.section] }));
-    const item = scheduleItem(found, term, [...resolvedEntries, ...fallbacks], old);
-    // Once one is picked, only it and what it brings matter, not the others that could have been.
-    const linked = linkedTo(number, term);
+    schedule = mergeScheduleItem(schedule, scheduleItem(found, term, [...resolvedEntries, ...fallbacks], old));
+  }
+  // Of what is left: a lecture saved beside its recitation is part of that now,
+  // and the others that could have been picked do not matter.
+  for (const item of schedule.filter((one) => String(one.term) === String(term))) {
+    const number = String(item.section.classNumber);
+    // Without its links nothing was looked up for it, so nothing is missing.
+    const linked = baseByNumber.has(number) ? linkedTo(number, term) : null;
+    if (!linked) continue;
+    // Once one is picked, only it and what it brings matter.
     const pick = item.choice?.section.classNumber;
-    const wayIn = pick ? [pick, ...(linkedTo(pick, term)?.enrolls ?? [])] : linked?.enrolledBy;
-    for (const partner of [...(linked?.enrolls ?? []), ...(wayIn ?? [])]) {
+    const wayIn = pick ? [pick, ...(linkedTo(pick, term)?.enrolls ?? [])] : linked.enrolledBy;
+    for (const partner of [...(linked.enrolls ?? []), ...(wayIn ?? [])]) {
       if (!resolved.get(String(partner))) missingLinked.add(String(partner));
     }
-    schedule = mergeScheduleItem(schedule, item);
   }
-  const stored = saveSchedule(schedule);
-  if (stored) clearNotStored();
-  // Storing the same classes again and failing loses nothing. A link's are new.
-  else if (addMissing) notStored = true;
+  // Storing the same classes again and failing loses nothing. A link's are
+  // stored by the caller, once what they replace has been set aside.
+  if (!addMissing && keepSchedule()) clearNotStored();
   const missed = wanted.filter((number) => !baseByNumber.has(number) && !unanswered.includes(number) && stillWanted(number));
   const notes = [];
   if (unanswered.length) notes.push(`Ohio State did not answer for section${unanswered.length === 1 ? "" : "s"} ${unanswered.join(", ")}. Try again in a moment.`);
@@ -801,12 +828,14 @@ function refreshStillCurrent(request, term) {
  * schedule already covers the same courses, so there they only come back instead of it.
  */
 function offerRestore(term) {
-  const { items, kind, now } = setAside[term];
   // By the number that says the most: a lecture that is still here with another
   // recitation is not the one the student chose.
   const missing = (item) => !savedWith(schedule, term, shareIds([item], term)[0]);
+  let slot = setAside[term];
+  while (slot && !slot.items?.some(missing)) slot = slot.under;
+  if (!slot) return;
+  const { items, kind, now } = slot;
   const back = items.filter(missing);
-  if (!back.length) return;
   const bar = document.createElement("p");
   bar.className = "plan-restore";
   const n = back.length;
@@ -823,7 +852,9 @@ function offerRestore(term) {
     // Only what took their place goes. A class saved by hand since stays.
     if (replace) {
       const brought = now.split(",");
-      schedule = schedule.filter((item) => String(item.term) !== String(term) || !brought.includes(shareIds([item], term)[0]));
+      // A lecture it brought is still its own after a recitation was picked for it.
+      schedule = schedule.filter((item) => String(item.term) !== String(term)
+        || !(brought.includes(shareIds([item], term)[0]) || brought.includes(String(item.section.classNumber))));
     }
     for (const item of items) {
       if (!missing(item)) continue;
@@ -833,12 +864,16 @@ function offerRestore(term) {
       schedule = mergeScheduleItem(schedule, newer
         ? { ...choice, term: item.term, included: [{ course: lecture.course, section: lecture.section }, ...(choice.brings ?? [])] } : item);
     }
-    dropAside(term);
+    dropAside(term, slot);
     storeSchedule();
   };
   button("Put my old schedule back", () => putBack(true));
   if (kind === "link") button(`Add my ${n} to this one`, () => putBack(false));
-  button("Dismiss", () => dropAside(term));
+  button("Dismiss", () => {
+    dropAside(term, slot);
+    // It was kept out of storage to protect what was just let go.
+    if (notStored) storeSchedule();
+  });
   els.results.prepend(bar);
 }
 
@@ -911,15 +946,25 @@ const friends = createFriends({
   },
 });
 
-/** Finds the same class or Remove button again after a redraw, as when a refresh lands under a keyboard user. */
+/** A way back to the button in use after a redraw, as when a refresh lands under a keyboard user, or null. */
 function planFocus() {
   const at = document.activeElement;
-  if (!els.results.contains(at)) return "";
-  if (at.dataset.removeClass) return `[data-remove-class="${at.dataset.removeClass}"]`;
-  if (at.classList.contains("plan-open")) return `.plan-open[data-class-number="${at.dataset.classNumber}"]`;
-  const action = [...els.results.querySelectorAll(".plan-actions .plan-action")].indexOf(at);
-  return action < 0 ? "" : `.plan-actions .plan-action:nth-child(${action + 1})`;
+  if (!els.results.contains(at)) return null;
+  const { classNumber, removeClass } = at.dataset;
+  const kind = removeClass ? `[data-remove-class="${removeClass}"]`
+    : [".plan-open", ".cal-item"].map((one) => `${one}[data-class-number="${classNumber}"]`)
+      .concat(".cal-day", ".plan-choice-button", ".plan-action").find((one) => at.matches(one));
+  if (!kind) return null;
+  // A class has one block a day, all alike, so which of them it was counts too.
+  const alike = () => [...els.results.querySelectorAll(kind)].filter((one) => one.textContent === text);
+  const text = at.textContent;
+  const place = alike().indexOf(at);
+  return () => alike()[place]?.focus({ preventScroll: true });
 }
+
+/** The day a phone shows of the week, by its name. A redraw starts on Monday again. */
+const shownDay = () => els.results.querySelector('.cal-day[aria-pressed="true"]')?.textContent;
+const showDay = (name) => [...els.results.querySelectorAll(".cal-day")].find((button) => button.textContent === name)?.click();
 
 function paintSchedule(term = els.term.value) {
   state.view = "schedule";
@@ -931,7 +976,8 @@ function paintSchedule(term = els.term.value) {
   ])));
   // The panel moves into the new drawing as it is, which drops focus on the way.
   const typing = friends.node.contains(document.activeElement) ? document.activeElement : null;
-  const pressed = typing ? "" : planFocus();
+  const refocus = typing ? null : planFocus();
+  const day = els.results.querySelector(".plan-week") && shownDay();
   els.results.replaceChildren(renderSchedule(schedule, term, {
     calendar: renderCalendar,
     friends: friends.node,
@@ -961,7 +1007,7 @@ function paintSchedule(term = els.term.value) {
     onShare: shareSchedule,
     onExport: () => {
       const text = scheduleToIcs(scheduleEntries(schedule, term).flatMap((entry) => entry.sections.map((section) => ({ course: entry.course, section }))));
-      if (text) downloadIcs(text, `profscout-${term}.ics`);
+      if (text) { downloadIcs(text, `profscout-${term}.ics`); sayOnSchedule("Calendar file made."); }
       else { scheduleNote = "None of these sections has a set meeting time to export."; paintSchedule(term); }
     },
     onGenerate: () => {
@@ -977,8 +1023,9 @@ function paintSchedule(term = els.term.value) {
   });
   if (typing?.isConnected) typing.focus({ preventScroll: true });
   else if (typing?.dataset.key) friends.focusKey(typing.dataset.key);
-  else if (pressed) els.results.querySelector(pressed)?.focus({ preventScroll: true });
   if (setAside[term]) offerRestore(term);
+  if (day) showDay(day);
+  refocus?.();
   resetDetail();
   els.app.dataset.view = "results";
   setStatus(scheduleNote || (awaitingShared(term) && !termsError ? SHARED_LOADING : ""));
@@ -1132,6 +1179,11 @@ function cachedCoursePackages(choice, term) {
   return packageCache.get(key);
 }
 
+const sentence = (parts) => {
+  const text = [parts.slice(0, -1).join(", "), parts.at(-1)].filter(Boolean).join(" and ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
+
 function generatorFailureNote(diagnostics) {
   const blocked = diagnostics?.blockedGroups?.[0];
   if (blocked) {
@@ -1139,7 +1191,8 @@ function generatorFailureNote(diagnostics) {
     const [top, count] = Object.entries(limits).sort((a, b) => b[1] - a[1])[0];
     // "Full" only when that is the whole story. Otherwise the limit is what the
     // student can change.
-    const reason = count ? top : full ? "full" : "unknown";
+    const limited = Object.keys(limits).filter((key) => limits[key]);
+    const reason = limited.length > 1 ? "mixed" : count ? top : full ? "full" : "unknown";
     const every = blocked.pinned ? "the choice you pinned" : full ? "every choice that still has seats" : "every choice";
     const unmatched = blocked.unmatched?.join(" and ");
     const messages = {
@@ -1150,6 +1203,12 @@ function generatorFailureNote(diagnostics) {
       time: `${every} falls outside your time limits`,
       busy: `${every} overlaps one of your busy times`,
       mode: `${every} uses an instruction mode you turned off`,
+      mixed: `none of its choices${full ? " that still have seats" : ""} fits everything you set. ${sentence(limited.map((key) => ({
+        internal: "some have linked sections that overlap each other",
+        time: "some fall outside your time limits",
+        busy: "some overlap one of your busy times",
+        mode: "some use an instruction mode you turned off",
+      })[key]))}`,
       pin: "the choice you pinned is no longer available here. Unpin it above to see the others",
       unknown: "it has no complete registration choices",
     };
@@ -1272,7 +1331,7 @@ async function runGenerator(preferences) {
     generator.phase = "ready";
     const suffix = generated.truncated ? " There are too many combinations to check every one, so these are the best of the ones checked." : "";
     generator.note = generated.results.length
-      ? `${generated.results.length} best conflict-free schedules from ${generated.visited.toLocaleString()} compatible choices.${suffix}`
+      ? `${generated.results.length === 1 ? "1 conflict-free schedule" : `${generated.results.length} best conflict-free schedules`} after ${generated.visited.toLocaleString()} checks.${suffix}`
       : generatorFailureNote(generated.diagnostics) + (generated.truncated ? suffix : "");
     showGenerator();
   } catch (error) {
@@ -1378,7 +1437,13 @@ function paintGenerator(term = els.term.value) {
     onAdd: addDesiredCourse,
     onRemove: removeDesiredCourse,
     onSuggest: generatorSuggestions,
-    onGenerate: (preferences) => runGenerator(preferences).then(showOutcome),
+    onGenerate: (preferences) => {
+      const own = generatorRequest + 1;
+      // Not when a change since has dropped that run, or a course is being typed.
+      return runGenerator(preferences).then(() => {
+        if (own === generatorRequest && document.activeElement?.id !== "gen-course") showOutcome();
+      });
+    },
     // Not redrawn: that would take a half-typed time or an arrow-key choice
     // away. The form clears its own results when told they are out of date.
     onPreferences: (preferences) => {
@@ -1448,11 +1513,11 @@ function applySelection(row, { quiet = false } = {}) {
     scheduled: Boolean(savedWith(schedule, term, found.section.classNumber)),
     onSchedule: () => toggleSchedule(found, term),
     notice: notStored ? NOT_STORED : "",
-    switched: switchNote?.number === String(found.section.classNumber) ? switchNote.text : "",
+    switched: switchNote?.number === String(found.section.classNumber) && savedWith(schedule, term, switchNote.number) ? switchNote.text : "",
   });
   showDetail(draw(), { quiet });
   const openedVersion = detailVersion;
-  history.replaceState(null, "", link);
+  history.replaceState(ownPlan(), "", link);
 
   // Shared detail metadata loads once; each subject's grade archive loads only
   // when a section in that subject is opened. Failed grade loads can retry.
@@ -1501,7 +1566,7 @@ function selectSection(row, { byKey = false } = {}) {
   // One history entry for the pane rather than one per section looked at: push
   // as it opens, replace while it is open, so Back closes it instead of walking
   // back through the whole visit. Either way applySelection writes the URL.
-  if (!els.results.querySelector(".is-selected")) history.pushState(null, "", location.href);
+  if (!els.results.querySelector(".is-selected")) history.pushState(ownPlan(), "", location.href);
   applySelection(row);
   // From the keyboard, the pane is every remaining row away. Closing it goes back to the row.
   if (byKey) els.detail.focus();
@@ -1560,8 +1625,19 @@ function urlState() {
  */
 function writeUrl(next, { push = false } = {}) {
   const url = encodeUrl(next, location.href);
-  if (push && searchKey(next) !== searchKey(urlState())) history.pushState(null, "", url);
-  else history.replaceState(null, "", url);
+  if (push && searchKey(next) !== searchKey(urlState())) history.pushState(ownPlan(), "", url);
+  else history.replaceState(ownPlan(), "", url);
+}
+
+/**
+ * Marks a history entry whose plan is the student's own stored schedule. Coming
+ * back to it later, when they have saved or removed a class in another tab, must
+ * not read as opening someone's link. A schedule that is not stored has only the address.
+ */
+function ownPlan() {
+  const term = els.term.value;
+  const linked = awaitingShared(term) || unopened?.term === String(term);
+  return state.view === "schedule" && term && !notStored && !linked ? { own: true } : null;
 }
 
 /**
@@ -2032,7 +2108,9 @@ function paint(term = els.term.value) {
       }
     }
   if (state.view === "calendar") {
+    const day = !els.results.querySelector(".plan-week") && shownDay();
     els.results.replaceChildren(renderCalendar(primary, term));
+    if (day) showDay(day);
     // Related courses are deliberately not plotted, since a grid of a hundred
     // courses is unreadable. Deliberate is not the same as silent.
     if (related.length) {
@@ -2052,7 +2130,7 @@ function paint(term = els.term.value) {
   resetDetail();
   els.app.dataset.view = "results";
 
-  const missed = wanted ? openLinked(wanted) : "";
+  const missed = wanted ? openLinked(wanted) : classTermGone ? sayTermGone(term) : "";
   if (kept) keepSelection(kept, wasDetail);
 
   if (hiddenSections || hiddenCourses) {
@@ -2136,6 +2214,13 @@ function keepSelection(classNumber, wasDetail) {
   writeUrl({ ...urlState(), classNumber: "" });
 }
 
+function sayTermGone(term) {
+  classTermGone = false;
+  const message = `This link names a section in a term that is not available right now, so it was not opened. This is ${termName(term)}.`;
+  hiddenNote(message, null, "link-note");
+  return message;
+}
+
 /**
  * Land a shared link on its section, or say why it is not on screen and give
  * that back to paint, since the note is not in a live region and the status is.
@@ -2191,6 +2276,8 @@ async function init() {
 
   const params = new URLSearchParams(location.search);
   const sharedPlan = parsePlan(params.get("plan"));
+  // Read before anything here writes an entry of its own.
+  const ownEntry = history.state?.own === true;
   if (sharedPlan.length) sharedLoad = { ids: sharedPlan, term: "" };
   setBusy(false);
   setStatus("Loading terms...");
@@ -2352,11 +2439,12 @@ async function init() {
       // A long course starts folded, and its rows are not built until it opens.
       if (!find()) teacher.closest(".course")?.querySelector('.course-toggle[aria-expanded="false"]')?.click();
       const section = find();
-      if (section) selectSection(section);
+      if (section) selectSection(section, { byKey: event.detail === 0 });
       return;
     }
     const row = event.target.closest(".section, .cal-item, .plan-open");
-    if (row && !event.target.closest("a")) selectSection(row);
+    // A button pressed from the keyboard is a click with no pointer behind it.
+    if (row && !event.target.closest("a")) selectSection(row, { byKey: event.detail === 0 });
   });
 
   els.results.addEventListener("keydown", (event) => {
@@ -2456,6 +2544,11 @@ async function init() {
   const listed = terms.some((t) => t.code === wanted);
   els.term.value = listed ? wanted : defaultTerm(terms).code;
   els.term.disabled = false;
+  if (pendingClass && wanted && !listed) {
+    pendingClass = "";
+    classTermGone = true;
+    writeUrl({ ...urlState(), term: els.term.value, classNumber: "" });
+  }
   // Class numbers are reused, so in another term a link's would be other classes.
   if (sharedPlan.length && wanted && !listed) {
     sharedLoad = null;
@@ -2471,10 +2564,14 @@ async function init() {
   // against the live course service before drawing it; ratings and today's
   // seat snapshot land alongside that work and never hold it up serially.
   // A plan that is already what is saved is this page being reloaded.
-  const mine = shareIds(schedule, els.term.value);
-  const isMine = sharedPlan.length === mine.length && sharedPlan.every((id) => mine.includes(id));
+  // A link holds only so many, so a longer schedule is compared as it would be written.
+  const mine = parsePlan(formatPlan(shareIds(schedule, els.term.value)));
+  const same = sharedPlan.length === mine.length && sharedPlan.every((id) => mine.includes(id));
+  // An entry this page wrote is the student's, even if a class came or went since.
+  const isMine = same || (ownEntry && mine.length > 0);
   if (sharedPlan.length && isMine && !params.get("view") && !initialQuery && !params.get("gen")) selectView("schedule");
   if (isMine) sharedLoad = null;
+  if (isMine && !same) writeUrl({ ...urlState(), term: els.term.value, plan: planParam(els.term.value) });
   if (sharedPlan.length && !isMine) {
     selectView("schedule");
     const term = els.term.value;
@@ -2505,7 +2602,8 @@ async function init() {
     // The listeners are live while this runs, so a search started meanwhile
     // owns the page and the URL. The schedule is kept, just not drawn.
     if (!onScreen()) {
-      saveSchedule(schedule);
+      notStored = !keepSchedule();
+      if (!notStored) clearNotStored();
       els.scheduleCount.textContent = String(scheduleIds(schedule, els.term.value).length);
       // Not when the browser refused them: they are gone with this page.
       if (!notStored) showSavedLink(els.term.value);
@@ -2530,7 +2628,10 @@ async function init() {
     // Drawn at once from what is saved. Seats and ratings follow.
     const term = els.term.value;
     Promise.allSettled([loadRatings(), loadSeats(term)]).then(() => {
-      if (state.view === "schedule" && els.term.value === term && !state.selected) paintSchedule(term);
+      if (state.view !== "schedule" || els.term.value !== term || state.selected) return;
+      // A refresh may have finished first, and what it said still holds.
+      scheduleNote ||= els.status.textContent;
+      paintSchedule(term);
     });
   } else {
     // Ratings and the seats index are already in flight; fill the landing screen

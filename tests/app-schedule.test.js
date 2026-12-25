@@ -285,7 +285,33 @@ test("a friend's link keeps a generated schedule it replaces", async (t) => {
   const page = await mountApp({ url: `https://aireethebot.github.io/ProfScout/?term=${TERM}&plan=1011` });
   await until(() => page.el(".plan-restore") && page.el(".plan-item")?.dataset.classNumber === "1011", "the shared schedule");
   const slot = JSON.parse(globalThis.localStorage.getItem("profscout.setaside.v1"))[TERM];
-  assert.deepEqual(slot.items.map((item) => String(item.section.classNumber)).sort(), ["1012", "1013"]);
+  const numbers = (one) => one.items.map((item) => String(item.section.classNumber));
+  assert.deepEqual([numbers(slot), numbers(slot.under)], [["1012"], ["1013"]]);
+  // One at a time: the schedule the link replaced, then the one before it.
+  const shown = () => page.all(".plan-item").map((node) => node.dataset.classNumber);
+  assert.match(page.el(".plan-restore").textContent, /This link replaced your 1 saved section /);
+  page.el(".plan-restore button").click();
+  assert.deepEqual(shown(), ["1012"]);
+  assert.match(page.el(".plan-restore").textContent, /This schedule replaced your 1 saved section /);
+  page.el(".plan-restore button").click();
+  assert.deepEqual([shown(), page.el(".plan-restore")], [["1013"], null]);
+});
+
+test("a link does not write over the only copy of a schedule that could not be set aside", async (t) => {
+  await withSaved(t, 1012);
+  const store = globalThis.localStorage;
+  globalThis.localStorage = { ...store, getItem: (key) => store.getItem(key), setItem: (key, value) => {
+    if (key === "profscout.setaside.v1" && value !== "{}") throw new Error("full");
+    store.setItem(key, value);
+  } };
+  t.after(() => { globalThis.localStorage = store; });
+  const stored = () => JSON.parse(store.getItem("finder.schedule.v1")).items.map((item) => String(item.section.classNumber));
+  const page = await mountApp({ url: `https://aireethebot.github.io/ProfScout/?term=${TERM}&plan=1011` });
+  await until(() => page.el(".plan-restore") && page.el(".plan-item")?.dataset.classNumber === "1011", "the shared schedule");
+  assert.deepEqual(stored(), ["1012"], "the student's own is still the stored one");
+  assert.match(page.el("#status").textContent, /could not store your schedule change/);
+  page.all(".plan-restore button").at(-1).click();
+  assert.deepEqual(stored(), ["1011"], "dismissed, so the new one can be stored");
 });
 
 test("leaving for List and coming back while a shared link loads still shows it", async (t) => {
@@ -1043,4 +1069,16 @@ test("the schedule dates its seat counts, and Share keeps its focus", async (t) 
   await until(() => page.el("#status").textContent === "Schedule link copied.", "the note");
   assert.equal(page.document.activeElement, share);
   assert.ok(share.isConnected);
+});
+
+test("the student's own old address is not taken for someone's link", async (t) => {
+  const page = await withSaved(t, 1012);
+  page.el("#view-schedule").click();
+  assert.deepEqual(page.history.state, { own: true });
+  // Left on 1011, and since then another tab saved 1012 in its place.
+  const again = await mountApp({ url: `https://aireethebot.github.io/ProfScout/?term=${TERM}&plan=1011&view=schedule`, state: { own: true } });
+  await until(() => again.el(".plan-item"), "the schedule");
+  assert.deepEqual(again.all(".plan-item").map((node) => node.dataset.classNumber), ["1012"]);
+  assert.equal(again.el(".plan-restore"), null);
+  assert.match(again.location.search, /plan=1012/);
 });

@@ -46,12 +46,24 @@ export function initCommandSearch() {
   const scheduleButton = document.querySelector('#view-schedule');
   scheduleButton.prepend(icon('calendar', 16));
 
+  const TEACHING = 'Teaching this term';
+  /** Someone found teaching in one term may not teach in the next. */
+  function forgetTeaching() {
+    for (const [key, entry] of people) {
+      if (!entry.taughtIn || entry.taughtIn === term.value) continue;
+      peopleVersion += 1;
+      if (entry.before) { people.set(key, entry.before); peopleIndex.set(key, indexChoices([entry.before])[0]); }
+      else { people.delete(key); peopleIndex.delete(key); }
+    }
+  }
+
   function remember(person, source) {
     const key = gradeNameKey(person.name);
     if (!key) return;
     const old = people.get(key);
     peopleVersion += 1;
-    const entry = { ...old, kind: 'person', label: person.name,
+    const teaching = source === TEACHING;
+    const entry = { ...old, taughtIn: teaching ? term.value : '', before: teaching ? (old?.taughtIn ? old.before : old) : null, kind: 'person', label: person.name,
       extra: person.department ?? old?.extra ?? '', email: person.email ?? old?.email,
       detail: person.department || source || old?.detail || 'Professor' };
     people.set(key, entry);
@@ -93,6 +105,7 @@ export function initCommandSearch() {
   function indexed() {
     const key = `${term.value}|${catalog ? 1 : 0}`;
     if (!courseIndex || key !== courseKey) {
+      forgetTeaching();
       const courses = [];
       for (const subject of catalog?.terms?.[term.value]?.subjects ?? []) {
         for (const [number, title] of subject.courses ?? []) courses.push({ kind: 'course',
@@ -184,11 +197,12 @@ export function initCommandSearch() {
   async function enrich(query, version) {
     if (/\d/.test(query) || query.length < 3) return;
     try {
-      const result = await searchAllPages({ q: query, term: term.value, maxPages: 2 });
-      if (version !== generation || !dialog.open) return;
+      const asked = term.value;
+      const result = await searchAllPages({ q: query, term: asked, maxPages: 2 });
+      if (version !== generation || !dialog.open || term.value !== asked) return;
       for (const entry of result.courses) for (const section of entry.sections ?? []) {
         for (const person of instructorsOf(section)) {
-          if (searchScore(query, person.name) > 0) remember(person, 'Teaching this term');
+          if (searchScore(query, person.name) > 0) remember(person, TEACHING);
         }
       }
       render(true);
