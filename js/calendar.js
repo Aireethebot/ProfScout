@@ -27,6 +27,13 @@ const DAYS = [
 // does not enter into them: measured again at 23px blocks after an earlier fix, unchanged.
 const PX_PER_MIN = 1.9;    // 55 min gives 104px, which fits three instructors with margin
 const MIN_SLOT = 44;
+// What is left of a printed page under the schedule's heading, and the smallest
+// a week may be shrunk to get there before its words are too small to read.
+const PRINT_HEIGHT = 800;
+const PRINT_LEAST = 0.6;
+
+/** How much a week this tall has to shrink to print on one page. */
+export const printScale = (height) => String(Math.max(PRINT_LEAST, Math.min(1, PRINT_HEIGHT / height)));
 const LINE_H = 21;         // .cal-item
 const CHROME_H = 15;       // .cal-time
 const COUNT_H = 15;        // .cal-count, only when there is more than one section
@@ -236,6 +243,7 @@ export function renderCalendar(entries, term) {
   const grid = el("div", "cal");
   grid.style.setProperty("--cal-days", days.length);
   grid.style.setProperty("--cal-height", `${(last - first) * PX_PER_MIN}px`);
+  grid.style.setProperty("--cal-print", printScale((last - first) * PX_PER_MIN));
 
   const gutter = el("div", "cal-gutter");
   gutter.append(el("div", "cal-head"));

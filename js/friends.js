@@ -7,7 +7,7 @@
 import { distinctMeetings } from "./format.js";
 import { toMinutes } from "./filters.js";
 import { parsePlan } from "./schedule.js";
-import { clock, layOutDay, slotInsets } from "./calendar.js";
+import { clock, layOutDay, printScale, slotInsets } from "./calendar.js";
 
 export const FRIENDS_STORAGE_KEY = "profscout.friends.v1";
 export const MAX_FRIENDS = 4;
@@ -383,6 +383,7 @@ export function createFriends({ termName, resolve }) {
     picker.setAttribute("aria-label", "Day to show");
     const grid = el("div", "cal");
     grid.style.setProperty("--cal-days", days.length);
+    grid.style.setProperty("--cal-print", printScale(height));
     const gutter = el("div", "cal-gutter");
     gutter.append(el("div", "cal-head"));
     for (let m = first; m < last; m += 60) {

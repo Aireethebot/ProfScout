@@ -287,12 +287,16 @@ button.fr-name, .fr-remove, .fr-add { cursor: pointer; }
   * { transition: none !important; }
   html, body, .app, .centre, .detail { display: block; height: auto; max-height: none; overflow: visible; position: static; }
   .centre, .detail { padding: 0; }
-  .topbar, .rail, .view-bar, .plan-actions, .plan-remove, .plan-restore, .fr-people, .fr-form, .fr-toggle, .friends:not(:has(.cal)), .cal-days, .detail-back, .detail-idle, #status { display: none; }
+  .topbar, .rail, .view-bar, .plan-actions, .plan-remove, .plan-restore, .fr-remove, .fr-add, .fr-chip:has([aria-pressed="false"]), .fr-form, .fr-status, .fr-toggle, .friends:not(:has(.cal)), .cal-days, .detail-back, .app[data-view="detail"] .detail-back, .d-act, .detail-idle, #status { display: none; }
   .app[data-view="detail"] .centre { display: none; }
-  .app:not([data-view="detail"]) .detail { display: none; }
+  /* Beside the results the open section follows them. A schedule prints alone. */
+  .detail { break-before: page; }
+  .app:not([data-view="detail"]):has(.plan-item, .detail-idle) .detail { display: none; }
   .cal-scroll { overflow: visible; }
-  .grade-chart, .grade-chart * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-  .cal { width: 100%; grid-template-columns: 3rem repeat(var(--cal-days), minmax(0, 1fr)); break-inside: avoid; }
+  .grade-chart, .grade-chart *, .bar, .bar i, .spread, .spread i, .fr-dot, .course-code { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .cal { width: 100%; grid-template-columns: 3rem repeat(var(--cal-days), minmax(0, 1fr)); break-inside: avoid; zoom: var(--cal-print, 1); }
   .cal .cal-col { min-width: 0; }
+  /* The name needs their room, and the list under the week has both. */
+  .cal-rate, .cal-seats { display: none; }
   .plan-item, .section, .d-block { break-inside: avoid; }
 }

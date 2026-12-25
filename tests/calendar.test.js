@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { buildSlots, layOutDay, layOutWeek, slotInsets } from "../js/calendar.js";
+import { buildSlots, layOutDay, layOutWeek, printScale, slotInsets } from "../js/calendar.js";
 import { entry, meeting, person, section, taught } from "./fixtures.js";
 import { withSeats } from "./helpers.js";
 
@@ -335,4 +335,10 @@ test("regression #83: a split block is inset to its own column", () => {
   // A block that was widened covers its own column and the free ones after it.
   assert.deepEqual(slotInsets(1, 3, 2),
     { left: "calc(2px + 1 * (100% - 4px) / 3)", right: "calc(4px + 0 * (100% - 4px) / 3)" });
+});
+
+test("a week too tall for a printed page is shrunk to fit, but never to nothing", () => {
+  assert.equal(Number(printScale(700)), 1, "a short one is left alone");
+  assert.equal(Number(printScale(1000)), 0.8);
+  assert.equal(Number(printScale(5000)), 0.6);
 });
