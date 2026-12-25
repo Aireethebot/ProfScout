@@ -36,13 +36,14 @@ globalThis.fetch = async (input, init) => {
 
 const { fetchTerms, searchAllPages } = await import("../js/api.js");
 const { loadRatings, ratingFor, profileUrl } = await import("../js/ratings.js");
-const { loadGrades, loadGradeCourse, gradesFor, gradeHistory, gradesOverall, gradesRange, gradeNameKey, aShare, SCALE } = await import("../js/grades.js");
+const { loadGrades, loadGradeCourse, gradesFor, gradeHistory, gradesOverall, gradesRange, instructorRow, aShare, SCALE } = await import("../js/grades.js");
 const { loadSeats, openSeatsAcross, seatsFor, linkedTo, withSeatInstructors } = await import("../js/seats.js");
 const { loadInstructorAssignments } = await import("../js/instructors.js");
 const { loadTrend, trendFor } = await import("../js/trend.js");
 const { instructorsOf, distinctMeetings, formatDays, formatTime, buildingOf } = await import("../js/format.js");
 const { parseBlock, parseTime } = await import("./times.mjs");
 const { exactCourse, filterCourses } = await import("../js/rank.js");
+const { readStats } = await import("../js/search-index.js");
 const {
   DEFAULT_GENERATOR_WEIGHTS, INSTRUCTION_MODES, describePackage, expandCoursePackages, generateSchedules, packageKey, instructionModeOf,
 } = await import("../js/generator.js");
@@ -64,9 +65,10 @@ async function terms() {
 
 // Default to the newest published term: students use this to plan the next one.
 async function resolveTerm(term) {
-  if (/^\d{4}$/.test(String(term ?? "").trim())) return String(term).trim();
   const list = await terms();
   if (!term) return list[0]?.code;
+  // With no list at all a code is taken at its word.
+  if (!list.length && /^\d{4}$/.test(String(term).trim())) return String(term).trim();
   const wanted = String(term).toLowerCase().trim().replace(/^fall\b/, "autumn");
   const found = list.find((t) => t.code === wanted || t.name.toLowerCase() === wanted);
   if (!found) throw new Error(`"${term}" is not a term ProfScout can search. It has ${list.map((t) => t.name).join(", ")}.`);
@@ -84,7 +86,7 @@ async function prepare(term) {
 }
 
 function normalizeCode(raw) {
-  const m = String(raw).toUpperCase().replace(/\s+/g, " ").trim().match(/^([A-Z&]+)\s*([0-9]+[A-Z0-9.]*)$/);
+  const m = readStats(raw).toUpperCase().replace(/\s+/g, " ").trim().match(/^([A-Z&]+)\s*([0-9]+[A-Z0-9.]*)$/);
   if (!m) throw new Error(`"${raw}" is not a course code like "CSE 2421".`);
   return `${m[1]} ${m[2]}`;
 }
@@ -92,9 +94,13 @@ function normalizeCode(raw) {
 async function courseByCode(code, term) {
   const result = await searchAllPages({ q: code, term });
   const entry = exactCourse(result.courses, code);
-  if (!entry) return null;
+  if (!entry) return { versions: versionsOf(result.courses, code) };
   return withSeatInstructors([entry], term)[0];
 }
+
+/** STAT 1430 is only ever taught as 1430.01 and 1430.02, which is what to ask for instead. */
+const versionsOf = (courses, code) => [...new Set((courses ?? []).map(({ course }) => `${course.subject} ${course.catalogNumber}`))]
+  .filter((other) => other.startsWith(`${code}.`)).sort();
 
 /** Pass the person, not the name, where there is one: only the email rules out a namesake. */
 function ratingSummary(who) {
@@ -225,7 +231,7 @@ server.registerTool("finder_course", {
   const c = normalizeCode(code);
   await prepare(t);
   const entry = await courseByCode(c, t);
-  if (!entry) return { term: t, code: c, offered: false };
+  if (!entry.course) return { term: t, code: c, offered: false, ...(entry.versions.length ? { offeredAs: entry.versions } : {}) };
   await loadGradeCourse(entry.course).catch(() => null);
   const { course, sections } = entry;
   return {
@@ -250,7 +256,7 @@ server.registerTool("finder_instructor", {
 }, ({ name, subject, course }) => guarded(async () => {
   const [, records] = await Promise.all([loadRatings().catch(() => null), loadGrades().catch(() => null)]);
   const code = course ? normalizeCode(course) : null;
-  const subj = (code ? code.split(" ")[0] : subject)?.toUpperCase();
+  const subj = code ? code.split(" ")[0] : readStats(subject).trim().toUpperCase();
   if (subj) await loadGradeCourse({ subject: subj }).catch(() => null);
   const person = { name };
   const out = {
@@ -267,7 +273,8 @@ server.registerTool("finder_instructor", {
     out.gradesInCourse = curveSummary(gradesFor(person, c));
     out.historyByTerm = gradeHistory(person, c).map((h) => ({ term: h.label, ...curveSummary(h.curve) }));
   }
-  const known = (records?.byFullName?.get(gradeNameKey(name)) ?? []).length > 0;
+  // Looked up the way the grades are, so the two never disagree.
+  const known = Boolean(instructorRow(person, records ?? undefined));
   if (!subj && known) out.note = "This person has grade records. Pass a subject or a course to see them.";
   else if (subj && known && !out.gradesInSubject) out.note = `This person has grade records, but none in ${subj}.`;
   else if (!out.rating && !known) out.note = "No rating or grade record matched this name. That means unknown, not bad.";
@@ -305,7 +312,10 @@ server.registerTool("finder_schedule", {
   const problems = [];
   for (const code of codes) {
     let entry = await courseByCode(code, t);
-    if (!entry) { problems.push(`${code} is not offered in ${t}.`); continue; }
+    if (!entry.course) {
+      problems.push(`${code} is not offered in ${t}.${entry.versions.length ? ` It is offered as ${entry.versions.join(", ")}.` : ""}`);
+      continue;
+    }
     await loadGradeCourse(entry.course).catch(() => null);
     let expanded = expandCoursePackages(entry, t, linkedTo);
     if (expanded.missing.length) {

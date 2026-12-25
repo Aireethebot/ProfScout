@@ -60,12 +60,12 @@ test("idsIn survives a response missing every level it walks", () => {
 });
 
 /** Record every request and answer each with the given status. */
-function serve(status) {
+function serve(status, type = "image/jpeg") {
   const calls = [];
   const original = globalThis.fetch;
   globalThis.fetch = async (url, options) => {
     calls.push({ url: String(url), ...options });
-    return { status, ok: status < 400 };
+    return { status, ok: status < 400, headers: new Headers({ "content-type": type }) };
   };
   return { calls, restore: () => { globalThis.fetch = original; } };
 }
@@ -210,4 +210,13 @@ test("a few missed subject sweeps are tolerated, most of them failing is not", a
     { instructors: 8000, photos: 2900, missed: 8, jobs: 682 }, held), false), null);
   assert.match(refusalMessage(await writeRefusals(
     { instructors: 8000, photos: 2900, missed: 300, jobs: 682 }, held), false), /subject sweeps: 300 of 682/);
+});
+
+test("an error page that answers 200 is not a photo", async () => {
+  const net = serve(200, "text/html");
+  try { assert.equal(await hasPhoto("bucci.2"), false); } finally { net.restore(); }
+});
+
+test("nearly everyone suddenly having a photo is refused", async () => {
+  assert.match(refusalMessage(await writeRefusals({ instructors: 8000, photos: 7900 }, fileWith(2460)), false), /up from the 2460/);
 });

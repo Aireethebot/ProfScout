@@ -9,12 +9,19 @@ const API = 'https://content.osu.edu/v2/classes/searchableTermsV2';
 // Seconds between tries, about 15 minutes in total.
 const WAITS = (process.env.TERM_RETRY_SECONDS ?? '30,60,120,240,450').split(',').map(Number);
 
+const searchableIn = (body) => (Array.isArray(body?.data?.data) ? body.data.data : [])
+  .filter((t) => t && typeof t === 'object' && t.classSearch === 'Y' && /^\d{4}$/.test(t.strm ?? ''))
+  .map((t) => t.strm)
+  .sort();
+
 async function getTerms() {
   for (let attempt = 0; ; attempt++) {
     try {
       const res = await fetch(API, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(30000) });
       if (!res.ok) throw new Error(`searchableTermsV2 answered ${res.status}`);
-      return await res.json();
+      const listed = searchableIn(await res.json());
+      if (!listed.length) throw new Error('searchableTermsV2 returned no terms');
+      return listed;
     } catch (err) {
       if (attempt >= WAITS.length) throw err;
       console.error(`${err.message}; trying again in ${WAITS[attempt]}s`);
@@ -23,12 +30,7 @@ async function getTerms() {
   }
 }
 
-const body = await getTerms();
-const searchable = (Array.isArray(body?.data?.data) ? body.data.data : [])
-  .filter((t) => t && typeof t === 'object' && t.classSearch === 'Y' && /^\d{4}$/.test(t.strm ?? ''))
-  .map((t) => t.strm)
-  .sort();
-if (!searchable.length) throw new Error('searchableTermsV2 returned no terms');
+const searchable = await getTerms();
 
 const known = new Set(Object.keys(JSON.parse(readFileSync('data/courses.json', 'utf8')).terms ?? {}));
 const fresh = searchable.filter((t) => !known.has(t));

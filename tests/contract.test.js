@@ -15,7 +15,7 @@ import {
   subjectResidueRefusal,
   termListRefusal,
 } from "../scripts/guards.mjs";
-import { courseCodes, courseIndex, previousCount, writeRefusals as ratingsRefusals } from "../scripts/fetch-ratings.mjs";
+import { courseCodes, courseIndex, normalize, previousCount, writeRefusals as ratingsRefusals } from "../scripts/fetch-ratings.mjs";
 import { osuId, snapshot as headshotSnapshot } from "../scripts/fetch-headshots.mjs";
 import { previousIndex, subjectsByTerm, writeRefusals as coursesRefusals } from "../scripts/fetch-courses.mjs";
 import { appendTrend, parseSubjectFile, previousSections, subjectRefusals, termProblem } from "../scripts/fetch-seats.mjs";
@@ -478,4 +478,11 @@ test("a course whose units are not numbers is refused", async () => {
   assert.doesNotMatch(refusal, /FORCE_WRITE/);
   const forced = refusalMessage(coursesRefusals(strm, before.subjects, before.courses, before, broken), true);
   assert.match(forced, /not numbers/);
+});
+
+test("a name that arrives as HTML codes is stored as its letters", () => {
+  const named = (lastName) => normalize({ legacyId: 1, firstName: " Ann ", lastName, avgRating: 4 }).lastName;
+  assert.equal(named("Bekçio&#287;lu"), "Bekçioğlu");
+  assert.equal(named("Bekçio&amp;amp;#287;lu"), "Bekçioğlu");
+  assert.equal(named("O'Neil & Sons"), "O'Neil & Sons");
 });

@@ -91,6 +91,10 @@ const MAX_SUBJECT_FAILURES = 5;
 // ones are nothing, but MATH, CHEM and three more like them hold 1 section in 11.
 const MAX_FAILED_SHARE = 0.02;
 
+// The same loss can come from files that answer 404 or empty, which count as not
+// offered. A normal day drops a handful of sections, so this much is looked at first.
+const MAX_DAILY_DROP = 0.03;
+
 // Fixed-width field slices, measured against every subject file for term 1268
 // on 2026-08-18 (17680 section lines, zero residue). Half-open [start, end).
 const FIELDS = {
@@ -508,6 +512,9 @@ function termProblem(stats, { refusals = [], previous = 0, force } = {}) {
             `${label}: ${stats.subjectsFailed} subject requests failed and took ` +
               `${previous - stats.sectionsParsed} of ${previous} sections with them`
           )
+        : null,
+      stats.subjectsFailed === 0 && stats.sectionsParsed < previous * (1 - MAX_DAILY_DROP)
+        ? forceable(`${label}: ${previous - stats.sectionsParsed} of ${previous} sections are gone since the last run`)
         : null,
       // A committed term file records sections and not subjects, so only the
       // sections have a previous count to be held to.

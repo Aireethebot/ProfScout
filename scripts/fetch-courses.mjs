@@ -430,6 +430,13 @@ async function writeAtomic(path, contents) {
   await rename(tmp, path); // rename is atomic, so a crash cannot leave a partial file
 }
 
+// Nothing is short about an answer with a new term in it that only lost ones
+// older than all of the rest. Refusing that kept the new term out.
+function rolledOver(held, listed) {
+  return listed.some((strm) => !held.includes(strm)) &&
+    held.every((strm) => listed.includes(strm) || listed.every((other) => strm < other));
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const requested = args.filter((a) => /^\d{4}$/.test(a));
@@ -447,8 +454,11 @@ async function main() {
   // non-deterministically, and a short answer drops whole terms from a file that
   // is rewritten every run. A named run is exempt: dropping the rest is what
   // that mode is for.
-  if (!requested.length) {
-    const refusal = refusalMessage([termListRefusal(terms.length, Object.keys(committed?.terms ?? {}).length)]);
+  const held = Object.keys(committed?.terms ?? {});
+  const listed = terms.map((t) => t.strm);
+  const arrived = listed.some((strm) => !held.includes(strm));
+  if (!requested.length && !rolledOver(held, listed)) {
+    const refusal = refusalMessage([termListRefusal(terms.length, held.length)]);
     if (refusal) throw new Error(`Refusing to write ${OUT_PATH}.\n${refusal}`);
   }
 
@@ -494,7 +504,11 @@ async function main() {
       writeRefusals(term.strm, stats.offered, stats.courses, previous.get(term.strm), index.subjects),
       force
     );
-    if (refusal) throw new Error(`Refusing to write ${OUT_PATH}.\n${refusal}`);
+    if (refusal && arrived && held.includes(term.strm)) {
+      // A new term does not wait for an older one's trouble, which keeps what it had.
+      console.warn(`Keeping the committed term ${term.strm}.\n${refusal}`);
+      out[term.strm] = committed.terms[term.strm];
+    } else if (refusal) throw new Error(`Refusing to write ${OUT_PATH}.\n${refusal}`);
   }
 
   // Always keyed by term, even for a single term, so the page reads one shape
@@ -524,6 +538,7 @@ export {
   lostSubjects,
   previousIndex,
   reconcileSubject,
+  rolledOver,
   searchableTerms,
   subjectsByTerm,
   writeRefusals,

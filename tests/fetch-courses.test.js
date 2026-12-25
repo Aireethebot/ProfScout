@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { lostSubjects, reconcileSubject, subjectsByTerm, writeRefusals } from "../scripts/fetch-courses.mjs";
+import { lostSubjects, reconcileSubject, rolledOver, subjectsByTerm, writeRefusals } from "../scripts/fetch-courses.mjs";
 import { refusalMessage } from "../scripts/guards.mjs";
 
 const COURSES = Array.from({ length: 29 }, (_, i) => ({
@@ -128,4 +128,10 @@ test("the confirming pass is spaced, not fired back to back", async () => {
   await reconcileSubject("1268", "ZZZZ");
   assert.equal(stamps.length, 2);
   assert.ok(stamps[1] - stamps[0] > 50, `only ${(stamps[1] - stamps[0]).toFixed(1)} ms apart`);
+});
+
+test("a new term may take the place of older ones, and a short list may not", () => {
+  assert.equal(rolledOver(["1264", "1268", "1272"], ["1272", "1274"]), true);
+  assert.equal(rolledOver(["1264", "1268", "1272"], ["1268", "1272"]), false, "nothing new came");
+  assert.equal(rolledOver(["1264", "1268", "1272"], ["1264", "1274"]), false, "one in the middle is missing");
 });

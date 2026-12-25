@@ -61,4 +61,4 @@ that no longer match. Malformed, capped, incomplete, or unavailable search
 responses fail the subject and retain its previous data and original date.
 A drop of over 40% in a subject with at least ten assignments is also refused.
 Successful subjects are saved even if another fails. The site ignores checks
-older than 140 days, about one term, and can retry a failed file download during the session.
+older than 300 days, from when a term is listed to when it ends, and can retry a failed file download during the session.

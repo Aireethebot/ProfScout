@@ -105,6 +105,12 @@ async function fetchPage(after) {
   throw new Error(`page failed after ${MAX_ATTEMPTS} attempts: ${lastError.message}`);
 }
 
+// One name arrives with its letters written as HTML codes, some of them twice over.
+function plain(text) {
+  const code = (whole, n) => (Number(n) > 0 && Number(n) <= 0x10ffff ? String.fromCodePoint(Number(n)) : whole);
+  return (text ?? "").replace(/&(?:amp;)+/g, "&").replace(/&#(\d+);/g, code).trim();
+}
+
 function normalize(node) {
   // Upstream uses -1 as "no data" for these three rather than null, which would render
   // as a real score if passed straight through to the page.
@@ -114,8 +120,8 @@ function normalize(node) {
   // file has to come out byte-identical when the roster has not changed.
   return {
     legacyId: node.legacyId,
-    firstName: (node.firstName ?? "").trim(),
-    lastName: (node.lastName ?? "").trim(),
+    firstName: plain(node.firstName),
+    lastName: plain(node.lastName),
     department: (node.department ?? "").trim(),
     avgRating: score(node.avgRating),
     numRatings: node.numRatings ?? 0,
@@ -207,7 +213,8 @@ async function main() {
 
   console.log(`fetched ${professors.size} of ${resultCount}, ${fresh.length} of them rated`);
 
-  const refusal = refusalMessage(await writeRefusals(fresh.length));
+  // Held to the ones with a score, so a run whose scores all came back empty is refused.
+  const refusal = refusalMessage(await writeRefusals(fresh.filter((p) => p.avgRating !== null).length));
   if (refusal) {
     console.error(
       `Refusing to write ${OUT_PATH}. Upstream reported resultCount ${resultCount}.\n${refusal}`
@@ -256,7 +263,7 @@ async function main() {
 }
 
 // Exported so a test can drive the write gate without fetching the roster.
-export { courseCodes, courseIndex, previousCount, writeRefusals };
+export { courseCodes, courseIndex, normalize, previousCount, writeRefusals };
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   main().catch((error) => {

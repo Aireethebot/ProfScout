@@ -205,7 +205,7 @@ State's class API serves live course and instructor information. When a primary
 instructor is unpublished, ProfScout also checks a dated snapshot of OSU's public
 PeopleSoft surname searches. A unique recent instructor identity within the
 subject is required; ambiguous surnames stay unassigned. These matches are
-labeled, refreshed when a new term opens, and expire after 140 days. See [instructor matching](docs/instructor-assignments.md).
+labeled, refreshed when a new term opens, and expire after 300 days. See [instructor matching](docs/instructor-assignments.md).
 When OSU opens a new term for class search, one GitHub job (checked every
 Monday) snapshots RateMyProfessors ratings, Barrett's per-section seats, the course
 catalog, the list of available OSU headshots and which top rated professors are

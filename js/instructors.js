@@ -7,8 +7,9 @@ import { instructorMatches } from "./search-index.js";
 
 let snapshot = null;
 let loading = null;
-// Data refreshes once per term (new-term.yml), so a match lasts about a semester.
-const MAX_AGE_MS = 140 * 24 * 60 * 60 * 1000;
+// Matched once, when a term's classes come out (new-term.yml). Autumn's come out
+// in spring, so a match has to last from then until that term is over.
+const MAX_AGE_MS = 300 * 24 * 60 * 60 * 1000;
 
 export async function loadInstructorAssignments(url = "data/instructors.json") {
   if (snapshot) return snapshot;

@@ -335,14 +335,16 @@ export function gradesOverall(person, idx = index, subject = "") {
   let sections = 0;
   let suppressed = 0;
   const other = {};
+  const terms = new Set();
   for (const [, entry] of courses) {
+    for (const term of Object.keys(entry?.history ?? {})) terms.add(term);
     if (!Array.isArray(entry?.counts) || entry.counts.length !== SCALE.length) continue;
     for (let i = 0; i < total.length; i++) total[i] += entry.counts[i];
     sections += entry.sections ?? 0;
     suppressed += entry.suppressed ?? 0;
     for (const [mark, count] of Object.entries(entry.other ?? {})) other[mark] = (other[mark] ?? 0) + count;
   }
-  return curveFrom({ counts: total, other, sections, suppressed, terms: row.terms ?? 0 }, null);
+  return curveFrom({ counts: total, other, sections, suppressed, terms: subject ? terms.size : row.terms ?? 0 }, null);
 }
 
 /**
@@ -354,7 +356,7 @@ export function gradesOverall(person, idx = index, subject = "") {
  * carries more authority than a rating does precisely because it came from the
  * registrar.
  */
-function instructorRow(person, idx = index) {
+export function instructorRow(person, idx = index) {
   if (!idx) return null;
 
   const key = gradeKey(person?.email);

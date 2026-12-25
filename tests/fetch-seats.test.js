@@ -212,7 +212,9 @@ describe("what holds a term back", () => {
     const stats = (sectionsParsed, subjectsFailed) => termStats({ subjectsFailed, sectionsParsed });
     assert.equal(termProblem(stats(9900, 5), { previous: 10000 }), null);
     assert.match(termProblem(stats(9100, 5), { previous: 10000 }), /took 900 of 10000 sections/);
-    assert.equal(termProblem(stats(9100, 0), { previous: 10000 }), null, "a real shrink has its own limit");
+    assert.equal(termProblem(stats(9800, 0), { previous: 10000 }), null, "a normal day");
+    assert.match(termProblem(stats(9100, 0), { previous: 10000 }), /900 of 10000 sections are gone/, "files that answer 404 are not failures");
+    assert.equal(termProblem(stats(9100, 0), { previous: 10000, force: true }), null);
   });
 
   test("the subject floor and the layout check still stop a term", () => {

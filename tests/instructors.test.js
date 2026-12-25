@@ -25,7 +25,7 @@ test("recovered assignments require the exact term, subject, catalog, class and 
   assert.deepEqual(mod.recoveredInstructors({ ...course, subject: "MATH" }, section, "1272"), []);
   assert.deepEqual(mod.recoveredInstructors({ ...course, catalogNumber: "2422" }, section, "1272"), []);
   assert.deepEqual(mod.recoveredInstructors(course, { classNumber: "9999" }, "1272"), []);
-  assert.deepEqual(mod.recoveredInstructors(course, section, "1272", Date.parse(checkedAt) + 141 * 86400000), []);
+  assert.deepEqual(mod.recoveredInstructors(course, section, "1272", Date.parse(checkedAt) + 301 * 86400000), []);
   assert.deepEqual(mod.recoveredCoursesFor("Kelley", "1272"), ["CSE 2421"]);
   assert.deepEqual(mod.recoveredCoursesFor("Kelley", "1268"), []);
   assert.deepEqual(mod.recoveredCoursesFor("CSE 2421", "1272"), []);
@@ -75,4 +75,10 @@ test("a surname match never stands in for a TA whose name Ohio State left out", 
   const listed = (role) => ({ classNumber: "6561", meetings: [{ instructors: [{ displayName: null, email: null, role }] }] });
   const [found] = withSeatInstructors([{ course, sections: [listed("TA"), listed("PI"), listed(null)] }], "1272");
   assert.deepEqual(found.sections.map((s) => s.fallbackInstructors?.length ?? 0), [0, 1, 1]);
+});
+
+test("a match made when Autumn is listed in spring lasts until Autumn is over", async () => {
+  const source = await (await import("node:fs/promises")).readFile(new URL("../js/instructors.js", import.meta.url), "utf8");
+  const days = Number(/MAX_AGE_MS = (\d+)/.exec(source)[1]);
+  assert.ok(days >= (Date.parse("2026-12-15") - Date.parse("2026-03-01")) / 86400000);
 });

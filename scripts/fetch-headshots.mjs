@@ -12,7 +12,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { countRefusal, refusalMessage, residueRefusal } from './guards.mjs';
+import { forceable, countRefusal, refusalMessage, residueRefusal } from './guards.mjs';
 
 const API = 'https://content.osu.edu/v2/classes';
 const PHOTOS = 'https://opic.osu.edu';
@@ -42,6 +42,7 @@ const MIN_INSTRUCTORS = 2000;
 // Well under the 2527 the first run committed, because the floor only has to catch
 // a total collapse. The real gate is the drop check against what is already there.
 const MIN_PHOTOS = 500;
+const MAX_PHOTO_GROWTH = 1.5;
 
 // Share of requests that never got an answer, applied to both halves of the run.
 // One dead request must not throw away the whole sweep, but a run where upstream is
@@ -195,7 +196,8 @@ export async function hasPhoto(id) {
     method: 'HEAD', // the status is the whole answer, and HEAD sends no image bytes
     accept: 'image/*',
   });
-  return res.status === 200;
+  // An error page can answer 200 as well.
+  return res.status === 200 && /^image\//i.test(res.headers.get('content-type') ?? '');
 }
 
 /** What the last run wrote. Missing or unreadable means a first run, not an error. */
@@ -210,9 +212,14 @@ export async function previousCount(path = OUT_PATH) {
 /** Every reason not to write this run. Apart from main so a test can drive it. */
 export async function writeRefusals(run, path = OUT_PATH) {
   const { instructors, photos, unchecked = 0, missed = 0, jobs = 0 } = run;
+  const before = await previousCount(path);
   return [
+    // Nearly everyone suddenly having one means the leaf is being counted.
+    before && photos > before * MAX_PHOTO_GROWTH
+      ? forceable(`instructors with a photo: got ${photos}, up from the ${before} already committed`)
+      : null,
     countRefusal('instructors swept', instructors, MIN_INSTRUCTORS, null),
-    countRefusal('instructors with a photo', photos, MIN_PHOTOS, await previousCount(path)),
+    countRefusal('instructors with a photo', photos, MIN_PHOTOS, before),
     residueRefusal('photo checks', instructors - unchecked, unchecked, MAX_UNCHECKED_RATE),
     residueRefusal('subject sweeps', jobs - missed, missed, MAX_UNCHECKED_RATE),
   ];
