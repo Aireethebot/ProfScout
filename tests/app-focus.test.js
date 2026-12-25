@@ -7,7 +7,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { mountApp, until, settle } from "./dom.js";
+import { fire, mountApp, until, settle } from "./dom.js";
 import { stubFetch } from "./helpers.js";
 import { RATING_COURSES, RATINGS, SEATS_INDEX, SEATS_TERMS, entry, onlineMeeting, person, section, taught, HEADSHOTS } from "./fixtures.js";
 
@@ -152,4 +152,74 @@ test("the hide full box is off the schedule however the page got there", async (
   assert.equal(page.el(".quick-full").hidden, true);
   page.el("#view-list").click();
   assert.equal(page.el(".quick-full").hidden, false);
+});
+
+test("clearing the filters shuts the panel that focus is leaving", async (t) => {
+  t.after(serve());
+  const page = await searched(`${PAGE}?hideOnline=1`, { rows: 1 });
+  page.el("#rail-toggle").click();
+  assert.equal(page.el(".app").dataset.rail, "open");
+  page.el("#f-clear").click();
+  assert.equal(page.el(".app").dataset.rail, "closed");
+  assert.equal(focus(page), "results");
+});
+
+/** A page with class 1001 saved and the Schedule tab open. */
+async function scheduled(t) {
+  t.after(serve());
+  const before = globalThis.localStorage;
+  t.after(() => { globalThis.localStorage = before; });
+  const values = new Map();
+  globalThis.localStorage = { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
+  const page = await searched();
+  page.el('.section[data-class-number="1001"]').click();
+  page.el("#detail-body .d-plan").click();
+  page.el("#view-schedule").click();
+  await until(() => /does not list/.test(page.el("#status").textContent), "the refresh");
+  return page;
+}
+
+test("a save in another tab leaves the open class, and focus on its Save button, alone", async (t) => {
+  const page = await scheduled(t);
+  page.el('.plan-open[data-class-number="1001"]').click();
+  page.el("#detail-body .d-plan").focus();
+  const [item] = JSON.parse(globalThis.localStorage.getItem("finder.schedule.v1")).items;
+  const other = JSON.parse(JSON.stringify(item).replaceAll("1001", "1002"));
+  globalThis.localStorage.setItem("finder.schedule.v1", JSON.stringify({ version: 1, items: [item, other] }));
+  fire(page.window, "storage", { key: "finder.schedule.v1" });
+  assert.equal(page.all(".plan-item").length, 2);
+  assert.equal(page.document.activeElement, page.el("#detail-body .d-plan"));
+
+  // The open class is the one the other tab took off.
+  globalThis.localStorage.setItem("finder.schedule.v1", JSON.stringify({ version: 1, items: [other] }));
+  fire(page.window, "storage", { key: "finder.schedule.v1" });
+  assert.equal(page.el("#detail-body .d-plan"), null);
+  assert.equal(focus(page), "results");
+});
+
+test("the week grid keeps focus when the schedule is drawn again", async (t) => {
+  const page = await scheduled(t);
+  page.el("#view-schedule").click();
+  page.el(".cal-scroll").focus();
+  await until(() => /does not list/.test(page.el("#status").textContent), "the refresh");
+  assert.equal(page.document.activeElement, page.el(".cal-scroll"));
+});
+
+test("the planner's way back to the schedule hands focus on", async (t) => {
+  const page = await scheduled(t);
+  page.el("#view-plan").click();
+  page.el(".gen-head .plan-action").click();
+  assert.ok(page.el(".plan-item"));
+  assert.equal(focus(page), "results");
+});
+
+test("Back from an open section returns to its row", async (t) => {
+  t.after(serve());
+  const page = await searched();
+  page.el('.section[data-class-number="2001"], .section[data-class-number="1001"]').click();
+  page.el("#detail").focus();
+  page.window.history.back();
+  assert.equal(page.el("#detail-body .d-plan"), null);
+  const row = page.el('.section[data-class-number="1001"]');
+  assert.ok([row, row.querySelector(".section-open")].includes(page.document.activeElement));
 });

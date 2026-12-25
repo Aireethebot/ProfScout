@@ -413,6 +413,12 @@ function setView(next) {
   syncUrl();
 }
 
+/** To the schedule from a button that goes away with the page it was on. */
+function openSchedule() {
+  setView("schedule");
+  els.results.focus({ preventScroll: true });
+}
+
 function linkedParts(numbers, entries) {
   const parts = [];
   for (const number of numbers) {
@@ -524,6 +530,7 @@ function followOtherTab(event) {
   // A null key is the whole of storage being cleared.
   const savedAgain = event.key === SCHEDULE_STORAGE_KEY || event.key === null;
   const asideAgain = event.key === SET_ASIDE_KEY || event.key === null;
+  if (state.view === "generator" && plannerTerm && (event.key === PLANNER_KEY(plannerTerm) || event.key === null)) showGenerator();
   if (!savedAgain && !asideAgain) return;
   const term = els.term.value;
   const before = planIds(term);
@@ -540,7 +547,7 @@ function followOtherTab(event) {
   if (state.view === "schedule") {
     if (!asideAgain && planIds(term) === before) return;
     writeUrl({ ...urlState(), term, plan: planParam(term), classNumber: "" });
-    paintSchedule(term);
+    repaintSchedule(term);
     return;
   }
   // The open section's button would still say Save, and pressing it would remove.
@@ -1032,14 +1039,24 @@ function planFocus() {
   const { classNumber, removeClass } = at.dataset;
   const kind = removeClass ? `[data-remove-class="${removeClass}"]`
     : [".plan-open", ".cal-item"].map((one) => `${one}[data-class-number="${classNumber}"]`)
-      .concat(".cal-day", ".plan-choice-button", ".plan-action").find((one) => at.matches(one));
+      .concat(".cal-day", ".cal-scroll", ".plan-choice-button", ".plan-action").find((one) => at.matches(one));
   if (!kind) return null;
   // A class has one block a day, all alike, so which of them it was counts too.
   // Its words can change, as when its seats arrive, but then its number tells it.
-  const alike = () => [...els.results.querySelectorAll(kind)].filter((one) => classNumber || removeClass || one.textContent === text);
+  const alike = () => [...els.results.querySelectorAll(kind)].filter((one) => classNumber || removeClass || kind === ".cal-scroll" || one.textContent === text);
   const text = at.textContent;
   const place = alike().indexOf(at);
   return () => alike()[place]?.focus({ preventScroll: true });
+}
+
+/** Draw the schedule again under the student. The class they have open stays open, and focus on Save stays there. */
+function repaintSchedule(term) {
+  const open = els.results.querySelector(".is-selected")?.dataset.classNumber;
+  const wasDetail = els.app.dataset.view === "detail";
+  keepingSaveFocus(() => {
+    paintSchedule(term);
+    if (open) keepSelection(open, wasDetail);
+  });
 }
 
 /** The day a phone shows of the week, by its name. A redraw starts on Monday again. */
@@ -1462,12 +1479,21 @@ function toggleGeneratorPin(pkg) {
 // The planner's courses, limits and pins survive a reload, one set per term.
 const PLANNER_KEY = (term) => `profscout.planner.${term}`;
 let plannerTerm = "";
+// What storage held when it was last read or written here, and what the planner
+// was then. Every drawing used to save, so a tab that was only looked at put
+// its old courses over the ones another tab had just added.
+let plannerStored = null;
+let plannerKept = "";
+
+const storedPlanner = (term) => { try { return globalThis.localStorage?.getItem(PLANNER_KEY(term)) ?? null; } catch { return null; } };
+const plannerNow = () => JSON.stringify({ desired: generator.desired, preferences: generator.preferences, pins: generator.pins });
 
 function loadPlanner(term) {
   plannerTerm = term;
   generatorRequest += 1;
   let saved;
-  try { saved = JSON.parse(globalThis.localStorage?.getItem(PLANNER_KEY(term)) ?? "null"); } catch { saved = null; }
+  plannerStored = storedPlanner(term);
+  try { saved = JSON.parse(plannerStored ?? "null"); } catch { saved = null; }
   const fresh = { earliest: "", latest: "", excludeFull: true,
     allowedModes: [...INSTRUCTION_MODES], weights: { ...DEFAULT_GENERATOR_WEIGHTS } };
   const prefs = saved?.preferences && typeof saved.preferences === "object" ? saved.preferences : {};
@@ -1478,13 +1504,24 @@ function loadPlanner(term) {
   generator.results = [];
   generator.phase = "idle";
   generator.note = "";
+  plannerKept = plannerNow();
 }
 
+/** Store what changed here. With nothing changed here, take what another tab has stored since. */
 function savePlanner(term) {
+  const now = plannerNow();
+  if (now === plannerKept) {
+    if (storedPlanner(term) === plannerStored) return;
+    const had = dropResults();
+    loadPlanner(term);
+    if (had) generator.note = CHANGED_NOTE;
+    return;
+  }
   try {
-    globalThis.localStorage?.setItem(PLANNER_KEY(term), JSON.stringify({
-      desired: generator.desired, preferences: generator.preferences, pins: generator.pins,
-    }));
+    globalThis.localStorage?.setItem(PLANNER_KEY(term), now);
+    // Read back, since with no storage at all nothing was kept and nothing threw.
+    plannerStored = storedPlanner(term);
+    plannerKept = now;
   } catch { /* private mode or full storage: the planner still works for this visit */ }
 }
 
@@ -1516,7 +1553,7 @@ function paintGenerator(term = els.term.value) {
   const focused = plannerFocus();
   els.results.replaceChildren(renderGenerator({
     ...generator,
-    onBack: () => setView("schedule"),
+    onBack: openSchedule,
     onAdd: addDesiredCourse,
     onRemove: removeDesiredCourse,
     onSuggest: generatorSuggestions,
@@ -1664,8 +1701,13 @@ function closeDetail() {
   writeUrl({ ...urlState(), classNumber: "" });
   // Back to the row that opened the pane where possible, so a keyboard user
   // resumes where they left off instead of at the top of the results.
-  const selected = els.results.querySelector(".is-selected");
-  (selected?.querySelector(".section-open") ?? selected ?? els.results).focus();
+  focusRow(els.results.querySelector(".is-selected"));
+}
+
+/** Focus a row, or the button that unfolds it when its course has been folded over it. */
+function focusRow(row) {
+  const folded = row?.closest("[hidden]") && row.closest(".course")?.querySelector(".course-toggle");
+  (folded || row?.querySelector(".section-open") || row || els.results).focus();
 }
 
 // Focus collapses to the body when a control removes itself, which drops a
@@ -2409,7 +2451,7 @@ async function init() {
   els.viewList.addEventListener("click", () => setView("list"));
   els.viewPlan.addEventListener("click", () => setView("generator"));
   // The landing screen hides the view tabs, so it carries its own way in.
-  document.querySelector("#welcome-saved").addEventListener("click", () => setView("schedule"));
+  document.querySelector("#welcome-saved").addEventListener("click", openSchedule);
   document.querySelector("#welcome-search").addEventListener("click", () => document.querySelector("#search-launch").click());
   els.welcomePlan.addEventListener("click", () => {
     setView("generator");
@@ -2437,11 +2479,7 @@ async function init() {
       if (!refreshStillCurrent(request, term)) return;
       if (planIds(term) !== before) writeUrl({ ...urlState(), term, plan: planParam(term), classNumber: "" });
       scheduleNote = note;
-      // A class opened while this was loading stays open.
-      const open = els.results.querySelector(".is-selected")?.dataset.classNumber;
-      const wasDetail = els.app.dataset.view === "detail";
-      paintSchedule(term);
-      if (open) keepSelection(open, wasDetail);
+      repaintSchedule(term);
     });
   });
 
@@ -2503,7 +2541,12 @@ async function init() {
     paint();
   });
 
-  els.clear.addEventListener("click", () => { clearFilters(); focusResults(); });
+  els.clear.addEventListener("click", () => {
+    clearFilters();
+    // Focus is leaving the panel, which would stay open on top of it.
+    if (els.app.dataset.rail === "open") openRail(false);
+    focusResults();
+  });
 
   mountThemeToggle(els.railToggle);
   els.railToggle.addEventListener("click", () => {
@@ -2552,6 +2595,7 @@ async function init() {
     const params = new URLSearchParams(location.search);
     const entry = urlState();
     restoreFilters(entry.filters);
+    const reading = els.detail.contains(document.activeElement) ? state.selected : "";
     clearSelection();
     pendingClass = classFromParams(params);
     // An entry written before the term list arrived names no term, and means
@@ -2566,6 +2610,8 @@ async function init() {
         if (wanted.term) showWelcome(wanted.term);
       }
       paint();
+      // Back shut the pane that had focus, so it goes to the row, as with the × button.
+      if (reading && !els.results.querySelector(".is-selected")) focusRow(els.results.querySelector(`[data-class-number="${reading}"]`));
     }
     // The entry may hold the plan as it was then. What is saved now is newer,
     // and a reload must not open the old one over it.
