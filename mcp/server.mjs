@@ -342,7 +342,9 @@ server.registerTool("finder_schedule", {
     truncated: generated.truncated,
     problems,
     blocked: generated.diagnostics.blockedGroups,
-    conflicts: generated.diagnostics.conflicts,
+    // Only when nothing fits: pairs that never fit together, or else what to leave out.
+    conflicts: generated.diagnostics.conflicts ?? [],
+    fits_without: generated.diagnostics.without ?? [],
     schedules: generated.results.map((r) => ({
       score: round(r.score, 1),
       days: r.metrics.days,

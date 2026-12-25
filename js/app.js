@@ -903,6 +903,16 @@ const friends = createFriends({
   },
 });
 
+/** Finds the same class or Remove button again after a redraw, as when a refresh lands under a keyboard user. */
+function planFocus() {
+  const at = document.activeElement;
+  if (!els.results.contains(at)) return "";
+  if (at.dataset.removeClass) return `[data-remove-class="${at.dataset.removeClass}"]`;
+  if (at.classList.contains("plan-open")) return `.plan-open[data-class-number="${at.dataset.classNumber}"]`;
+  const action = [...els.results.querySelectorAll(".plan-actions .plan-action")].indexOf(at);
+  return action < 0 ? "" : `.plan-actions .plan-action:nth-child(${action + 1})`;
+}
+
 function paintSchedule(term = els.term.value) {
   state.view = "schedule";
   els.welcome.hidden = true;
@@ -913,6 +923,7 @@ function paintSchedule(term = els.term.value) {
   ])));
   // The panel moves into the new drawing as it is, which drops focus on the way.
   const typing = friends.node.contains(document.activeElement) ? document.activeElement : null;
+  const pressed = typing ? "" : planFocus();
   els.results.replaceChildren(renderSchedule(schedule, term, {
     calendar: renderCalendar,
     friends: friends.node,
@@ -958,6 +969,7 @@ function paintSchedule(term = els.term.value) {
   });
   if (typing?.isConnected) typing.focus({ preventScroll: true });
   else if (typing?.dataset.key) friends.focusKey(typing.dataset.key);
+  else if (pressed) els.results.querySelector(pressed)?.focus({ preventScroll: true });
   if (setAside[term]) offerRestore(term);
   resetDetail();
   els.app.dataset.view = "results";

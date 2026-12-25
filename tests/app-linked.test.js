@@ -263,3 +263,15 @@ test("a lab found by its own number switches the recitation, since it has one wa
   await refresh(page);
   assert.deepEqual(saved(), [[1002, 1013]]);
 });
+
+test("a refresh that lands keeps the keyboard where it was", async (t) => {
+  site(t, { items: [lectureWith(1011)] });
+  const page = await onSchedule();
+  for (const selector of [".plan-remove", ".plan-open"]) {
+    page.el("#status").textContent = "";
+    page.el("#view-schedule").click();
+    page.el(selector).focus();
+    await until(() => /refreshed/.test(page.el("#status").textContent), "the refresh");
+    assert.equal(page.document.activeElement, page.el(selector));
+  }
+});

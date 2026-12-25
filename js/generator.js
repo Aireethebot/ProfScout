@@ -321,6 +321,9 @@ export function generateSchedules(coursePackages, {
 
   function keep(packages) {
     const scored = scoreCombination(packages, weights);
+    // Most of a long search lands here. Sorting each one in, only to cut it off
+    // again, froze the page for seconds.
+    if (results.length === maxResults * 8 && scored.score < results.at(-1).score) return;
     const key = packages.map((pkg) => packageKey(pkg.sections)).sort().join("|");
     results.push({ packages: [...packages], ...scored, key });
     results.sort((a, b) => b.score - a.score || a.key.localeCompare(b.key));
