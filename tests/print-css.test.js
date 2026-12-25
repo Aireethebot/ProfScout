@@ -27,3 +27,7 @@ test("colours that carry meaning are printed", () => {
   const kept = print.match(/\.grade-chart,[^{]*(?={ print-color-adjust: exact)/)[0];
   for (const part of [".bar i", ".spread i", ".fr-dot", ".course-code"]) assert.ok(kept.includes(part), part);
 });
+
+test("the results are not a grid in print, where Firefox cuts a row in two", () => {
+  assert.match(print, /\.results { display: flex; flex-direction: column; }/);
+});

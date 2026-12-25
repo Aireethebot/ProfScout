@@ -299,4 +299,6 @@ button.fr-name, .fr-remove, .fr-add { cursor: pointer; }
   /* The name needs their room, and the list under the week has both. */
   .cal-rate, .cal-seats { display: none; }
   .plan-item, .section, .d-block { break-inside: avoid; }
+  /* In a grid, Firefox cuts a row in two at the end of a page. */
+  .results { display: flex; flex-direction: column; }
 }
