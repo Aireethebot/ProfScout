@@ -186,12 +186,13 @@ function shut(item) {
   return item.unreachable || Boolean(item.seats?.full);
 }
 
-/** Worst-case tone for a slot: red if nothing in it can be registered. */
+/** Worst-case tone for a slot: red if nothing in it can be registered, gray if no seat count is known. */
 function slotTone(items) {
   // Unreachable settles a section even where Barrett publishes no capacity for
   // it, so it counts as known on its own.
   const known = items.filter((i) => i.seats || i.unreachable);
-  if (known.length && known.every(shut)) return "is-full";
+  if (!known.length) return "is-unknown";
+  if (known.every(shut)) return "is-full";
   if (known.some(shut)) return "is-part";
   return "is-open";
 }

@@ -91,3 +91,7 @@ test("an absent base number offers an explicit decimal family and its variants",
   assert.deepEqual(found[0].codes, ["ENGLISH 1110.01", "ENGLISH 1110.02"]);
   assert.equal(found[0].family, true);
 });
+
+test("the planner reads sys 2 as Systems II, as it does calc 2 as Calculus II", () => {
+  assert.equal(courses.courseSuggestions("1268", "sys 2")[0]?.code, "CSE 2431");
+});

@@ -42,9 +42,10 @@ It is free, and you don't need an account.
 
 ![The calendar view of CSE 2221 next to one professor's grade history, with a bar for each letter grade.](docs/screenshots/calendar-and-grades.png)
 
-The calendar shows every section of a class. A green edge means open seats, and
-red means full. The panel on the right shows the professor's average GPA, how
-many students got an A or A-, and the share of every letter grade.
+The calendar shows every section of a class. A green edge means open seats, red
+means full, and gray means the count is not known. The panel on the right shows
+the professor's average GPA, how many students got an A or A-, and the share of
+every letter grade.
 
 ## Let it build your schedule
 

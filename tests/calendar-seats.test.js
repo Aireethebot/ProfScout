@@ -85,3 +85,7 @@ test("a section with a way in left is still drawn open and says nothing extra", 
     assert.doesNotMatch(blocks[0].said, /cannot be registered/);
   }
 });
+
+test("a section with no known seat count is not drawn open", () => {
+  assert.equal(drawn([at(999999, "Nobody Listed")]).tone, "cal-slot is-unknown");
+});

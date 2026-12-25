@@ -22,6 +22,18 @@ function nameWords(name) {
   return [...new Set([...normalizeSearch(name).split(' '), ...normalizeSearch(String(name ?? '').replace(/['‘’`]/g, ' ')).split(' ')])];
 }
 
+const NUMERALS = { 1: 'i', 2: 'ii', 3: 'iii', 4: 'iv' };
+
+/** Does "calc 2" name this title? Titles write it Calculus II, and a lone 2 also starts 2153. */
+export function namesPart(query, words) {
+  const tokens = query.split(' ');
+  const part = NUMERALS[tokens.pop()];
+  // Right after the word it numbers: Calculus with Review II is not a second Calculus.
+  return Boolean(part) && tokens.length > 0
+    && words.some((word, at) => words[at + 1] === part && word.startsWith(tokens.at(-1)))
+    && tokens.every((token) => words.some((word) => word.startsWith(token)));
+}
+
 function closeWord(a, b) {
   if (a === b || b.startsWith(a)) return true;
   // 1153 is not a misspelt 1150. It is another course.
@@ -73,6 +85,7 @@ function scoreIndexed(query, item, fuzzy = true) {
   // A whole word beats the start of a longer one: Smith before Smitha.
   if (tokens.every((token) => words.indexOf(token) >= 0 && words.indexOf(token) < item.nameWords)) return 875 - name.length / 100;
   if (name.startsWith(q)) return 850 - name.length / 100;
+  if (namesPart(q, words)) return 700 - name.length / 100;
   if (tokens.every((token) => words.some((word) => word.startsWith(token)))) return 650 - name.length / 100;
   if (fuzzy && tokens.every((token) => words.some((word) => closeWord(token, word)))) return 350 - name.length / 100;
   return 0;

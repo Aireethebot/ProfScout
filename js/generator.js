@@ -316,23 +316,8 @@ export function generateSchedules(coursePackages, {
   }
 
   const results = [];
-  const conflicts = new Map();
   let visited = 0;
   let truncated = false;
-
-  function recordConflict(pkg, chosen) {
-    for (const other of chosen) {
-      const pairs = pkg.ranges.flatMap((a) => other.ranges.filter((b) => overlaps(a, b)).map((b) => [a, b]));
-      if (!pairs.length) continue;
-      const labels = [pkg.desiredLabel ?? `${pkg.course.subject} ${pkg.course.catalogNumber}`,
-        other.desiredLabel ?? `${other.course.subject} ${other.course.catalogNumber}`].sort();
-      const key = labels.join("|");
-      const row = conflicts.get(key) ?? { a: labels[0], b: labels[1], count: 0, days: new Set() };
-      row.count += 1;
-      for (const [range] of pairs) row.days.add(range.day);
-      conflicts.set(key, row);
-    }
-  }
 
   function keep(packages) {
     const scored = scoreCombination(packages, weights);
@@ -349,7 +334,7 @@ export function generateSchedules(coursePackages, {
     for (const pkg of prepared[index].packages.slice(0, width)) {
       visited += 1;
       if (visited > maxVisited) { truncated = true; return; }
-      if (hasConflict(pkg.ranges, occupied)) { recordConflict(pkg, chosen); continue; }
+      if (hasConflict(pkg.ranges, occupied)) continue;
       walk(index + 1, [...chosen, pkg], [...occupied, ...pkg.ranges], width);
       if (truncated) return;
     }
@@ -391,8 +376,51 @@ export function generateSchedules(coursePackages, {
     if (diverse.length >= maxResults) break;
     diverse.push(result);
   }
-  const explained = [...conflicts.values()]
-    .sort((a, b) => b.count - a.count)
-    .map((row) => ({ ...row, days: [...row.days].sort() }));
-  return { results: diverse, visited, truncated, diagnostics: { blockedGroups, conflicts: explained } };
+  const explained = results.length || truncated ? {} : explainNoFit(prepared, maxVisited);
+  return { results: diverse, visited, truncated, diagnostics: { blockedGroups, ...explained } };
+}
+
+const labelOf = (group) => group.label ?? group.key ?? `${group.packages[0].course.subject} ${group.packages[0].course.catalogNumber}`;
+
+/** Can one choice of every course be taken together? Null when that took too long to tell. */
+function fitsTogether(groups, limit) {
+  let left = limit;
+  const walk = (index, occupied) => {
+    if (index === groups.length) return true;
+    for (const pkg of groups[index].packages) {
+      if (left-- <= 0) return null;
+      if (hasConflict(pkg.ranges, occupied)) continue;
+      const rest = walk(index + 1, [...occupied, ...pkg.ranges]);
+      if (rest !== false) return rest;
+    }
+    return false;
+  };
+  return walk(0, []);
+}
+
+/**
+ * Why nothing fits. Two courses are only blamed when no choice of one fits any
+ * choice of the other. Counting clashes blamed pairs that do fit. Otherwise
+ * `without` names each course the rest would fit without.
+ */
+function explainNoFit(groups, limit) {
+  const conflicts = [];
+  for (let i = 0; i < groups.length; i++) {
+    for (let j = i + 1; j < groups.length; j++) {
+      const days = new Set();
+      let count = 0;
+      const never = groups[i].packages.every((a) => groups[j].packages.every((b) => {
+        const shared = a.ranges.filter((range) => hasConflict([range], b.ranges));
+        for (const range of shared) days.add(range.day);
+        count += 1;
+        return shared.length > 0;
+      }));
+      if (!never) continue;
+      const [a, b] = [labelOf(groups[i]), labelOf(groups[j])].sort();
+      conflicts.push({ a, b, count, days: [...days].sort() });
+    }
+  }
+  const without = conflicts.length ? []
+    : groups.filter((group) => fitsTogether(groups.filter((other) => other !== group), limit)).map(labelOf).sort();
+  return { conflicts, without };
 }

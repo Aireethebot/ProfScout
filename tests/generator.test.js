@@ -207,6 +207,15 @@ test("empty results explain blocking constraints and course conflicts", () => {
   });
 });
 
+test("three courses that only clash together do not blame two that fit", () => {
+  // Each has the same two hours to choose from, so any two fit and three cannot.
+  const groups = ["CSE", "MATH", "STAT"].map((subject, i) => ({ key: `${subject} 1000`, label: `${subject} 1000`,
+    packages: [9, 10].map((hour, n) => candidate(subject, "1000", i * 10 + n, ["monday"], `${hour}:00`, `${hour + 1}:00`)) }));
+  const { diagnostics } = generateSchedules(groups);
+  assert.deepEqual(diagnostics.conflicts, []);
+  assert.deepEqual(diagnostics.without, ["CSE 1000", "MATH 1000", "STAT 1000"]);
+});
+
 test("ranked results prefer alternatives that change more than one course", () => {
   const groups = ["CSE", "MATH", "STAT"].map((subject, groupIndex) => ({
     key: `${subject} 1000`,

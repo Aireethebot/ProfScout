@@ -334,3 +334,22 @@ test("an emoji name keeps its first character whole", async (t) => {
   await add("\u{1F600} Maya", link("1012"));
   assert.equal(page.el("button.fr-name .fr-dot").textContent, "\u{1F600}");
 });
+
+test("a friend's link from a term not in the menu names the term", async (t) => {
+  const { add, said } = await schedulePage(t);
+  await add("Maya", link("1012", "1274"));
+  assert.match(said(), /That link is for Summer 2027\./);
+});
+
+test("a class whose lab nothing links is noted, for you and for a friend", async (t) => {
+  t.after(() => { COURSES.length = 1; });
+  // One course, two sections the seat file says nothing about.
+  COURSES.push(entry("ECE", "2060", "Digital Logic", [
+    taught(7001, ["monday"], "3:00 PM", "3:55 PM", ["Ada Teacher"]),
+    taught(7002, ["friday"], "3:00 PM", "5:00 PM", ["Ada Teacher"], { component: "Laboratory" })]));
+  const { page, add } = await schedulePage(t);
+  await add("Maya", link("7001"));
+  assert.match(page.all(".fr-note").map((note) => note.textContent).join(" "), /Maya may also need a lab, recitation or lecture for ECE 2060\./);
+  await add("Ben", link("7001,7002"));
+  assert.doesNotMatch(page.all(".fr-note").map((note) => note.textContent).join(" "), /Ben may/);
+});

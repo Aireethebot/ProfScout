@@ -1051,6 +1051,7 @@ body {
 .plan-action:disabled { color: var(--mute); cursor: default; opacity: 0.6; }
 .plan-empty { color: var(--mute); }
 .plan-missing { margin: 0 0 0.8rem; font-size: 0.85rem; }
+.plan-dated { margin: 0.6rem 0 0; font-size: 0.78rem; color: var(--mute); }
 .plan-ok { margin: 0 0 0.8rem; color: var(--open); font-size: 0.85rem; }
 
 .plan-conflicts {
@@ -1431,6 +1432,7 @@ body {
 
 .cal-slot.is-full { border-left-color: var(--scarlet); }
 .cal-slot.is-part { border-left-color: var(--wait); }
+.cal-slot.is-unknown { border-left-color: var(--mute); }
 
 /* Past MAX_SPLIT columns the day shares the room out instead of widening, so
    the block can end up too narrow for all three parts of a line. The name is

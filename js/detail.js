@@ -490,7 +490,7 @@ export function addReviews(pane, fresh) {
   else pane.children[[...pane.children].indexOf(first) - 1].after(reviews);
 }
 
-export function renderDetail({ section, course, term, entries, formatDate, shareUrl, scheduled = false, onSchedule, notice = "" }) {
+export function renderDetail({ section, course, term, entries, formatDate, shareUrl, scheduled = false, onSchedule, notice = "", switched = "" }) {
   const wrap = document.createDocumentFragment();
   const people = instructorsOf(section);
 
@@ -501,6 +501,7 @@ export function renderDetail({ section, course, term, entries, formatDate, share
   wrap.append(el("p", "d-sub", bits.join(" · ")));
   wrap.append(sectionHead(section, course, shareUrl, scheduled, onSchedule));
   if (notice) wrap.append(el("p", "d-note d-warning", notice));
+  if (switched) wrap.append(el("p", "d-note d-switched", switched));
   for (const person of people) {
     const note = assignmentNote(person);
     if (!note) continue;

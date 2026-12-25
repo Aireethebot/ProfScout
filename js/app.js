@@ -27,9 +27,9 @@ import {
 } from "./deeplink.js";
 import { isSortKey, sortEntries, unknownSections } from "./sort.js";
 import {
-  addScheduleItem, formatPlan, isScheduled, loadSchedule, mergeScheduleItem, parsePlan, removeScheduleItem,
-  renderSchedule, savedWith, saveSchedule, scheduleEntries, scheduleIds, scheduleKey, shareIds, switchesFrom,
-  SCHEDULE_STORAGE_KEY,
+  addScheduleItem, formatPlan, isScheduled, linkedPartsOf, loadSchedule, mergeScheduleItem, parsePlan, removeScheduleItem,
+  renderClear, renderSchedule, savedWith, saveSchedule, scheduleEntries, scheduleIds, scheduleKey, shareIds, switchesFrom,
+  unlinkedKinds, SCHEDULE_STORAGE_KEY,
 } from "./schedule.js";
 import {
   DEFAULT_GENERATOR_WEIGHTS, INSTRUCTION_MODES, describePackage, expandCoursePackages, generateSchedules, packageKey,
@@ -593,6 +593,8 @@ function keepingSaveFocus(redraw) {
 
 // What the status line said before it named a switch.
 let beforeSwitch = null;
+// The same line in the class pane, since the status line can be scrolled away: { number, text }.
+let switchNote = null;
 
 function toggleSchedule(found, term) {
   const number = found.section.classNumber;
@@ -600,6 +602,7 @@ function toggleSchedule(found, term) {
   let switched = "";
   if (beforeSwitch && els.status.textContent === beforeSwitch.shown) setStatus(beforeSwitch.text, beforeSwitch.kind);
   beforeSwitch = null;
+  switchNote = null;
   if (saved) schedule = removeScheduleItem(schedule, term, saved.section.classNumber);
   else {
     // A search for a name or a class number can leave out a lecture already saved.
@@ -618,6 +621,7 @@ function toggleSchedule(found, term) {
     const left = shareIds(replaced, term).filter((old) => !lectures.includes(old));
     if (left.length) switched = `Switched from section${left.length === 1 ? "" : "s"} ${left.join(", ")} to ${number}.`;
   }
+  if (switched) switchNote = { number: String(number), text: switched };
   scheduleNote = `${scheduleNote} ${switched}`.trim();
   storeSchedule();
   if (state.view === "schedule") keepingSaveFocus(() => paintSchedule(term));
@@ -638,18 +642,22 @@ function toggleSchedule(found, term) {
   }
 }
 
+/** Not a redraw, which would drop keyboard focus off the button that was pressed. */
+function sayOnSchedule(text) {
+  if (state.view === "schedule") setStatus(text);
+}
+
 function shareSchedule() {
   const url = planUrl().href;
   if (navigator.share) {
     navigator.share({ title: `ProfScout schedule for ${termName(els.term.value)}`, url }).catch(() => {});
   } else if (navigator.clipboard) {
     navigator.clipboard.writeText(url).then(
-      () => { scheduleNote = "Schedule link copied."; paintSchedule(); },
-      () => { scheduleNote = "Could not copy the schedule link."; paintSchedule(); }
+      () => sayOnSchedule("Schedule link copied."),
+      () => sayOnSchedule("Could not copy the schedule link.")
     );
   } else {
-    scheduleNote = "The schedule is encoded in this page's address. Copy it from the address bar.";
-    paintSchedule();
+    sayOnSchedule("The schedule is encoded in this page's address. Copy it from the address bar.");
   }
 }
 
@@ -789,8 +797,8 @@ function refreshStillCurrent(request, term) {
 
 /**
  * A bar above the schedule that puts back the sections something else took the
- * place of. A link's are added to what it brought. A generated schedule already
- * covers the same courses, so there the old one comes back instead of it.
+ * place of. After a link they can also be added to what it brought. A generated
+ * schedule already covers the same courses, so there they only come back instead of it.
  */
 function offerRestore(term) {
   const { items, kind, now } = setAside[term];
@@ -811,9 +819,9 @@ function offerRestore(term) {
     made.addEventListener("click", () => { act(); paintSchedule(term); els.results.focus(); });
     bar.append(made, " ");
   };
-  button(kind === "link" ? `Add my ${n} back` : "Put my old schedule back", () => {
+  const putBack = (replace) => {
     // Only what took their place goes. A class saved by hand since stays.
-    if (kind !== "link") {
+    if (replace) {
       const brought = now.split(",");
       schedule = schedule.filter((item) => String(item.term) !== String(term) || !brought.includes(shareIds([item], term)[0]));
     }
@@ -827,9 +835,48 @@ function offerRestore(term) {
     }
     dropAside(term);
     storeSchedule();
-  });
+  };
+  button("Put my old schedule back", () => putBack(true));
+  if (kind === "link") button(`Add my ${n} to this one`, () => putBack(false));
   button("Dismiss", () => dropAside(term));
   els.results.prepend(bar);
+}
+
+// Every section of a saved class's course, as "term:number", or the lookup on its way.
+const courseSections = new Map();
+const sectionsOf = (term) => ({ section }) => {
+  const known = courseSections.get(`${term}:${section.classNumber}`);
+  return Array.isArray(known) ? known : null;
+};
+
+/** Look up the whole course of each class nothing is linked to. Rejects if one was not answered. */
+function loadCourseSections(classes, term) {
+  return Promise.all(classes.filter(({ section }) => !linkedTo(section.classNumber, term)).map(({ course, section }) => {
+    const key = `${term}:${section.classNumber}`;
+    if (!courseSections.has(key)) {
+      const code = `${course.subject} ${course.catalogNumber}`;
+      courseSections.set(key, searchAllPages({ q: code, term }).then(({ courses, pagesFailed }) => {
+        if (pagesFailed) throw new Error(`${code} was not answered in full`);
+        const listed = courses.filter((entry) => `${entry.course.subject} ${entry.course.catalogNumber}` === code);
+        // Undergraduates and graduates can have listings of their own, and a long course comes in pieces.
+        const own = listed.find((entry) => entry.sections.some((one) => String(one.classNumber) === String(section.classNumber)));
+        courseSections.set(key, listed.filter((entry) => !own || entry.course.academicCareer === own.course.academicCareer)
+          .flatMap((entry) => entry.sections));
+      }).catch((error) => { courseSections.delete(key); throw error; }));
+    }
+    return courseSections.get(key);
+  }));
+}
+
+/** Say whether the week is clear once the courses are known. Only that line changes. */
+function checkClear(term) {
+  if (!seatsTerm(term)) return;
+  const classes = schedule.filter((item) => String(item.term) === String(term)).flatMap((item) => [item, ...linkedPartsOf(item)]);
+  if (!unlinkedKinds(classes, term, sectionsOf(term)).unknown) return;
+  loadCourseSections(classes, term).catch((error) => console.warn("courses not checked", error)).then(() => {
+    if (state.view !== "schedule" || els.term.value !== term) return;
+    els.results.querySelector(".plan-clear")?.replaceWith(renderClear(schedule, term, sectionsOf(term)));
+  });
 }
 
 const friends = createFriends({
@@ -849,7 +896,10 @@ const friends = createFriends({
       if (pagesFailed) throw new Error(`class ${number} could not be checked`);
       return null;
     }, (number) => linkedTo(number, term));
-    return { ...answer, unchecked: !seatsTerm(term) };
+    if (!seatsTerm(term)) return { ...answer, unlinked: [], unchecked: true };
+    await loadCourseSections(answer.classes, term);
+    const { kinds } = unlinkedKinds(answer.classes, term, sectionsOf(term));
+    return { ...answer, unlinked: kinds.map(([code]) => code), unchecked: false };
   },
 });
 
@@ -867,6 +917,8 @@ function paintSchedule(term = els.term.value) {
     calendar: renderCalendar,
     friends: friends.node,
     unlisted: (number) => unlisted.has(`${term}:${number}`),
+    sectionsOf: sectionsOf(term),
+    seatsNote: seatsDated(term),
     onRemove: (item) => {
       schedule = removeScheduleItem(schedule, item.term, item.section.classNumber);
       storeSchedule();
@@ -898,6 +950,7 @@ function paintSchedule(term = els.term.value) {
       els.results.focus();
     },
   }));
+  checkClear(term);
   friends.update({
     term,
     mine: entries.flatMap(({ course, sections }) => sections.map((section) => ({ course, section }))),
@@ -1091,10 +1144,15 @@ function generatorFailureNote(diagnostics) {
     }
     return `${blocked.label} cannot be scheduled because ${messages[reason]}.${hint}`;
   }
+  const pinned = Object.keys(generator.pins).length > 0;
+  const tries = `Try another course${pinned ? ", unpin one," : ""} or widen your limits.`;
   const conflict = diagnostics?.conflicts?.[0];
   if (conflict) {
-    const days = conflict.days.map((day) => day[0].toUpperCase() + day.slice(1)).join(" and ");
-    return `${conflict.a} conflicts with ${conflict.b}${days ? ` on ${days}` : ""}. Try another course, change a pin, or widen your constraints.`;
+    return `Every choice of ${conflict.a} that meets your limits overlaps every choice of ${conflict.b}. ${tries}`;
+  }
+  const without = diagnostics?.without ?? [];
+  if (without.length) {
+    return `These courses do not all fit together. The rest fit if you leave out ${without.length > 1 ? `${without.slice(0, -1).join(", ")} or ` : ""}${without.at(-1)}. ${tries}`;
   }
   return "No conflict-free schedule fits these courses and constraints. Try widening the time window, allowing full classes, or changing a busy period.";
 }
@@ -1127,6 +1185,16 @@ function dropResults() {
 /** Draw the planner if it is on screen. Finishing must not pull anyone back to it. */
 function showGenerator() {
   if (state.view === "generator") paintGenerator();
+}
+
+/** On a phone the form fills the screen, so what Generate made is brought into view when it is below. */
+function showOutcome() {
+  const outcome = els.results.querySelector(".gen-note");
+  const centre = document.querySelector("#centre");
+  if (state.view !== "generator" || !outcome || !centre.clientHeight) return;
+  const below = outcome.getBoundingClientRect().top - centre.getBoundingClientRect().top;
+  // Enough showing to see that there are schedules, not just the line that counts them.
+  if (below > centre.clientHeight * 0.6) centre.scrollTop += below - 16;
 }
 
 async function runGenerator(preferences) {
@@ -1290,7 +1358,7 @@ function paintGenerator(term = els.term.value) {
     onAdd: addDesiredCourse,
     onRemove: removeDesiredCourse,
     onSuggest: generatorSuggestions,
-    onGenerate: runGenerator,
+    onGenerate: (preferences) => runGenerator(preferences).then(showOutcome),
     // Not redrawn: that would take a half-typed time or an arrow-key choice
     // away. The form clears its own results when told they are out of date.
     onPreferences: (preferences) => {
@@ -1360,6 +1428,7 @@ function applySelection(row, { quiet = false } = {}) {
     scheduled: Boolean(savedWith(schedule, term, found.section.classNumber)),
     onSchedule: () => toggleSchedule(found, term),
     notice: notStored ? NOT_STORED : "",
+    switched: switchNote?.number === String(found.section.classNumber) ? switchNote.text : "",
   });
   showDetail(draw(), { quiet });
   const openedVersion = detailVersion;
@@ -1406,13 +1475,16 @@ function clearSelection() {
   if (collapsed.matches) els.app.dataset.view = "results";
 }
 
-function selectSection(row) {
+function selectSection(row, { byKey = false } = {}) {
   if (!sectionIndex.has(row.dataset.classNumber)) return;
+  switchNote = null;
   // One history entry for the pane rather than one per section looked at: push
   // as it opens, replace while it is open, so Back closes it instead of walking
   // back through the whole visit. Either way applySelection writes the URL.
   if (!els.results.querySelector(".is-selected")) history.pushState(null, "", location.href);
   applySelection(row);
+  // From the keyboard, the pane is every remaining row away. Closing it goes back to the row.
+  if (byKey) els.detail.focus();
 }
 
 function closeDetail() {
@@ -2019,7 +2091,7 @@ function paint(term = els.term.value) {
   const unit = sections === 1 ? "section" : "sections";
   // Barrett refreshes once a day, so the numbers are dated, and during a
   // registration window that distinction matters.
-  const dated = seatsTerm(term) && seatsUpdated(term) ? ` Seats as of ${formatDate(seatsUpdated(term))}.` : "";
+  const dated = seatsDated(term) && ` ${seatsDated(term)}`;
   const counts = `${primary.length} ${noun}, ${sections} ${unit} in ${termName(term)}.${dated}`;
   // The counts describe the fetch, not the filters, so this stays put when
   // filters hide rows: the search really did read only part of the answer.
@@ -2075,6 +2147,11 @@ function openLinked(classNumber) {
   return message;
 }
 
+/** When the seat counts on screen were taken, or nothing when there are none. */
+function seatsDated(term) {
+  return seatsTerm(term) && seatsUpdated(term) ? `Seats as of ${formatDate(seatsUpdated(term))}.` : "";
+}
+
 function formatDate(iso) {
   const date = new Date(`${iso}T12:00:00`);
   return Number.isNaN(date.getTime())
@@ -2083,7 +2160,8 @@ function formatDate(iso) {
 }
 
 function termName(code) {
-  return terms.find((t) => t.code === code)?.name ?? code;
+  const [, year, season] = /^1(\d\d)([248])$/.exec(code) ?? [];
+  return terms.find((t) => t.code === code)?.name ?? (year ? `${{ 2: "Spring", 4: "Summer", 8: "Autumn" }[season]} 20${year}` : code);
 }
 
 async function init() {
@@ -2266,7 +2344,7 @@ async function init() {
     const row = event.target.closest(".section, .plan-open");
     if (!row || event.target.closest("a")) return;
     event.preventDefault(); // Space would otherwise scroll the results pane
-    selectSection(row);
+    selectSection(row, { byKey: true });
   });
 
   // An entry is the whole URL, so the filters it was written with come back

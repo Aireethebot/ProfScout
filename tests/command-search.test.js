@@ -102,3 +102,11 @@ test('a surname typed with a space is searched as one word', () => {
   assert.equal(joinSurname("O Neill"), 'ONeill');
   for (const typed of ['o chem', 'O Chemistry', 'd day', 'vitamin d deficiency', "o'brien", 'cse 2221', 'd 12', 'paolo bucci', '']) assert.equal(joinSurname(typed), typed);
 });
+
+test("calc 2 finds Calculus II before a course number that starts with 2", () => {
+  const courses = [["MATH 2153", "Calculus III"], ["MATH 1141", "Calculus with Review II"], ["MATH 1152", "Calculus II"], ["MATH 1151", "Calculus I"]]
+    .map(([label, extra]) => ({ kind: 'course', label, extra }));
+  assert.equal(searchChoices('calc 2', courses)[0].label, 'MATH 1152');
+  assert.equal(searchChoices('calculus 3', courses)[0].label, 'MATH 2153');
+  assert.equal(searchChoices('math 2', courses)[0].label, 'MATH 2153', 'a number after a subject is still a course number');
+});

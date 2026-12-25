@@ -141,3 +141,9 @@ test("only two ways into one lecture that nobody holds together are a switch", a
   assert.equal(switchesFrom({ ...way("21"), term: "1284" }, way("22")), false, "another term");
   assert.equal(switchesFrom(way("51"), way("52")), false, "the same 8 students are in both");
 });
+
+test("a lecture that overlaps the lab it comes with is a conflict", () => {
+  const lab = item("ANATOMY", "6512", 1462, ["monday"], "9:30 AM", "11:00 AM");
+  const lecture = { ...item("ANATOMY", "6512", 1461, MWF, "9:00 AM", "9:55 AM"), included: [lab] };
+  assert.deepEqual(scheduleConflicts([lecture]).map(({ days, sections }) => [days, sections]), [[["monday"], ["1461", "1462"]]]);
+});

@@ -53,6 +53,7 @@ function validFriend(friend) {
   return Boolean(friend) && typeof friend === "object" && typeof friend.name === "string" && friend.name !== ""
     && /^\d{4}$/.test(String(friend.term)) && Array.isArray(friend.ids) && Array.isArray(friend.classes)
     && (friend.unpicked === undefined || Array.isArray(friend.unpicked))
+    && (friend.unlinked === undefined || Array.isArray(friend.unlinked))
     && friend.classes.every((part) => part?.course?.subject && part.course.catalogNumber && part.section?.classNumber
       && Array.isArray(part.section.meetings) && part.section.meetings.every((meeting) => meeting && typeof meeting === "object"));
 }
@@ -208,7 +209,7 @@ export function createFriends({ termName, resolve }) {
   let view = { term: "", mine: [], week: null };
   // The student's classes with every lecture and lab they come with. A saved
   // schedule can lack one, and its time would be called free.
-  let own = { key: "", state: "", classes: [], unpicked: [], missing: 0 };
+  let own = { key: "", state: "", classes: [], unpicked: [], unlinked: [], missing: 0 };
   let dayShown = "";
   let showFree = true;
   let adding = false;
@@ -348,6 +349,7 @@ export function createFriends({ termName, resolve }) {
       const you = person.color === 0;
       const has = you ? "You have" : `${person.name} has`;
       if (person.unpicked?.length) notes.push(`${has} not picked a lab or recitation for ${names(person.unpicked)}, so that time is not counted.`);
+      if (person.unlinked?.length) notes.push(`${you ? "You" : person.name} may also need a lab, recitation or lecture for ${names(person.unlinked)}. Ohio State's data does not say, so that time is not counted.`);
       const untimed = untimedCourses(person.classes);
       if (untimed.length) notes.push(`${has} no set time for ${names(untimed)}.`);
       if (person.unchecked) notes.push(`${you ? "Your" : `${person.name}'s`} linked labs, lectures and recitations could not be checked, so some busy time may be missing.`);
@@ -511,7 +513,7 @@ export function createFriends({ termName, resolve }) {
     const key = `${term}:${JSON.stringify(mine.map(slim))}`;
     if (own.key === key && own.state !== "failed") return;
     const again = own.key === key;
-    own = { key, state: again ? "failed" : "checking", classes: mine, unpicked: [], missing: 0 };
+    own = { key, state: again ? "failed" : "checking", classes: mine, unpicked: [], unlinked: [], missing: 0 };
     const answer = await resolve(ids, term, mine).catch(() => null);
     if (own.key !== key) return;
     if (!answer && again) return;
@@ -572,11 +574,11 @@ export function createFriends({ termName, resolve }) {
     draw();
   });
 
-  /** Times can change after a link is saved. Asked once a visit, and only when a day old. */
+  /** Times can change after a link is saved. Asked once a visit, and only when a day old or saved before `unlinked` was. */
   async function refreshStale() {
     for (const friend of here()) {
       const id = idOf(friend);
-      if (refreshed.has(id) || Date.now() - (friend.checked ?? 0) < STALE_MS) continue;
+      if (refreshed.has(id) || (friend.unlinked && Date.now() - (friend.checked ?? 0) < STALE_MS)) continue;
       refreshed.add(id);
       const answer = await resolve(friend.ids, friend.term).catch(() => null);
       // Not answering, or finding nothing, is no reason to drop what is saved.

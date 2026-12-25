@@ -7,7 +7,7 @@
 // search or the generator, so it stays out of the cold-load path where ratings
 // and seats live.
 
-import { spaceCourseCode } from "./search-index.js";
+import { namesPart, normalizeSearch, spaceCourseCode } from "./search-index.js";
 
 let index = null;
 let loading = null;
@@ -77,6 +77,7 @@ export function courseSuggestions(term, raw, limit = 8) {
       else if (exactSubject && number.startsWith(rest)) score = 100 - Math.min(20, number.length - rest.length);
       else if (!exactSubject && number.startsWith(upper)) score = 88 - Math.min(20, number.length - upper.length);
       else if (title.startsWith(rest)) score = exactSubject ? 82 : 78;
+      else if (namesPart(normalizeSearch(rest), normalizeSearch(title).split(" "))) score = 76;
       else if (rest && title.includes(rest)) score = exactSubject ? 72 : 68;
       else if (!exactSubject && code.includes(upper)) score = 60;
       if (score) ranked.push({ score, value: choice(subject, course) });

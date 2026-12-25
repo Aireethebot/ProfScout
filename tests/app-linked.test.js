@@ -206,3 +206,60 @@ test("a choice shows every time it signs you up for, and a full one says so", as
   await refresh(page);
   assert.match(page.el("#status").textContent, /refreshed/, "a recitation that was not picked is no longer mentioned");
 });
+
+const calm = async (page) => { await settle(); await settle(); return page.el(".plan-ok").textContent; };
+
+test("a lab nothing links to the lecture is named, and the week is not called clear", async (t) => {
+  site(t, { items: [item(1001)], groups: [], text: [1001, 1003] });
+  const page = await onSchedule();
+  assert.equal(await calm(page), "No time conflicts between the sections shown.");
+  assert.match(missing(page), /^CSE 2221 also has Laboratory sections\. .*check if you need to add one\.$/);
+  await refresh(page);
+  assert.equal(page.all(".plan-missing").length, 1, "said once after a refresh");
+});
+
+test("a lecture on its own, or saved with its unlinked lab, is clear", async (t) => {
+  for (const [items, text] of [[[item(1001)], [1001]], [[item(1001), item(1003)], [1001, 1003]]]) {
+    site(t, { items, groups: [], text });
+    const page = await onSchedule();
+    await until(() => page.el(".plan-ok").textContent === "No time conflicts.", "the clear line");
+    assert.equal(missing(page), "");
+  }
+});
+
+test("a course that could not be looked up is not called clear", async (t) => {
+  site(t, { items: [item(1001)], groups: [] });
+  const answer = globalThis.fetch;
+  globalThis.fetch = async (url, options) => (/subject=cse/.test(String(url))
+    ? { ok: false, status: 503, json: async () => null } : answer(url, options));
+  assert.equal(await calm(await onSchedule()), "No time conflicts between the sections shown.");
+});
+
+test("a switch is said in the class pane too, until another class is opened", async (t) => {
+  site(t, { items: [lectureWith(1011)] });
+  const page = await searched();
+  save(page, 1012);
+  assert.equal(page.el("#detail-body .d-switched").textContent, "Switched from section 1011 to 1012.");
+  page.el('.section[data-class-number="1003"]').click();
+  page.el('.section[data-class-number="1012"]').click();
+  assert.equal(page.el("#detail-body .d-switched"), null);
+});
+
+test("opening a class from the keyboard moves into its pane, and closing goes back", async (t) => {
+  site(t, {});
+  const page = await searched();
+  const row = page.el('.section[data-class-number="1012"]');
+  fire(row, "keydown", { key: "Enter" });
+  assert.equal(page.document.activeElement, page.el("#detail"));
+  page.el("#detail-back").click();
+  assert.ok(row.contains(page.document.activeElement));
+});
+
+test("a lab found by its own number switches the recitation, since it has one way in", async (t) => {
+  site(t, { items: [lectureWith(1011)], text: [1002] });
+  const page = await searched();
+  save(page, 1002);
+  assert.deepEqual(saved().map(([number]) => number), [1002]);
+  await refresh(page);
+  assert.deepEqual(saved(), [[1002, 1013]]);
+});

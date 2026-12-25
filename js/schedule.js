@@ -77,6 +77,34 @@ function unsavedParts(items, term) {
 }
 
 /**
+ * Ohio State's seat file links nothing to some sections, though their course has
+ * labs or recitations too. `sectionsOf` answers every section of a class's course,
+ * or null while that is not known. Returns [code, kinds not saved] for each
+ * course to check by hand, and whether any is still unknown.
+ */
+export function unlinkedKinds(classes, term, sectionsOf) {
+  const courses = new Map();
+  for (const part of classes) {
+    const code = courseCode(part);
+    if (!courses.has(code)) courses.set(code, []);
+    courses.get(code).push(part);
+  }
+  const kinds = [];
+  let unknown = false;
+  for (const [code, parts] of courses) {
+    const have = new Set(parts.map((part) => part.section.component));
+    const others = new Set();
+    for (const part of parts.filter((one) => !linkedTo(one.section.classNumber, term))) {
+      const sections = sectionsOf(part);
+      if (!sections) unknown = true;
+      for (const section of sections ?? []) if (section.component && !have.has(section.component)) others.add(section.component);
+    }
+    if (others.size) kinds.push([code, [...others]]);
+  }
+  return { kinds, unknown };
+}
+
+/**
  * The saved item that signs you up for this section, or null: the section
  * itself first, or else one it comes with. A recitation brings its lecture, so that
  * lecture is saved too.
@@ -99,15 +127,21 @@ export function switchesFrom(old, item) {
   // A lab with one way in is signed up for through it. With several, nothing is sure.
   const wayOf = (one) => (one.choices?.length ? one : one.choice ?? one);
   const next = wayOf(item);
-  const to = next.section.classNumber;
+  // A search for the lab's own number does not find its one way in, so only that way's number is known.
+  const ways = next === item && !item.choices?.length ? linkedTo(item.section.classNumber, term)?.enrolledBy ?? [] : [];
+  const unseen = ways.length === 1 ? ways[0] : null;
+  const to = unseen ?? next.section.classNumber;
   const lectures = linkedTo(to, term)?.enrolls ?? [];
   // A saved lecture gives way through the recitation picked for it.
   const way = lectures.map(String).includes(String(old.section.classNumber)) ? old.choice ?? old : wayOf(old);
-  if (way.section.component !== next.section.component || courseCode(way) !== courseCode(next)) return false;
   const from = way.section.classNumber;
+  if (String(from) === String(to)) return false;
+  if ((!unseen && way.section.component !== next.section.component) || courseCode(way) !== courseCode(next)) return false;
   const shared = (linkedTo(from, term)?.enrolls ?? []).filter((number) => lectures.includes(number));
   // More students in the two than in the lecture means some take both at once.
   const count = (number) => seatsFor(number, term)?.enrolled ?? 0;
+  // What kind of section the unseen one is can only be told from the counts.
+  if (unseen && ![from, to, ...shared].every((number) => seatsFor(number, term))) return false;
   return shared.length > 0 && !shared.some((number) => seatsFor(number, term) && count(from) + count(to) > count(number));
 }
 
@@ -185,10 +219,19 @@ function ranges(item) {
   return found;
 }
 
+const clash = (a, b) => a.day === b.day && a.start < b.end && b.start < a.end && datesOverlap(a, b);
+
 /** Every pair that overlaps on at least one day. Adjacent classes do not conflict. */
 export function scheduleConflicts(items) {
   const conflicts = [];
   for (let i = 0; i < items.length; i++) {
+    // A lecture can overlap the lab it comes with. That is one item, so it names both sections.
+    const own = ranges(items[i]);
+    const inside = own.flatMap((a, at) => own.slice(at + 1).filter((b) => a.classNumber !== b.classNumber && clash(a, b)).map((b) => [a, b]));
+    if (inside.length) {
+      conflicts.push({ a: items[i], b: items[i], days: [...new Set(inside.map(([a]) => a.day))],
+        sections: [...new Set(inside.flat().map((one) => one.classNumber))] });
+    }
     for (let j = i + 1; j < items.length; j++) {
       if (String(items[i].term) !== String(items[j].term)) continue;
       const overlaps = [];
@@ -196,7 +239,7 @@ export function scheduleConflicts(items) {
         for (const b of ranges(items[j])) {
           // Two saved items can share a lecture, which is not a clash with itself.
           if (a.classNumber === b.classNumber) continue;
-          if (a.day === b.day && a.start < b.end && b.start < a.end && datesOverlap(a, b)) overlaps.push(a.day);
+          if (clash(a, b)) overlaps.push(a.day);
         }
       }
       const days = [...new Set(overlaps)];
@@ -230,10 +273,34 @@ function courseCode(item) {
 
 function conflictText(conflict) {
   const days = conflict.days.map((day) => day[0].toUpperCase() + day.slice(1, 3)).join(", ");
+  if (conflict.sections) return `${courseCode(conflict.a)} sections ${conflict.sections.join(" and ")} overlap on ${days}.`;
   return `${courseCode(conflict.a)} and ${courseCode(conflict.b)} overlap on ${days}.`;
 }
 
-export function renderSchedule(items, term, { calendar, onRemove, onClear, onShare, onChoose, onGenerate, onExport, friends = null, unlisted = () => false }) {
+/**
+ * Whether the week is clear, and which courses to check by hand. Its own node,
+ * so the page can fill it in once every course has been looked up without
+ * redrawing the tab.
+ */
+export function renderClear(items, term, sectionsOf = () => null) {
+  const current = items.filter((item) => String(item.term) === String(term));
+  const box = el("div", "plan-clear");
+  const { kinds, unknown } = unlinkedKinds(current.flatMap((item) => [item, ...linkedPartsOf(item)]), term, sectionsOf);
+  if (!scheduleConflicts(current).length) {
+    const ok = current.some((item) => item.choices?.length && !item.choice) ? "No time conflicts so far. Pick the sections above to be sure."
+      // The links between lectures and labs are in the seat file.
+      : !seatsTerm(term) || unknown || kinds.length || unsavedParts(current, term).length || withoutWayIn(current, term).length
+        ? "No time conflicts between the sections shown." : "No time conflicts.";
+    box.append(el("p", "plan-ok", ok));
+  }
+  // Without the seat file every section looks unlinked, so nothing is said.
+  if (seatsTerm(term)) for (const [code, others] of kinds) {
+    box.append(el("p", "plan-missing", `${code} also has ${others.join(" and ")} sections. Ohio State's data does not say which go with yours, so check if you need to add one.`));
+  }
+  return box;
+}
+
+export function renderSchedule(items, term, { calendar, onRemove, onClear, onShare, onChoose, onGenerate, onExport, friends = null, unlisted = () => false, sectionsOf, seatsNote = "" }) {
   const current = items.filter((item) => String(item.term) === String(term));
   const wrap = el("section", "plan");
 
@@ -315,13 +382,8 @@ export function renderSchedule(items, term, { calendar, onRemove, onClear, onSha
     for (const conflict of conflicts) list.append(el("li", null, conflictText(conflict)));
     alert.append(list);
     wrap.append(alert);
-  } else {
-    const ok = needsChoice.length ? "No time conflicts so far. Pick the sections above to be sure."
-      // The links between lectures and labs are in the seat file.
-      : !seatsTerm(term) || unsaved.length || needing.length ? "No time conflicts between the sections shown."
-      : "No time conflicts.";
-    wrap.append(el("p", "plan-ok", ok));
   }
+  wrap.append(renderClear(current, term, sectionsOf));
   const say = (numbers, rest) => {
     if (!numbers.length) return;
     wrap.append(el("p", "plan-missing", `You also get section${numbers.length === 1 ? "" : "s"} ${numbers.join(", ")}, not shown here. ${rest}`));
@@ -387,5 +449,6 @@ export function renderSchedule(items, term, { calendar, onRemove, onClear, onSha
     list.append(row);
   }
   wrap.append(list);
+  if (seatsNote && list.querySelector(".plan-seats")) wrap.append(el("p", "plan-dated", seatsNote));
   return wrap;
 }

@@ -371,7 +371,7 @@ test("a class shared with one friend's link comes back after a second link", asy
     if (plan === "1013") assert.match(next.el(".plan-restore").textContent, /replaced your 1 saved section /);
     else {
       assert.match(next.el(".plan-restore").textContent, /replaced your 2 saved sections/);
-      next.el(".plan-restore button").click();
+      next.all(".plan-restore button")[1].click();
       assert.deepEqual(next.all(".plan-item").map((node) => node.dataset.classNumber).sort(), ["1011", "1012", "1013"]);
     }
   }
@@ -1016,4 +1016,31 @@ test("a second and third recitation saved from search switch too, and a lab is a
   // A lab into the same lecture can be taken with the recitation.
   await save("1013");
   assert.deepEqual(saved(), ["1011", "1013"]);
+});
+
+test("putting mine back after a friend's link does not mix the two", async (t) => {
+  await withSaved(t, 1012);
+  const page = await mountApp({ url: `https://aireethebot.github.io/ProfScout/?term=${TERM}&plan=1011` });
+  await until(() => page.el(".plan-restore"), "the bar");
+  assert.deepEqual(page.all(".plan-restore button").map((button) => button.textContent),
+    ["Put my old schedule back", "Add my 1 to this one", "Dismiss"]);
+  page.el(".plan-restore button").click();
+  assert.deepEqual(page.all(".plan-item").map((node) => node.dataset.classNumber), ["1012"]);
+  assert.equal(page.el(".plan-restore"), null);
+});
+
+test("the schedule dates its seat counts, and Share keeps its focus", async (t) => {
+  const page = await withSaved(t, 1012);
+  page.el("#view-schedule").click();
+  await until(() => /refreshed/.test(page.el("#status").textContent), "the refresh");
+  assert.match(page.el(".plan-dated").textContent, /^Seats as of \w+ \d+/);
+  const share = page.all(".plan-action").find((button) => button.textContent === "Share");
+  const before = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async () => {} } });
+  t.after(() => (before ? Object.defineProperty(navigator, "clipboard", before) : delete navigator.clipboard));
+  share.focus();
+  share.click();
+  await until(() => page.el("#status").textContent === "Schedule link copied.", "the note");
+  assert.equal(page.document.activeElement, share);
+  assert.ok(share.isConnected);
 });
