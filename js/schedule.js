@@ -79,7 +79,9 @@ function unsavedParts(items, term) {
 /**
  * Ohio State's seat file links nothing to some sections, though their course has
  * labs or recitations too. `sectionsOf` answers every section of a class's course,
- * or null while that is not known. Returns [code, kinds not saved] for each
+ * or null while that is not known. A linked section can miss a kind too, when no
+ * section of that kind is linked to anything: BIOLOGY 1112 has a required workshop
+ * beside its linked labs. Returns [code, kinds not saved] for each
  * course to check by hand, and whether any is still unknown.
  */
 export function unlinkedKinds(classes, term, sectionsOf) {
@@ -94,10 +96,12 @@ export function unlinkedKinds(classes, term, sectionsOf) {
   for (const [code, parts] of courses) {
     const have = new Set(parts.map((part) => part.section.component));
     const others = new Set();
-    for (const part of parts.filter((one) => !linkedTo(one.section.classNumber, term))) {
+    for (const part of parts) {
       const sections = sectionsOf(part);
       if (!sections) unknown = true;
-      for (const section of sections ?? []) if (section.component && !have.has(section.component)) others.add(section.component);
+      const linked = new Set(linkedTo(part.section.classNumber, term)
+        ? (sections ?? []).filter((one) => linkedTo(one.classNumber, term)).map((one) => one.component) : []);
+      for (const { component } of sections ?? []) if (component && !have.has(component) && !linked.has(component)) others.add(component);
     }
     if (others.size) kinds.push([code, [...others]]);
   }

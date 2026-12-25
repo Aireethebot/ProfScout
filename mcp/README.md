@@ -9,7 +9,7 @@ It runs ProfScout's own code from `js/`, so names, seats and grades match the si
 | `finder_terms` | Which terms are published. The newest is the default everywhere. |
 | `finder_search` | "Which classes cover machine learning?" Courses with open seats and instructors. |
 | `finder_course` | One course: prereqs, every section's days, times, room, real seat counts, this week's enrollment change, and each instructor's rating and grade history in that course. |
-| `finder_instructor` | One instructor: RateMyProfessors rating, grades overall, and term-by-term grades in a course. |
+| `finder_instructor` | One instructor: RateMyProfessors rating, grades in a subject, and term-by-term grades in a course. |
 | `finder_schedule` | The best conflict-free schedules for a list of courses, with linked labs and recitations, busy times, earliest and latest times, and ranking by seats, rating, start and end times and gaps. |
 
 Where the data comes from:

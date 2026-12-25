@@ -576,7 +576,7 @@ export function renderDetail({ section, course, term, entries, formatDate, share
       ? trendFor(section.classNumber, term, "waitlist")
       : trendFor(section.classNumber, term);
     if (moved) {
-      const line = row("Trend", trendLabel(moved), moved.change > 0 ? "is-full" : "is-open");
+      const line = row("Trend", trendLabel(moved, seats), moved.change > 0 ? "is-full" : "is-open");
       line.title = `${moved.points} snapshots moved between ${moved.from} and ${moved.to}.`;
       seatBlock.append(line);
     }

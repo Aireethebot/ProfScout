@@ -208,6 +208,13 @@ describe("what holds a term back", () => {
     }
   });
 
+  test("failed subjects that hold much of the term keep the old file", () => {
+    const stats = (sectionsParsed, subjectsFailed) => termStats({ subjectsFailed, sectionsParsed });
+    assert.equal(termProblem(stats(9900, 5), { previous: 10000 }), null);
+    assert.match(termProblem(stats(9100, 5), { previous: 10000 }), /took 900 of 10000 sections/);
+    assert.equal(termProblem(stats(9100, 0), { previous: 10000 }), null, "a real shrink has its own limit");
+  });
+
   test("the subject floor and the layout check still stop a term", () => {
     assert.match(termProblem(termStats({ subjectsOffered: 49 })), /only 49 subjects/);
     assert.match(termProblem(termStats({ residueRate: 0.01 })), /residue rate .* exceeds/);

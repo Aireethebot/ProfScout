@@ -33,7 +33,7 @@ import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promise
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { countRefusal, fatal, refusalMessage, subjectResidueRefusal, termListRefusal } from './guards.mjs';
+import { countRefusal, fatal, forceable, refusalMessage, subjectResidueRefusal, termListRefusal } from './guards.mjs';
 
 const BASE = 'https://www.asc.ohio-state.edu/barrett.3/schedule';
 // Only for the term list. Every seat number here comes from Barrett.
@@ -86,6 +86,10 @@ const MIN_SECTIONS = 500;
 // A chosen ceiling, not a measured failure rate. Under it a subject's sections
 // read as unknown for a day. Over it too much of the term is missing to ship.
 const MAX_SUBJECT_FAILURES = 5;
+
+// How much of the committed term those subjects may take with them. Five small
+// ones are nothing, but MATH, CHEM and three more like them hold 1 section in 11.
+const MAX_FAILED_SHARE = 0.02;
 
 // Fixed-width field slices, measured against every subject file for term 1268
 // on 2026-08-18 (17680 section lines, zero residue). Half-open [start, end).
@@ -497,6 +501,12 @@ function termProblem(stats, { refusals = [], previous = 0, force } = {}) {
         ? fatal(
             `${label}: residue rate ${(stats.residueRate * 100).toFixed(2)}% exceeds ` +
               `${(MAX_TERM_RESIDUE_RATE * 100).toFixed(2)}%, the fixed-width layout probably changed`
+          )
+        : null,
+      stats.subjectsFailed > 0 && stats.sectionsParsed < previous * (1 - MAX_FAILED_SHARE)
+        ? forceable(
+            `${label}: ${stats.subjectsFailed} subject requests failed and took ` +
+              `${previous - stats.sectionsParsed} of ${previous} sections with them`
           )
         : null,
       // A committed term file records sections and not subjects, so only the

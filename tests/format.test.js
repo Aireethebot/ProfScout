@@ -546,3 +546,9 @@ test("a twelve o'clock time with no days is filler, not a class time", async () 
   const none = { days: [], avoid: [], busy: [], from: "780", to: "", rating: "", term: "1268" };
   assert.equal(applyFilters([arranged], none).entries.length, 1, "a start-time filter has nothing to judge");
 });
+
+test("trendLabel does not count seats that were over the limit as opened", () => {
+  const moved = { field: "enrolled", change: -18, days: 5 };
+  assert.equal(trendLabel(moved, { enrolled: 22, limit: 25 }), "18 fewer enrolled in 5 days");
+  assert.equal(trendLabel(moved, { enrolled: 7, limit: 25 }), "+18 seats in 5 days");
+});

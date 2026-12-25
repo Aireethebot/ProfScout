@@ -381,3 +381,12 @@ test("an exact course is the undergraduate listing, with all of its pieces", () 
   assert.deepEqual(numbers([piece("Graduate", [1])]), [1], "a graduate-only course is still found");
   assert.equal(exactCourse([piece("Graduate", [1])], "ISE 5521"), null);
 });
+
+test("a course number typed in full finds its course, research or not", () => {
+  const study = (number, title) => entry("SOCWORK", number, title, [section(Number(number), { component: "Lecture" })]);
+  const entries = [study("3401", "Research and Statistics"), entry("SOCWORK", "5798", "Study 3401", [taught(9, ["monday"], "9:00 AM", "9:55 AM", ["A B"])])];
+  const { primary, related, reason } = filterCourses(entries, "SOCWORK 3401");
+  assert.deepEqual([primary.map((e) => e.course.catalogNumber), related.length, reason], [["3401"], 1, "exact"]);
+  assert.equal(isIndividualStudy(study("4402", "Evidence Synthesis")), false);
+  assert.equal(isIndividualStudy(study("4999", "Honors Thesis")), true);
+});

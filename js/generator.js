@@ -202,6 +202,34 @@ export function describePackage(pkg, term, { seatsFor, ratingFor }) {
   };
 }
 
+/** The minutes between classes in one week, over all of its days. */
+function weekGaps(ranges) {
+  const byDay = new Map();
+  for (const range of [...ranges].sort((a, b) => a.start - b.start || a.end - b.end)) {
+    const day = byDay.get(range.day);
+    if (!day) byDay.set(range.day, { until: range.end, gaps: 0 });
+    else {
+      day.gaps += Math.max(0, range.start - day.until);
+      day.until = Math.max(day.until, range.end);
+    }
+  }
+  return [...byDay.values()].reduce((sum, day) => sum + day.gaps, 0);
+}
+
+/** The gaps of the worst week, when some classes end before others begin. Null when all of them share a week. */
+function halfTermGaps(ranges) {
+  let lastFrom = "";
+  let firstTo = "9999";
+  for (const { from, to } of ranges) {
+    if (from && from > lastFrom) lastFrom = from;
+    if (to && to < firstTo) firstTo = to;
+  }
+  if (lastFrom <= firstTo) return null;
+  // The set of classes only grows on a day one of them starts.
+  const starts = new Set(ranges.map(({ from }) => from ?? ""));
+  return Math.max(...[...starts].map((day) => weekGaps(ranges.filter(({ from, to }) => (from ?? "") <= day && (!to || to >= day)))));
+}
+
 function scheduleShape(packages) {
   const ranges = packages.flatMap((pkg) => pkg.ranges);
   const byDay = new Map();
@@ -228,7 +256,7 @@ function scheduleShape(packages) {
   return {
     ranges,
     days,
-    gaps,
+    gaps: halfTermGaps(ranges) ?? gaps,
     averageStart: days ? starts / days : null,
     averageEnd: days ? ends / days : null,
   };

@@ -849,13 +849,19 @@ const sectionsOf = (term) => ({ section }) => {
   return Array.isArray(known) ? known : null;
 };
 
-/** Look up the whole course of each class nothing is linked to. Rejects if one was not answered. */
-function loadCourseSections(classes, term) {
-  return Promise.all(classes.filter(({ section }) => !linkedTo(section.classNumber, term)).map(({ course, section }) => {
+/** Look up the whole course of each class. Rejects if one was not answered, once the others have been. */
+async function loadCourseSections(classes, term) {
+  // A lecture and its lab are one course, so they share one lookup.
+  const asked = new Map();
+  const lookUp = (code) => {
+    if (!asked.has(code)) asked.set(code, searchAllPages({ q: code, term }));
+    return asked.get(code);
+  };
+  const answers = await Promise.allSettled(classes.map(({ course, section }) => {
     const key = `${term}:${section.classNumber}`;
     if (!courseSections.has(key)) {
       const code = `${course.subject} ${course.catalogNumber}`;
-      courseSections.set(key, searchAllPages({ q: code, term }).then(({ courses, pagesFailed }) => {
+      courseSections.set(key, lookUp(code).then(({ courses, pagesFailed }) => {
         if (pagesFailed) throw new Error(`${code} was not answered in full`);
         const listed = courses.filter((entry) => `${entry.course.subject} ${entry.course.catalogNumber}` === code);
         // Undergraduates and graduates can have listings of their own, and a long course comes in pieces.
@@ -866,6 +872,8 @@ function loadCourseSections(classes, term) {
     }
     return courseSections.get(key);
   }));
+  const failed = answers.find(({ status }) => status === "rejected");
+  if (failed) throw failed.reason;
 }
 
 /** Say whether the week is clear once the courses are known. Only that line changes. */

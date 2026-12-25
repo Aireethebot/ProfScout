@@ -79,3 +79,10 @@ test("shared classes say whether it is the section, the lecture or only the cour
   assert.equal(rest.length, 0);
   assert.deepEqual([cse.same, cse.lecture, cse.other].map((list) => list.map((one) => one.name)), [["Maya"], ["Jo"], ["Sam"]]);
 });
+
+test("sharing only a lab is not sharing the lecture", () => {
+  const kind = (code, n, component) => { const one = part(code, n, TT, "9:00 AM", "9:55 AM"); one.section.component = component; return one; };
+  const lab = kind("ECE 2060", 2, "Laboratory");
+  const [ece] = sharedClasses([kind("ECE 2060", 1, "Lecture"), lab], [{ name: "Maya", classes: [lab] }]);
+  assert.deepEqual([ece.lecture.length, ece.part.map((one) => one.name)], [0, ["Maya"]]);
+});

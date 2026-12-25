@@ -53,9 +53,9 @@ const COLUMNS = [
   { key: "sections", label: "Sections", better: null, fmt: (r) => String(r.sections) },
 ];
 
-/** No open seats, while someone else teaching the course has some. */
+/** Every section known to be full, while someone else teaching the course has seats. */
 export function isClosed(row, rows) {
-  return row.open === 0 && rows.some((r) => r.open > 0);
+  return Boolean(row.full) && rows.some((r) => r.open > 0);
 }
 
 /**

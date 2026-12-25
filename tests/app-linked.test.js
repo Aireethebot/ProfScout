@@ -275,3 +275,15 @@ test("a refresh that lands keeps the keyboard where it was", async (t) => {
     assert.equal(page.document.activeElement, page.el(selector));
   }
 });
+
+test("a workshop nothing is linked to is named beside a linked lecture", async (t) => {
+  const workshop = SECTIONS.at(-1);
+  const was = workshop.component;
+  workshop.component = "Workshop";
+  t.after(() => { workshop.component = was; });
+  site(t, { items: [item(1011, { included: [part(1001)] })] });
+  const page = await onSchedule();
+  await until(() => missing(page), "the note");
+  assert.match(missing(page), /^CSE 2221 also has Workshop sections\./, "the linked lab is not in it");
+  assert.equal(page.el(".plan-ok").textContent, "No time conflicts between the sections shown.");
+});

@@ -36,8 +36,9 @@ globalThis.fetch = async (input, init) => {
 
 const { fetchTerms, searchAllPages } = await import("../js/api.js");
 const { loadRatings, ratingFor, profileUrl } = await import("../js/ratings.js");
-const { loadGrades, loadGradeCourse, gradesFor, gradeHistory, gradesOverall, gradesRange, aShare, SCALE } = await import("../js/grades.js");
+const { loadGrades, loadGradeCourse, gradesFor, gradeHistory, gradesOverall, gradesRange, gradeNameKey, aShare, SCALE } = await import("../js/grades.js");
 const { loadSeats, openSeatsAcross, seatsFor, linkedTo, withSeatInstructors } = await import("../js/seats.js");
+const { loadInstructorAssignments } = await import("../js/instructors.js");
 const { loadTrend, trendFor } = await import("../js/trend.js");
 const { instructorsOf, distinctMeetings, formatDays, formatTime, buildingOf } = await import("../js/format.js");
 const { parseBlock, parseTime } = await import("./times.mjs");
@@ -66,9 +67,10 @@ async function resolveTerm(term) {
   if (/^\d{4}$/.test(String(term ?? "").trim())) return String(term).trim();
   const list = await terms();
   if (!term) return list[0]?.code;
-  const wanted = String(term).toLowerCase().trim();
+  const wanted = String(term).toLowerCase().trim().replace(/^fall\b/, "autumn");
   const found = list.find((t) => t.code === wanted || t.name.toLowerCase() === wanted);
-  return found ? found.code : String(term);
+  if (!found) throw new Error(`"${term}" is not a term ProfScout can search. It has ${list.map((t) => t.name).join(", ")}.`);
+  return found.code;
 }
 
 async function prepare(term) {
@@ -77,6 +79,7 @@ async function prepare(term) {
     loadRatings().catch(() => null),
     loadGrades().catch(() => null),
     loadTrend(term).catch(() => null),
+    loadInstructorAssignments().catch(() => null),
   ]);
 }
 
@@ -238,14 +241,14 @@ server.registerTool("finder_course", {
 }));
 
 server.registerTool("finder_instructor", {
-  description: "One instructor's RateMyProfessors rating and their historical grades (Spring 2018 to Spring 2026): overall, and per course. Pass a course code to also get their term-by-term grade history in that course.",
+  description: "One instructor's RateMyProfessors rating and their historical grades (Spring 2018 to Spring 2026) in one subject, and per course. Pass a course code to also get their term-by-term grade history in that course.",
   inputSchema: {
     name: z.string().describe("Instructor's name as Ohio State lists it, e.g. 'Paolo Bucci'"),
-    subject: z.string().optional().describe("Subject to load grade records for, e.g. 'CSE'. Needed for per-course grades unless course is given."),
+    subject: z.string().optional().describe("Subject to load grade records for, e.g. 'CSE'. Needed for any grades unless course is given."),
     course: z.string().optional().describe("Course code for term-by-term history, e.g. 'CSE 2221'"),
   },
 }, ({ name, subject, course }) => guarded(async () => {
-  await Promise.all([loadRatings().catch(() => null), loadGrades().catch(() => null)]);
+  const [, records] = await Promise.all([loadRatings().catch(() => null), loadGrades().catch(() => null)]);
   const code = course ? normalizeCode(course) : null;
   const subj = (code ? code.split(" ")[0] : subject)?.toUpperCase();
   if (subj) await loadGradeCourse({ subject: subj }).catch(() => null);
@@ -253,7 +256,8 @@ server.registerTool("finder_instructor", {
   const out = {
     name,
     rating: ratingSummary(name),
-    gradesOverall: curveSummary(gradesOverall(person)),
+    // Grade records load one subject at a time, so a total is only whole for one.
+    ...(subj ? { subject: subj, gradesInSubject: curveSummary(gradesOverall(person, records ?? undefined, subj)) } : {}),
     gradeRecords: gradesRange(),
   };
   if (code) {
@@ -263,7 +267,10 @@ server.registerTool("finder_instructor", {
     out.gradesInCourse = curveSummary(gradesFor(person, c));
     out.historyByTerm = gradeHistory(person, c).map((h) => ({ term: h.label, ...curveSummary(h.curve) }));
   }
-  if (!out.rating && !out.gradesOverall) out.note = "No rating or grade record matched this name. That means unknown, not bad.";
+  const known = (records?.byFullName?.get(gradeNameKey(name)) ?? []).length > 0;
+  if (!subj && known) out.note = "This person has grade records. Pass a subject or a course to see them.";
+  else if (subj && known && !out.gradesInSubject) out.note = `This person has grade records, but none in ${subj}.`;
+  else if (!out.rating && !known) out.note = "No rating or grade record matched this name. That means unknown, not bad.";
   return out;
 }));
 

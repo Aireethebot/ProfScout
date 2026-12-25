@@ -133,6 +133,9 @@ test("gradesOverall adds an instructor's courses together", () => {
   assert.equal(curve.n, 860 + 145);
   assert.equal(curve.sections, 28);
   assert.equal(curve.suppressed, 2);
+  const apart = [["CSE", "2221"], ["CSE", "2231"]].map((code) => grades.gradesFor(who("Paolo Bucci", "bucci.2@osu.edu"), course(...code))?.withdrew ?? 0);
+  assert.ok(apart[0] + apart[1] > 0);
+  assert.equal(curve.withdrew, apart[0] + apart[1]);
 });
 
 test("gradeSpread draws only when somebody was graded", () => {

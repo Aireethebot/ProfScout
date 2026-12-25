@@ -370,3 +370,14 @@ test("a choice says when other labs of its course could not be matched up", () =
   assert.equal(packages.length, 1);
   assert.deepEqual(packages[0].leftOut, ["Laboratory"]);
 });
+
+test("classes that never share a week leave no gap between them", () => {
+  const half = (number, start, end, from, to) => ({ ranges: [{ day: "monday", start, end, from, to, classNumber: number }], minSeats: 5, rating: null });
+  const first = half("1", 480, 540, "2027-01-11", "2027-02-26");
+  const second = half("2", 900, 960, "2027-03-01", "2027-04-26");
+  const whole = half("3", 600, 660, null, null);
+  const gaps = (...packages) => scoreCombination(packages).metrics.gaps;
+  assert.equal(gaps(first, second), 0);
+  assert.equal(gaps(first, second, whole), 240, "the worst week: 11 to 3 in the second half");
+  assert.equal(gaps(first, whole), 60);
+});

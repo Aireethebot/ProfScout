@@ -7,7 +7,7 @@ import { loadRatings } from './ratings.js';
 import { loadHeadshots, faceFor, initials } from './headshots.js';
 import { searchAllPages } from './api.js';
 import { instructorsOf } from './format.js';
-import { indexChoices, isWholeQuery, namesIt, searchChoices, searchScore } from './search-index.js';
+import { indexChoices, isWholeQuery, namesIt, searchChoices, searchScore, spaceCourseCode } from './search-index.js';
 import { icon } from './icons.js';
 import { loadInstructorAssignments, recoveredPeople } from './instructors.js';
 
@@ -135,7 +135,7 @@ export function initCommandSearch() {
 
   function render(preserveSelection = false) {
     const selected = preserveSelection && navigated ? current[active] : null;
-    const q = input.value.trim();
+    const q = spaceCourseCode(input.value).trim();
     current = q ? searchChoices(q, indexed()) : [
       { kind: 'course', label: 'CSE 2221', detail: 'Software I: Software Components' },
       { kind: 'course', label: 'MATH 1151', detail: 'Calculus I' },

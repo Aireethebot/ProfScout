@@ -131,15 +131,19 @@ export function formatLostPages({ pagesFailed = 0, pagesFetched = 0 } = {}) {
  *
  * The enrolled series counts enrolments and a student is counting seats, so its
  * sign is flipped on the way out. A waitlist series already reads the way they
- * would say it.
+ * would say it. With `seats`, a section that was over its limit says how many
+ * students left instead, as most of them did not open a seat.
  */
-export function trendLabel(trend) {
+export function trendLabel(trend, seats = null) {
   const span = `${trend.days} day${trend.days === 1 ? "" : "s"}`;
   if (trend.field === "waitlist") {
     return `${trend.change > 0 ? "+" : ""}${trend.change} waiting in ${span}`;
   }
-  const seats = -trend.change;
-  return `${seats > 0 ? "+" : ""}${seats} seat${Math.abs(seats) === 1 ? "" : "s"} in ${span}`;
+  if (seats && Math.max(seats.enrolled, seats.enrolled - trend.change) > seats.limit) {
+    return `${Math.abs(trend.change)} ${trend.change < 0 ? "fewer" : "more"} enrolled in ${span}`;
+  }
+  const opened = -trend.change;
+  return `${opened > 0 ? "+" : ""}${opened} seat${Math.abs(opened) === 1 ? "" : "s"} in ${span}`;
 }
 
 /** Instructors for a section, deduped, since they hang off each meeting. */

@@ -166,8 +166,8 @@ function byCourse(classes) {
   const courses = new Map();
   for (const { course, section } of classes) {
     const code = codeOf(course);
-    if (!courses.has(code)) courses.set(code, new Set());
-    courses.get(code).add(String(section.classNumber));
+    if (!courses.has(code)) courses.set(code, new Map());
+    courses.get(code).set(String(section.classNumber), section.component);
   }
   return courses;
 }
@@ -177,24 +177,26 @@ export function sharedClasses(mine, friends) {
   const theirs = friends.map((friend) => ({ friend, courses: byCourse(friend.classes) }));
   const shared = [];
   for (const [code, numbers] of byCourse(mine)) {
-    const match = { code, same: [], lecture: [], other: [] };
+    const match = { code, same: [], lecture: [], part: [], other: [] };
     for (const { friend, courses } of theirs) {
       const own = courses.get(code);
       if (!own) continue;
-      const common = [...own].filter((number) => numbers.has(number)).length;
-      const kind = common && common === own.size && common === numbers.size ? "same" : common ? "lecture" : "other";
+      const common = [...own.keys()].filter((number) => numbers.has(number));
+      const kind = !common.length ? "other" : common.length === own.size && common.length === numbers.size ? "same"
+        : common.some((number) => own.get(number) === "Lecture") ? "lecture" : "part";
       match[kind].push(friend);
     }
-    if (match.same.length || match.lecture.length || match.other.length) shared.push(match);
+    if (match.same.length || match.lecture.length || match.part.length || match.other.length) shared.push(match);
   }
   return shared;
 }
 
-function sharedText({ same, lecture, other }) {
+function sharedText({ same, lecture, part, other }) {
   const say = (list, one, many) => (list.length ? `${names(list.map((friend) => friend.name))} ${list.length > 1 ? many : one}` : "");
   return [
     say(same, "is in your section", "are in your section"),
     say(lecture, "is in your lecture", "are in your lecture"),
+    say(part, "is in one of your sections", "are in one of your sections"),
     say(other, "has a different section", "have different sections"),
   ].filter(Boolean).join(". ");
 }
@@ -315,7 +317,7 @@ export function createFriends({ termName, resolve }) {
       const text = el("div");
       text.append(el("strong", null, match.code), el("span", "fr-how", sharedText(match)));
       const dots = el("span", "fr-dots");
-      dots.append(dot(mine), ...[...match.same, ...match.lecture, ...match.other].map(dot));
+      dots.append(dot(mine), ...[...match.same, ...match.lecture, ...match.part, ...match.other].map(dot));
       row.append(text, dots);
       rows.append(row);
     }

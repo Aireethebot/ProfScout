@@ -110,3 +110,9 @@ test("calc 2 finds Calculus II before a course number that starts with 2", () =>
   assert.equal(searchChoices('calculus 3', courses)[0].label, 'MATH 2153');
   assert.equal(searchChoices('math 2', courses)[0].label, 'MATH 2153', 'a number after a subject is still a course number');
 });
+
+test("stats means the subject, not a word one letter away", () => {
+  for (const [typed, read] of [["stats", "STAT"], ["Stats 3201", "STAT 3201"], ["stats3201", "STAT 3201"], ["intro stats", "intro stats"], ["statsig", "statsig"]]) {
+    assert.equal(spaceCourseCode(typed), read);
+  }
+});

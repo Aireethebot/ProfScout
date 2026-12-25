@@ -49,3 +49,9 @@ test("a team of instructors never wears its first member's numbers", async () =>
   assert.equal(rows[1].rating, null);
   assert.equal(rows[1].gpa, null);
 });
+
+test("someone with unknown seats is not called full", () => {
+  const unsure = { ...rows[0], full: false };
+  assert.equal(isClosed(unsure, [unsure, rows[1]]), false);
+  assert.equal(winners([unsure, rows[1]]).gpa, 3.08);
+});

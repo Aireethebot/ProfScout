@@ -323,23 +323,26 @@ export function gradeCurveForTerm(person, course, term, idx = index) {
 
 /**
  * Everything one instructor taught, newest-heaviest first, for the case where
- * they have a record but not in this course.
+ * they have a record but not in this course. Only subjects already loaded are
+ * in it, so naming one is the way to a total that is whole.
  */
-export function gradesOverall(person, idx = index) {
+export function gradesOverall(person, idx = index, subject = "") {
   const row = instructorRow(person, idx);
-  const courses = Object.entries(row?.courses ?? {});
+  const courses = Object.entries(row?.courses ?? {}).filter(([code]) => !subject || code.startsWith(`${subject} `));
   if (!courses.length) return null;
 
   const total = new Array(SCALE.length).fill(0);
   let sections = 0;
   let suppressed = 0;
+  const other = {};
   for (const [, entry] of courses) {
     if (!Array.isArray(entry?.counts) || entry.counts.length !== SCALE.length) continue;
     for (let i = 0; i < total.length; i++) total[i] += entry.counts[i];
     sections += entry.sections ?? 0;
     suppressed += entry.suppressed ?? 0;
+    for (const [mark, count] of Object.entries(entry.other ?? {})) other[mark] = (other[mark] ?? 0) + count;
   }
-  return curveFrom({ counts: total, sections, suppressed, terms: row.terms ?? 0 }, null);
+  return curveFrom({ counts: total, other, sections, suppressed, terms: row.terms ?? 0 }, null);
 }
 
 /**

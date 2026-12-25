@@ -130,7 +130,7 @@ export function isIndividualStudy({ course, sections }) {
   if (scheduled) return false;
   const components = new Set(sections.map((s) => s.component).filter(Boolean));
   if ([...components].every((c) => NON_TEACHING_COMPONENTS.has(c))) return true;
-  return /individual studies|research|thesis|dissertation/i.test(course.title ?? "");
+  return /individual studies|research|\bthesis|dissertation/i.test(course.title ?? "");
 }
 
 /**
@@ -144,7 +144,7 @@ export function filterCourses(entries, rawQuery) {
   const ranked = rankCourses(entries, rawQuery);
   if (!ranked.length) return { primary: [], related: [], reason: "none" };
 
-  const wantsStudy = /individual|research|thesis|dissertation/i.test(parsed.raw);
+  const wantsStudy = /individual|research|\bthesis|dissertation/i.test(parsed.raw);
   // A class number typed on its own, as copied from a section.
   const classNumber = parsed.tokens.length === 1 && /^\d{4,5}$/.test(parsed.tokens[0]) ? parsed.tokens[0] : null;
   const holdsClass = ({ sections }) => Boolean(classNumber)
@@ -152,6 +152,18 @@ export function filterCourses(entries, rawQuery) {
   const demoted = (e) => !wantsStudy && isIndividualStudy(e) && !holdsClass(e);
   const setAside = ranked.filter(demoted);
   const pool = ranked.filter((e) => !demoted(e));
+
+  // A subject plus catalog number is unambiguous, research or not. An unsuffixed
+  // number names its decimal family, while a query that includes .01 or .02 stays exact.
+  if (parsed.subject && parsed.number) {
+    const exact = ranked.filter(
+      (e) =>
+        (e.course.subject ?? "").toUpperCase() === parsed.subject &&
+        catalogMatch(parsed.number, e.course.catalogNumber) > 0
+    );
+    if (exact.length) return { primary: exact, related: [...pool, ...setAside].filter((e) => !exact.includes(e)), reason: "exact" };
+  }
+
   // Nothing is ever discarded outright. Demoted results move to `related` so a
   // student who really did want CSE 4193 can still reach it.
   if (!pool.length) return { primary: ranked.slice(0, 25), related: ranked.slice(25), reason: "ranked" };
@@ -159,20 +171,6 @@ export function filterCourses(entries, rawQuery) {
   // Nothing typed means nothing to rank, so cutting at 25 would bury most of a
   // requirement browse under "related" and then report 25 as the whole answer.
   if (!parsed.tokens.length) return { primary: pool, related: setAside, reason: "all" };
-
-  // A subject plus catalog number is unambiguous. An unsuffixed number names
-  // its decimal family, while a query that includes .01 or .02 stays exact.
-  if (parsed.subject && parsed.number) {
-    const exact = pool.filter(
-      (e) =>
-        (e.course.subject ?? "").toUpperCase() === parsed.subject &&
-        catalogMatch(parsed.number, e.course.catalogNumber) > 0
-    );
-    if (exact.length) {
-      const rest = [...pool.filter((e) => !exact.includes(e)), ...setAside];
-      return { primary: exact, related: rest, reason: "exact" };
-    }
-  }
 
   // Otherwise keep what scores near the top and drop the long tail.
   const relevant = pool.filter((entry) => {
