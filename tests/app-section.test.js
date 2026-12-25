@@ -86,3 +86,15 @@ test("regression #68: a flagged section is chipped on the row and explained in t
     "No waitlist. Once it fills there is nothing to join.",
   ]);
 });
+
+test("a linked section the course search does not have is said, only after a search for that course", async (t) => {
+  t.after(serve());
+  const linked = async (query) => {
+    const page = await mountApp({ query, term: TERM });
+    await until(() => row(page, "1010"), "the lab");
+    row(page, "1010").click();
+    return page.el("#detail-body").textContent;
+  };
+  assert.match(await linked("cse2221"), /1002 · not in Ohio State's search/);
+  assert.doesNotMatch(await linked("Gomori"), /not in Ohio State's search/, "a professor's sections are not all of them");
+});

@@ -166,6 +166,14 @@ body { transition: background-color .2s ease, color .2s ease; }
   .compare { padding: 12px 14px 14px; }
 }
 
+/* Just wider than a phone, the search box is back but the bar left it a few
+   letters. The logo and the gaps give up the room. */
+@media (min-width: 600.02px) and (max-width: 46rem) {
+  .topbar { gap: 8px; padding: 0 16px; }
+  .wordmark { font-size: 20px; gap: 7px; }
+  .wordmark::before { width: 28px; height: 28px; border-radius: 7px; }
+}
+
 /* The smallest phones: the logo keeps its picture and gives up a little of its
    name's size, so Filters stays on the screen. */
 @media (max-width: 380px) {
@@ -257,7 +265,7 @@ button.fr-name, .fr-remove, .fr-add { cursor: pointer; }
 .fr-none { color: var(--mute); font-size: 13px; }
 .fr-note { margin: 12px 0 0; color: var(--mute); font-size: 13px; }
 .fr-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; margin: 8px 0; font-size: 13px; }
-.fr-week .cal-col { min-width: 12rem; }
+.fr-week .cal-col { min-width: calc(6rem * var(--fr-split, 2)); }
 .fr-gap { position: absolute; left: 2px; right: 2px; display: flex; align-items: center; justify-content: center; border: 1px dashed var(--open); border-radius: 7px; background: color-mix(in srgb, var(--open) 8%, var(--paper)); color: var(--open); font: 600 11px var(--body); }
 .fr-block, .fr-block.cal-item { position: absolute; left: 2px; right: 2px; display: block; width: auto; margin: 0; overflow: hidden; padding: 4px 6px; border: 0; border-left: 3px solid var(--who); border-radius: 7px; background: color-mix(in srgb, var(--who) 13%, var(--paper)); color: var(--ink); font: 11.5px/1.3 var(--body); text-align: left; }
 .fr-block.is-shared { border-left-color: var(--ink); background: var(--sunk); }

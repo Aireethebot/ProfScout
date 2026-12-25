@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { lostSubjects, reconcileSubject, rolledOver, subjectsByTerm, writeRefusals } from "../scripts/fetch-courses.mjs";
+import { lostSubjects, reconcileSubject, rolledOver, subjectsByTerm, sweepTerms, writeRefusals } from "../scripts/fetch-courses.mjs";
 import { refusalMessage } from "../scripts/guards.mjs";
 
 const COURSES = Array.from({ length: 29 }, (_, i) => ({
@@ -135,4 +135,21 @@ test("a new term may take the place of older ones, and a short list may not", ()
   assert.equal(rolledOver(["1264", "1268", "1272"], ["1268", "1272"]), false, "nothing new came");
   assert.equal(rolledOver(["1264", "1268", "1272"], ["1264", "1274"]), false, "one in the middle is missing");
   assert.equal(rolledOver(["1264", "1268", "1272"], ["1274"]), false, "the current one is gone too");
+});
+
+test("an old term that comes back empty does not hold up a new one", async () => {
+  const facet = [{ slug: "catalog-number", items: [{ term: "2000-2999" }] }];
+  const answer = (empty) => {
+    globalThis.fetch = async (url) => ({ ok: true, status: 200,
+      json: async () => (empty.includes(new URL(String(url)).searchParams.get("term")) ? EMPTY : { data: { ...FULL.data, filters: facet } }) });
+  };
+  const terms = [{ strm: "1268" }, { strm: "1272" }];
+  const kept = (strm) => strm === "1268";
+  answer(["1268"]);
+  assert.deepEqual([...(await sweepTerms(terms, kept)).codes], ["CSE"]);
+  await assert.rejects(sweepTerms(terms, () => false), /term 1268: no catalog-number facet/, "nothing can stand in for it");
+  answer(["1272"]);
+  await assert.rejects(sweepTerms(terms, kept), /term 1272: no catalog-number facet/, "the new one is still needed");
+  globalThis.fetch = async () => ({ ok: false, status: 404, statusText: "Not Found" });
+  await assert.rejects(sweepTerms(terms, kept), /404/, "an error is not an empty term");
 });

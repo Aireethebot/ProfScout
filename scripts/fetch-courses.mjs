@@ -189,7 +189,9 @@ async function discoverSubjects(term) {
   const first = await searchPage(term, { p: '1' });
   const buckets =
     (first.filters ?? []).find((f) => f.slug === 'catalog-number')?.items?.map((i) => i.term) ?? [];
-  if (!buckets.length) throw new Error(`term ${term}: no catalog-number facet to sweep`);
+  if (!buckets.length) {
+    throw Object.assign(new Error(`term ${term}: no catalog-number facet to sweep`), { empty: true });
+  }
 
   const jobs = [];
   for (const bucket of buckets) {
@@ -207,6 +209,24 @@ async function discoverSubjects(term) {
     }
   });
   return found;
+}
+
+// Every subject code the sweeps find. A term that comes back empty stops the
+// run, unless `kept` says its committed copy can stand in for it.
+async function sweepTerms(terms, kept) {
+  const codes = new Set();
+  let hits = 0;
+  for (const { strm } of terms) {
+    try {
+      const found = await discoverSubjects(strm);
+      hits += found.size;
+      for (const code of found) codes.add(code);
+    } catch (err) {
+      if (!err.empty || !kept(strm)) throw err;
+      console.warn(err.message);
+    }
+  }
+  return { codes, hits };
 }
 
 // The index the last run wrote. Missing or unreadable means a first run, which
@@ -475,12 +495,9 @@ async function main() {
   const previousCodes = new Set([...previous.values()].flatMap(({ codes }) => [...codes]));
   for (const code of previousCodes) candidates.add(code);
 
-  let swept = 0;
-  for (const term of terms) {
-    const found = await discoverSubjects(term.strm);
-    swept += found.size;
-    for (const code of found) candidates.add(code);
-  }
+  // The checks below keep the committed copy of an old term in the same case.
+  const { codes: found, hits: swept } = await sweepTerms(terms, (strm) => arrived && held.includes(strm));
+  for (const code of found) candidates.add(code);
 
   const codes = [...candidates].sort();
   console.log(
@@ -542,6 +559,7 @@ export {
   rolledOver,
   searchableTerms,
   subjectsByTerm,
+  sweepTerms,
   writeRefusals,
 };
 

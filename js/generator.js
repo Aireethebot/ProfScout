@@ -363,8 +363,18 @@ export function generateSchedules(coursePackages, {
     // again, froze the page for seconds.
     if (results.length === maxResults * 8 && scored.score < results.at(-1).score) return;
     const key = packages.map((pkg) => packageKey(pkg.sections)).sort().join("|");
-    results.push({ packages: [...packages], ...scored, key });
-    results.sort((a, b) => b.score - a.score || a.key.localeCompare(b.key));
+    // Put in its place, after any equal one. Sorting the whole list again for
+    // each of thousands of tied schedules froze the page too.
+    let low = 0;
+    let high = results.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      const other = results[middle];
+      if ((other.score - scored.score || key.localeCompare(other.key)) >= 0) low = middle + 1;
+      else high = middle;
+    }
+    if (low >= maxResults * 8) return;
+    results.splice(low, 0, { packages: [...packages], ...scored, key });
     if (results.length > maxResults * 8) results.length = maxResults * 8;
   }
 

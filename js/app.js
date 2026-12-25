@@ -430,6 +430,20 @@ function knownEntries(term) {
   return [...searched, ...currentEntries];
 }
 
+/**
+ * Every section Ohio State has for a course, or null when that is not known.
+ * Only a search for exactly that course, with every page in, has them all: a
+ * professor or a class number brings some, and a filter hides some.
+ */
+function listedFor(course, term) {
+  const asked = (state.search?.q ?? "").replace(/\s+/g, "").toUpperCase();
+  if (lastResult?.term !== term || lastResult.pagesFailed || state.search.person || state.search.gen
+    || asked !== `${course.subject}${course.catalogNumber}`.toUpperCase()) return null;
+  return new Set(lastResult.primary
+    .filter((entry) => entry.course.subject === course.subject && entry.course.catalogNumber === course.catalogNumber)
+    .flatMap((entry) => entry.sections.map((section) => String(section.classNumber))));
+}
+
 function scheduleItem(found, term, entries = knownEntries(term), old = null) {
   // The lecture and lab links are in the seat file. When it is missing, or names
   // none for this section, nothing is known, so the ones already saved stay.
@@ -1578,7 +1592,7 @@ function applySelection(row, { quiet = false } = {}) {
   // schedule is drawn for the selector's term at once, so its rows are that term's.
   const term = standsAlone() ? els.term.value : lastResult?.term ?? els.term.value;
   const draw = () => renderDetail({
-    ...found, term, entries: currentEntries, formatDate, shareUrl: link,
+    ...found, term, entries: currentEntries, listed: listedFor(found.course, term), formatDate, shareUrl: link,
     scheduled: Boolean(savedWith(schedule, term, found.section.classNumber)),
     onSchedule: () => toggleSchedule(found, term),
     notice: notStored ? NOT_STORED : "",

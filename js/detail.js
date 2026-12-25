@@ -218,21 +218,31 @@ function byOpenness(seats) {
  * to show whether any of them is open, not to reprint the schedule. Which is
  * also why the open ones go first: CHEM 1110 lists ten recitations in class
  * number order and the only one with a seat left is the tenth.
+ *
+ * `listed` is every section Ohio State's search has for the course, or null
+ * when that is not known. Barrett names some it does not have, and their empty
+ * seats, listed first, made a lecture whose real recitations were full look
+ * open. Whether anyone can take those is unknown, so they are kept, last.
  */
-function partners(title, numbers, term, entries) {
+function partners(title, numbers, term, entries, listed) {
   const wrap = block(title);
-  const all = numbers.map((number) => ({ number, seats: seatsFor(number, term) }));
-  all.sort((a, b) => byOpenness(a.seats) - byOpenness(b.seats));
+  const all = numbers.map((number) => ({
+    number, seats: seatsFor(number, term), absent: Boolean(listed) && !listed.has(String(number)),
+  }));
+  all.sort((a, b) => a.absent - b.absent || byOpenness(a.seats) - byOpenness(b.seats));
 
-  for (const { number, seats } of all.slice(0, 8)) {
-    const component = componentOf(number, entries);
+  for (const { number, seats, absent } of all.slice(0, 8)) {
+    const component = absent ? "not in Ohio State's search" : componentOf(number, entries);
     wrap.append(row(
       component ? `${number} · ${component}` : String(number),
       seats ? `${seats.enrolled}/${seats.limit}` : "—",
-      seats?.full ? "is-full" : seats ? "is-open" : "is-none"
+      seats?.full ? "is-full" : seats && !absent ? "is-open" : "is-none"
     ));
   }
-  if (all.length > 8) wrap.append(el("p", "d-note", `and ${all.length - 8} more`));
+  const rest = all.slice(8);
+  if (rest.length) {
+    wrap.append(el("p", "d-note", `and ${rest.length} more${rest.every((one) => one.absent) ? " not in Ohio State's search" : ""}`));
+  }
   return wrap;
 }
 
@@ -491,7 +501,7 @@ export function addReviews(pane, fresh) {
   else pane.children[[...pane.children].indexOf(first) - 1].after(reviews);
 }
 
-export function renderDetail({ section, course, term, entries, formatDate, shareUrl, scheduled = false, onSchedule, notice = "", switched = "" }) {
+export function renderDetail({ section, course, term, entries, listed = null, formatDate, shareUrl, scheduled = false, onSchedule, notice = "", switched = "" }) {
   const wrap = document.createDocumentFragment();
   const people = instructorsOf(section);
 
@@ -597,10 +607,10 @@ export function renderDetail({ section, course, term, entries, formatDate, share
 
   const linked = linkedTo(section.classNumber, term);
   if (linked?.enrolls.length) {
-    wrap.append(partners("Also enrolls you in", linked.enrolls, term, entries));
+    wrap.append(partners("Also enrolls you in", linked.enrolls, term, entries, listed));
   }
   if (linked?.enrolledBy.length) {
-    wrap.append(partners("Register through one of these", linked.enrolledBy, term, entries));
+    wrap.append(partners("Register through one of these", linked.enrolledBy, term, entries, listed));
   }
 
   const meets = block("Meets");

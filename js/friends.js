@@ -425,7 +425,10 @@ export function createFriends({ termName, resolve }) {
         at(box, gap.start, gap.end);
         space.append(box);
       }
-      for (const { slot, column: place, columns: across, span } of layOutDay(all.filter((block) => block.day === key))) {
+      const laid = layOutDay(all.filter((block) => block.day === key));
+      // A day with three classes side by side needs more room than one with two.
+      column.style.setProperty("--fr-split", Math.max(2, ...laid.map((block) => block.columns)));
+      for (const { slot, column: place, columns: across, span } of laid) {
         // The student's own classes open like they do on the usual calendar.
         const mine = opens.has(slot.number);
         const box = el(mine ? "button" : "div", `fr-block${mine ? " cal-item" : ""}${slot.who.length > 1 ? " is-shared" : ""}`);

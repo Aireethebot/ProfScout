@@ -353,3 +353,16 @@ test("a class whose lab nothing links is noted, for you and for a friend", async
   await add("Ben", link("7001,7002"));
   assert.doesNotMatch(page.all(".fr-note").map((note) => note.textContent).join(" "), /Ben may/);
 });
+
+test("a day with three friends in different classes at once gets room for three", async (t) => {
+  t.after(() => { COURSES.length = 1; });
+  COURSES.push(...["MATH", "STAT", "ECON"].map((subject, i) => entry(subject, "1000", "Overlaps", [
+    taught(2001 + i, ["monday"], "2:00 PM", "2:55 PM", ["Paolo Bucci"])])));
+  const { page, add } = await schedulePage(t);
+  await add("Maya", link("2001"));
+  await add("Jordan", link("2002"));
+  const room = () => page.all(".fr-week .cal-col").map((column) => column.style["--fr-split"]);
+  assert.deepEqual(room(), ["2", "2", "2", "2", "2"]);
+  await add("Sam", link("2003"));
+  assert.deepEqual(room(), ["3", "2", "2", "2", "2"], "only the crowded day");
+});

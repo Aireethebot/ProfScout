@@ -384,3 +384,21 @@ test("classes that never share a week leave no gap between them", () => {
   const middle = half("5", 660, 720, "2027-01-11", "2027-02-26");
   assert.equal(gaps(whole, late, middle), 120, "the second half, once the middle one has ended");
 });
+
+test("tied schedules are ranked in key order without sorting the list again each time", (t) => {
+  // Every choice scores the same, which is what froze the page.
+  const course = (number, base) => {
+    const packages = Array.from({ length: 30 }, (_, i) => ({ ...candidate("CSE", number, base + i, ["monday"], "9:00", "10:00"), ranges: [] }));
+    return { key: `CSE ${number}`, label: `CSE ${number}`, course: packages[0].course, packages };
+  };
+  const compare = String.prototype.localeCompare;
+  let compared = 0;
+  t.after(() => { String.prototype.localeCompare = compare; });
+  String.prototype.localeCompare = function counted(...args) { compared += 1; return compare.apply(this, args); };
+  const { results, visited } = generateSchedules([course("1000", 1000), course("2000", 2000), course("3000", 3000)], { maxResults: 5 });
+  String.prototype.localeCompare = compare;
+  assert.equal(visited, 30 + 900 + 27000);
+  assert.deepEqual(results.map((result) => result.key),
+    ["1000|2000|3000", "1000|2001|3001", "1000|2000|3001", "1000|2000|3002", "1000|2000|3003"]);
+  assert.ok(compared < 27000 * 8, `${compared} comparisons for 27000 schedules`);
+});

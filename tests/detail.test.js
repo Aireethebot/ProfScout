@@ -287,3 +287,14 @@ test("#60: a section that opened and filled again overnight is not badged as ope
   assert.equal(row.querySelector(".opened"), null,
     "99 of the 248 sections that opened on 2026-08-19 were full again the next night");
 });
+
+test("ways in that Ohio State's search does not have come last and are not shown as open", () => {
+  const listed = new Set(["1001", "1011", "1012"]);
+  const host = document.createElement("div");
+  host.append(renderDetail({ section: section(1001), course: CSE2221, term: "1268", entries: [], listed }));
+  assert.deepEqual(rows(blockNamed(host, "Register through one of these")), [
+    ["1012", rows(blockNamed(pane(section(1001)), "Register through one of these"))[0][1], "is-open"],
+    ["1011", "22/22", "is-full"],
+    ["1013 · not in Ohio State's search", "3/20", "is-none"],
+  ]);
+});
