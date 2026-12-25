@@ -307,8 +307,9 @@ export function renderGenerator({
   form.addEventListener("change", () => {
     const outdated = onPreferences(chosen());
     if (!outdated) {
-      // A note about a limit is out of date once a limit changes.
-      wrap.querySelector(".gen-note")?.remove();
+      // A note about a limit is out of date once a limit changes. The one that says to press Generate is not.
+      const old = wrap.querySelector(".gen-note");
+      if (old && !old.dataset.outdated) old.remove();
       return;
     }
     wrap.querySelector(".gen-results")?.remove();
@@ -318,6 +319,7 @@ export function renderGenerator({
     if (!status) form.after(status = el("p", "gen-note"));
     status.className = "gen-note";
     status.setAttribute("role", "status");
+    status.dataset.outdated = "true";
     status.textContent = outdated;
   });
   form.addEventListener("submit", (event) => {

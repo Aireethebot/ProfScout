@@ -7,7 +7,7 @@ import { mountThemeToggle } from "./theme.js";
 import { fetchTerms, defaultTerm, searchAllPages, GEN_CATEGORIES, ApiError } from "./api.js";
 import { exactCourse, filterCourses, filterInstructorCourses } from "./rank.js";
 import { initCommandSearch } from "./command-search.js";
-import { joinSurname } from "./search-index.js";
+import { joinSurname, readStats } from "./search-index.js";
 import { refreshGrades, renderResults } from "./render.js";
 import { loadRatings, loadRatingCourses, loadFavorites, favoritesFor, favoritesSettled, topRated, ratedCount, ratingFor, ratingsFailed, ratingsLanded, hasProfileNamed, samePerson, surnameKey } from "./ratings.js";
 import { gradeLoadState, loadGrades, loadGradeCourse, gradesFailed } from "./grades.js";
@@ -496,6 +496,7 @@ function storeSchedule() {
   changeLost = false;
   notStored = !keepSchedule();
   if (notStored && !scheduleNote.includes(NOT_STORED)) scheduleNote = `${scheduleNote} ${NOT_STORED}`.trim();
+  settleAside(els.term.value);
   els.scheduleCount.textContent = String(scheduleIds(schedule, els.term.value).length);
   // The term too: a refused link's is still in the address.
   writeUrl({ ...urlState(), term: els.term.value, plan: planParam(els.term.value), classNumber: "" });
@@ -512,7 +513,8 @@ function followOtherTab(event) {
   if (!savedAgain && !asideAgain) return;
   const term = els.term.value;
   const before = planIds(term);
-  if (asideAgain) setAside = loadSetAside();
+  // One that could not be stored is only here, so the other tab's do not replace it.
+  if (asideAgain) setAside = asideUnsaved ? { ...loadSetAside(), ...setAside } : loadSetAside();
   if (savedAgain) {
     changeLost ||= notStored;
     schedule = loadSchedule();
@@ -559,12 +561,19 @@ function loadSetAside() {
   } catch { return {}; }
 }
 
+/** Has a schedule ever been stored, even one emptied since? Without one, an address may be the only copy. */
+function scheduleStored() {
+  try { return Boolean(globalThis.localStorage?.getItem(SCHEDULE_STORAGE_KEY)); } catch { return false; }
+}
+
 // The browser refused the copy of what was set aside, so the stored schedule is the only one left.
 let asideUnsaved = false;
 
 function storeSetAside() {
   try {
-    globalThis.localStorage?.setItem(SET_ASIDE_KEY, JSON.stringify(setAside));
+    // Removed rather than stored empty, which a full browser can refuse.
+    if (Object.keys(setAside).length || !globalThis.localStorage?.removeItem) globalThis.localStorage?.setItem(SET_ASIDE_KEY, JSON.stringify(setAside));
+    else globalThis.localStorage.removeItem(SET_ASIDE_KEY);
     asideUnsaved = false;
   } catch { asideUnsaved = true; }
 }
@@ -579,29 +588,80 @@ function keepSchedule() {
   return !asideUnsaved;
 }
 
-/** `now` is what took their place, so later additions can be told from it. */
-function keepAside(term, kind, items) {
+// What took a schedule's place, as class numbers.
+const idsIn = (now) => String(now ?? "").split(",").filter(Boolean);
+const joinIds = (...lists) => [...new Set(lists.flatMap(idsIn))].join(",");
+
+/** By its own number too: a lecture a link brought is still the link's once a recitation is picked for it. */
+const broughtBy = (now, item) => idsIn(now).some((id) => id === shareIds([item], item.term)[0] || id === String(item.section.classNumber));
+
+// By the number that says the most: a lecture that is still here with another
+// recitation is not the one the student chose.
+const notBack = (term) => (item) => !savedWith(schedule, term, shareIds([item], term)[0]);
+
+/**
+ * Set aside what a link or a generated schedule just took the place of. `before`
+ * is what was on the schedule, and `now` keeps what came instead, so it can be
+ * told from classes the student saves later.
+ */
+function keepAside(term, kind, before) {
   const slot = setAside[term];
-  // What an earlier link brought is not the student's. A schedule they generated
-  // and chose is, so a link that replaces it has to keep it.
-  const chosen = slot?.kind === "plan" && kind === "link";
-  const brought = slot && !chosen ? slot.now.split(",") : [];
-  // What that one had replaced waits under it, so the two do not come back as one.
-  const under = chosen && !slot.under ? slot : slot?.under;
-  let kept = under === slot ? [] : slot?.items ?? [];
-  for (const item of items) {
-    if (!brought.includes(shareIds([item], item.term)[0])) kept = addScheduleItem(kept, item);
+  const now = planIds(term);
+  const made = kind === "plan" ? { made: now } : {};
+  // One generated schedule after another is the student trying them out.
+  const trying = kind === "plan" && before.every((item) => broughtBy(slot?.made, item));
+  if (slot?.kind === "plan" && !trying) {
+    // The student chose that schedule, so it is set aside whole, on top of the
+    // one it had replaced. The two never come back as one.
+    setAside[term] = before.length ? { kind, items: before, now, ...made, under: slot } : { ...slot, kind, now: joinIds(slot.now, now) };
+  } else {
+    // What an earlier link brought is not the student's. The rest is.
+    let kept = slot?.items ?? [];
+    for (const item of before) if (!slot || !broughtBy(slot.now, item)) kept = addScheduleItem(kept, item);
+    if (!kept.length) return;
+    setAside[term] = { ...slot, kind, items: kept, now, ...made };
   }
-  if (!kept.length) return;
-  setAside[term] = { kind, items: kept, now: planIds(term), ...(under ? { under } : {}) };
   storeSetAside();
 }
 
-/** Done with this one. What it was put on top of, if anything, is offered next. */
-function dropAside(term, { under } = {}) {
-  if (under) setAside[term] = under;
+/**
+ * Done with the top one, so the one under it is offered next. Unless this one was
+ * put back, what replaced it is still on the schedule and replaced that one too.
+ */
+const nextAside = ({ under, now }, putBack = false) => (under && !putBack ? { ...under, now: joinIds(under.now, now) } : under);
+
+function dropAside(term, putBack = false) {
+  setAside[term] = nextAside(setAside[term], putBack);
+  if (!setAside[term]) delete setAside[term];
+  storeSetAside();
+}
+
+/** The one to offer: the first with a class that is not on the schedule. */
+function offeredAside(term) {
+  let slot = setAside[term];
+  while (slot && !slot.items?.some(notBack(term))) slot = nextAside(slot);
+  return slot;
+}
+
+/**
+ * Once all of it is back on the schedule there is nothing to offer, and what is
+ * there is all the student's. Only when this tab has changed the schedule: a tab
+ * that hears of another's set aside before its schedule would think it is all back.
+ */
+function settleAside(term) {
+  // Not while it is the only stored copy.
+  if (notStored || !setAside[term]) return;
+  const slot = offeredAside(term);
+  if (slot === setAside[term]) return;
+  if (slot) setAside[term] = slot;
   else delete setAside[term];
   storeSetAside();
+}
+
+/** A class saved by hand is the student's, even one a link had brought before. */
+function claim(term, number) {
+  for (let slot = setAside[term]; slot; slot = slot.under) slot.now = idsIn(slot.now).filter((id) => id !== String(number)).join(",");
+  if (setAside[term]) storeSetAside();
 }
 
 const planIds = (term) => formatPlan(shareIds(schedule, term).sort());
@@ -641,6 +701,7 @@ function toggleSchedule(found, term) {
     schedule = mergeScheduleItem(schedule.filter((old) => !replaced.includes(old)), item);
     // A lecture saved alone is still there, so only a recitation or lab is named.
     const left = shareIds(replaced, term).filter((old) => !lectures.includes(old));
+    claim(term, number);
     if (left.length) switched = `Switched from section${left.length === 1 ? "" : "s"} ${left.join(", ")} to ${number}.`;
   }
   if (switched) switchNote = { number: String(number), text: switched };
@@ -828,13 +889,10 @@ function refreshStillCurrent(request, term) {
  * schedule already covers the same courses, so there they only come back instead of it.
  */
 function offerRestore(term) {
-  // By the number that says the most: a lecture that is still here with another
-  // recitation is not the one the student chose.
-  const missing = (item) => !savedWith(schedule, term, shareIds([item], term)[0]);
-  let slot = setAside[term];
-  while (slot && !slot.items?.some(missing)) slot = slot.under;
+  const slot = offeredAside(term);
   if (!slot) return;
   const { items, kind, now } = slot;
+  const missing = notBack(term);
   const back = items.filter(missing);
   const bar = document.createElement("p");
   bar.className = "plan-restore";
@@ -845,17 +903,12 @@ function offerRestore(term) {
     made.type = "button";
     made.className = "plan-action";
     made.textContent = text;
-    made.addEventListener("click", () => { act(); paintSchedule(term); els.results.focus(); });
+    made.addEventListener("click", () => { setAside[term] = slot; act(); paintSchedule(term); els.results.focus(); });
     bar.append(made, " ");
   };
   const putBack = (replace) => {
     // Only what took their place goes. A class saved by hand since stays.
-    if (replace) {
-      const brought = now.split(",");
-      // A lecture it brought is still its own after a recitation was picked for it.
-      schedule = schedule.filter((item) => String(item.term) !== String(term)
-        || !(brought.includes(shareIds([item], term)[0]) || brought.includes(String(item.section.classNumber))));
-    }
+    if (replace) schedule = schedule.filter((item) => String(item.term) !== String(term) || !broughtBy(now, item));
     for (const item of items) {
       if (!missing(item)) continue;
       // The same lecture with a newer pick: the old pick comes back beside it.
@@ -864,13 +917,15 @@ function offerRestore(term) {
       schedule = mergeScheduleItem(schedule, newer
         ? { ...choice, term: item.term, included: [{ course: lecture.course, section: lecture.section }, ...(choice.brings ?? [])] } : item);
     }
-    dropAside(term, slot);
+    dropAside(term, replace);
     storeSchedule();
+    // Those classes are stored nowhere else, so the copy stays until they are.
+    if (notStored && !asideUnsaved) { setAside[term] = slot; storeSetAside(); }
   };
   button("Put my old schedule back", () => putBack(true));
   if (kind === "link") button(`Add my ${n} to this one`, () => putBack(false));
   button("Dismiss", () => {
-    dropAside(term, slot);
+    dropAside(term);
     // It was kept out of storage to protect what was just let go.
     if (notStored) storeSchedule();
   });
@@ -956,7 +1011,8 @@ function planFocus() {
       .concat(".cal-day", ".plan-choice-button", ".plan-action").find((one) => at.matches(one));
   if (!kind) return null;
   // A class has one block a day, all alike, so which of them it was counts too.
-  const alike = () => [...els.results.querySelectorAll(kind)].filter((one) => one.textContent === text);
+  // Its words can change, as when its seats arrive, but then its number tells it.
+  const alike = () => [...els.results.querySelectorAll(kind)].filter((one) => classNumber || removeClass || one.textContent === text);
   const text = at.textContent;
   const place = alike().indexOf(at);
   return () => alike()[place]?.focus({ preventScroll: true });
@@ -1035,7 +1091,7 @@ function paintSchedule(term = els.term.value) {
 const COURSE_CODE = /^([A-Za-z]{2,8})\s*(\d{3,4}(?:\.\d+)?[A-Za-z]*)$/;
 
 function normalizeCourseCode(raw) {
-  const match = COURSE_CODE.exec(String(raw ?? "").trim());
+  const match = COURSE_CODE.exec(readStats(raw).trim());
   return match ? `${match[1].toUpperCase()} ${match[2].toUpperCase()}` : "";
 }
 
@@ -1215,10 +1271,12 @@ function generatorFailureNote(diagnostics) {
     let hint = "";
     if (reason === "time") {
       const clock = (m) => { const h = Math.floor(m / 60); const mm = String(m % 60).padStart(2, "0"); return `${((h + 11) % 12) + 1}:${mm}${h < 12 ? "a" : "p"}`; };
+      // Both, when both limits are in the way: following one alone would not help.
       if (Number.isFinite(blocked.earliest) && blocked.latestStart != null && blocked.latestStart < blocked.earliest) {
-        hint = ` Its latest choice starts at ${clock(blocked.latestStart)}, so set "No class before" to ${clock(blocked.latestStart)} or earlier.`;
-      } else if (Number.isFinite(blocked.latest) && blocked.earliestEnd != null && blocked.earliestEnd > blocked.latest) {
-        hint = ` Its earliest choice ends at ${clock(blocked.earliestEnd)}, so set "No class after" to ${clock(blocked.earliestEnd)} or later.`;
+        hint += ` Its latest choice starts at ${clock(blocked.latestStart)}, so set "No class before" to ${clock(blocked.latestStart)} or earlier.`;
+      }
+      if (Number.isFinite(blocked.latest) && blocked.earliestEnd != null && blocked.earliestEnd > blocked.latest) {
+        hint += ` Its earliest choice ends at ${clock(blocked.earliestEnd)}, so set "No class after" to ${clock(blocked.earliestEnd)} or later.`;
       }
     }
     return `${blocked.label} cannot be scheduled because ${messages[reason]}.${hint}`;
@@ -1354,7 +1412,7 @@ function useGeneratedSchedule(result, term = els.term.value) {
       .map((section) => ({ course: pkg.course, section }));
     schedule = addScheduleItem(schedule, { term, course: pkg.course, section: base, included });
   }
-  if (before.length && formatPlan(shareIds(before, term).sort()) !== planIds(term)) keepAside(term, "plan", before);
+  if ((before.length || setAside[term]) && formatPlan(shareIds(before, term).sort()) !== planIds(term)) keepAside(term, "plan", before);
   const unsure = result.packages.filter((pkg) => pkg.alsoOffers?.length).map((pkg) => `${pkg.course.subject} ${pkg.course.catalogNumber}`);
   scheduleNote = `Using generated schedule with ${result.packages.length} courses.${unsure.length ? ` Check if you need to add a lab or other section for ${unsure.join(", ")}.` : ""}`;
   storeSchedule();
@@ -2354,7 +2412,11 @@ async function init() {
       if (!refreshStillCurrent(request, term)) return;
       if (planIds(term) !== before) writeUrl({ ...urlState(), term, plan: planParam(term), classNumber: "" });
       scheduleNote = note;
+      // A class opened while this was loading stays open.
+      const open = els.results.querySelector(".is-selected")?.dataset.classNumber;
+      const wasDetail = els.app.dataset.view === "detail";
       paintSchedule(term);
+      if (open) keepSelection(open, wasDetail);
     });
   });
 
@@ -2546,7 +2608,8 @@ async function init() {
   els.term.disabled = false;
   if (pendingClass && wanted && !listed) {
     pendingClass = "";
-    classTermGone = true;
+    // Said beside the results the link asked for. A schedule link has none.
+    classTermGone = Boolean(initialQuery || params.get("gen"));
     writeUrl({ ...urlState(), term: els.term.value, classNumber: "" });
   }
   // Class numbers are reused, so in another term a link's would be other classes.
@@ -2568,7 +2631,7 @@ async function init() {
   const mine = parsePlan(formatPlan(shareIds(schedule, els.term.value)));
   const same = sharedPlan.length === mine.length && sharedPlan.every((id) => mine.includes(id));
   // An entry this page wrote is the student's, even if a class came or went since.
-  const isMine = same || (ownEntry && mine.length > 0);
+  const isMine = same || (ownEntry && scheduleStored());
   if (sharedPlan.length && isMine && !params.get("view") && !initialQuery && !params.get("gen")) selectView("schedule");
   if (isMine) sharedLoad = null;
   if (isMine && !same) writeUrl({ ...urlState(), term: els.term.value, plan: planParam(els.term.value) });
@@ -2598,7 +2661,8 @@ async function init() {
     // It still never deletes them silently: they are set aside, all of them, as
     // one the sender has too would otherwise go when their schedule does.
     const own = before.filter((item) => String(item.term) === String(term));
-    if (own.some((item) => !savedWith(schedule, term, shareIds([item], term)[0]))) keepAside(term, "link", own);
+    // One already set aside has to know what this link brought, even when it brings nothing back.
+    if (setAside[term] || own.some(notBack(term))) keepAside(term, "link", own);
     // The listeners are live while this runs, so a search started meanwhile
     // owns the page and the URL. The schedule is kept, just not drawn.
     if (!onScreen()) {

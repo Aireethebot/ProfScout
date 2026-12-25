@@ -54,6 +54,14 @@ test("conflicts inspect every meeting and do not flag adjacent classes", () => {
   assert.deepEqual(scheduleConflicts([a, b, adjacent]).map((c) => c.days), [["thursday"]]);
 });
 
+test("the days of a conflict are in week order", () => {
+  const a = item("CSE", "2221", 1001, MWF, "9:00 AM", "9:55 AM");
+  const b = item("MATH", "1151", 2001, MWF, "9:30 AM", "10:25 AM");
+  // Ohio State can list Wednesday's meeting first.
+  a.section.meetings = [meeting(["wednesday"], "9:00 AM", "9:55 AM"), meeting(["monday"], "9:00 AM", "9:55 AM")];
+  assert.deepEqual(scheduleConflicts([a, b])[0].days, ["monday", "wednesday"]);
+});
+
 test("the same clock time in different terms is not a conflict", () => {
   const a = item("CSE", "2221", 1001, MWF, "9:00 AM", "9:55 AM");
   const b = { ...item("MATH", "1151", 2001, MWF, "9:00 AM", "9:55 AM"), term: "1272" };

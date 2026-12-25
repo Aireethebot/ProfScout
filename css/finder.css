@@ -22,7 +22,7 @@
   --radius: 3px;
 }
 
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --paper: #131417;
     --wash: #1a1c20;
@@ -198,7 +198,7 @@ body {
 }
 .search button[aria-disabled="true"]:hover { filter: none; }
 
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .search button:not(.palette-close, .palette-submit) { color: #16171a; }
 }
 :root[data-theme="dark"] .search button:not(.palette-close, .palette-submit) { color: #16171a; }

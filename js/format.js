@@ -98,6 +98,9 @@ export function formatCoverage({ primary, related, totalItems, pagesFailed = 0 }
   return `This search read ${read.toLocaleString()} of ${size} matching sections.${advice}`;
 }
 
+// One for every row of a long list. Building it each time held up a slow phone.
+const SHORT_DAY = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
+
 /**
  * How old a term's seat snapshot is, short enough to sit beside every count.
  *
@@ -114,7 +117,7 @@ export function seatAge(iso, today = new Date()) {
   const taken = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
   const now = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   const days = Math.max(0, Math.round((now - taken) / 86400000));
-  const date = taken.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  const date = SHORT_DAY.format(taken);
   const label = days === 0 ? "today" : days < 7 ? `${days}d ago` : date;
   return { label, date, days, stale: days > 1 };
 }

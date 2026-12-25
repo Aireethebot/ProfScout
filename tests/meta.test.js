@@ -86,3 +86,17 @@ test("both icons are linked and committed", () => {
   assert.match(readFileSync(asset(icon(html, "icon")), "utf8"), /<svg[\s>]/);
   assert.deepEqual(pngSize(asset(icon(html, "apple-touch-icon"))), [180, 180]);
 });
+
+test("a page that got old files with new ones asks for them all once and reloads", async () => {
+  const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((s) => s.includes("profscout.fresh"));
+  let onError, reloads = 0;
+  const asked = [], kept = {};
+  const run = new Function("addEventListener", "sessionStorage", "document", "fetch", "location", script);
+  run((type, heard) => { onError = heard; }, { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } },
+    { querySelectorAll: () => [{ href: "js/api.js" }] }, async (url, options) => asked.push([url, options.cache]), { reload: () => { reloads++; } });
+  onError({ message: "ReferenceError: x" });
+  assert.equal(asked.length, 0);
+  for (let i = 0; i < 2; i++) onError({ message: "SyntaxError: no export named x" });
+  await new Promise((done) => setTimeout(done, 5));
+  assert.deepEqual([asked, reloads], [[["js/app.js", "reload"], ["js/api.js", "reload"]], 1]);
+});

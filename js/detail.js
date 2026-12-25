@@ -275,13 +275,14 @@ function historicalGrades(person, course) {
   const wrap = block("Grade history");
   wrap.classList.add("grade-card");
   wrap.append(el("h3", "grade-heading", `${course.subject} ${course.catalogNumber}`));
-  wrap.append(el("p", "d-note", `${gradeTermLabel(history[history.length - 1].term)} – ${history[0].label} · Columbus`));
+  const oldest = gradeTermLabel(history[history.length - 1].term);
+  wrap.append(el("p", "d-note", `${history.length > 1 ? `${oldest} – ` : ""}${history[0].label} · Columbus`));
 
   const label = el("label", "grade-filter");
   label.append(el("span", "visually-hidden", "View distribution"));
   const select = el("select", "grade-select");
   select.setAttribute("aria-label", "Grade distribution term");
-  const all = el("option", null, `All ${history.length} terms`);
+  const all = el("option", null, history.length > 1 ? `All ${history.length} terms` : "All terms");
   all.value = "";
   select.append(all);
   for (const item of history) {

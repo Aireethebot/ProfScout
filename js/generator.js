@@ -216,18 +216,28 @@ function weekGaps(ranges) {
   return [...byDay.values()].reduce((sum, day) => sum + day.gaps, 0);
 }
 
-/** The gaps of the worst week, when some classes end before others begin. Null when all of them share a week. */
+const DAY_MS = 86400000;
+const dayNumbers = new Map();
+/** An ISO day as a count of days, kept, since the same few dates are asked for thousands of times. */
+function dayNumber(iso) {
+  if (!dayNumbers.has(iso)) dayNumbers.set(iso, Date.parse(iso) / DAY_MS);
+  return dayNumbers.get(iso);
+}
+
+/** The gaps of the worst week, when some classes start or end partway. Null when they all run the same dates. */
 function halfTermGaps(ranges) {
-  let lastFrom = "";
-  let firstTo = "9999";
-  for (const { from, to } of ranges) {
-    if (from && from > lastFrom) lastFrom = from;
-    if (to && to < firstTo) firstTo = to;
+  if (ranges.every(({ from, to }) => from === ranges[0].from && to === ranges[0].to)) return null;
+  const spans = ranges.map((range) => ({ range, from: range.from ? dayNumber(range.from) : -Infinity, to: range.to ? dayNumber(range.to) : Infinity }));
+  // The week only changes when a class starts or the day after one ends.
+  const changes = [...new Set(spans.flatMap(({ from, to }) => [from, to + 1]))].sort((a, b) => a - b);
+  let worst = null;
+  for (let i = 0; i + 1 < changes.length; i++) {
+    // A few days between the halves of a term are not a week anyone has.
+    if (changes[i + 1] - changes[i] < 7) continue;
+    const week = spans.filter(({ from, to }) => from <= changes[i] && to >= changes[i + 1] - 1).map(({ range }) => range);
+    worst = Math.max(worst ?? 0, weekGaps(week));
   }
-  if (lastFrom <= firstTo) return null;
-  // The set of classes only grows on a day one of them starts.
-  const starts = new Set(ranges.map(({ from }) => from ?? ""));
-  return Math.max(...[...starts].map((day) => weekGaps(ranges.filter(({ from, to }) => (from ?? "") <= day && (!to || to >= day)))));
+  return worst;
 }
 
 function scheduleShape(packages) {

@@ -1082,3 +1082,68 @@ test("the student's own old address is not taken for someone's link", async (t) 
   assert.equal(again.el(".plan-restore"), null);
   assert.match(again.location.search, /plan=1012/);
 });
+
+const ASIDE = "profscout.setaside.v1";
+const shownOn = (page) => page.all(".plan-item").map((node) => node.dataset.classNumber).sort();
+const press = (page, words) => page.all(".plan-restore button").find((button) => button.textContent.startsWith(words)).click();
+async function opened(plan) {
+  const page = await mountApp({ url: `https://aireethebot.github.io/ProfScout/?term=${TERM}&plan=${plan}` });
+  await until(() => shownOn(page).join() === plan && !/Refreshing/.test(page.el("#status").textContent), `the ${plan} link`);
+  return page;
+}
+
+test("a friend's link and then a longer one both leave with the friend", async (t) => {
+  await withSaved(t, 1012);
+  await opened("1011");
+  const page = await opened("1011,1013");
+  press(page, "Put my old");
+  assert.deepEqual(shownOn(page), ["1012"]);
+});
+
+test("a dismissed link does not stay when the schedule before it comes back", async (t) => {
+  await withSaved(t, 1012);
+  const [chosen] = JSON.parse(globalThis.localStorage.getItem("finder.schedule.v1")).items;
+  const older = JSON.parse(JSON.stringify(chosen).replaceAll("1012", "1013"));
+  globalThis.localStorage.setItem(ASIDE, JSON.stringify({ [TERM]: { kind: "plan", items: [older], now: "1012", made: "1012" } }));
+  const page = await opened("1011");
+  press(page, "Dismiss");
+  press(page, "Put my old");
+  assert.deepEqual([shownOn(page), page.el(".plan-restore")], [["1013"], null]);
+});
+
+test("what the student kept from a link is theirs when the next one opens", async (t) => {
+  await withSaved(t, 1012);
+  const page = await opened("1011");
+  press(page, "Add my");
+  assert.equal(JSON.parse(globalThis.localStorage.getItem(ASIDE) ?? "{}")[TERM], undefined);
+  const next = await opened("1013");
+  assert.match(next.el(".plan-restore").textContent, /replaced your 2 saved sections/);
+});
+
+test("a tab told of a set aside before its schedule does not throw it away", async (t) => {
+  const page = await withSaved(t, 1012);
+  page.el("#view-schedule").click();
+  await until(() => /refreshed/.test(page.el("#status").textContent), "the schedule");
+  const { items } = JSON.parse(globalThis.localStorage.getItem("finder.schedule.v1"));
+  globalThis.localStorage.setItem(ASIDE, JSON.stringify({ [TERM]: { kind: "link", items, now: "1011" } }));
+  fire(page.window, "storage", { key: ASIDE });
+  assert.equal(JSON.parse(globalThis.localStorage.getItem(ASIDE))[TERM].items.length, 1);
+});
+
+test("a schedule emptied in another tab stays empty on the way back", async (t) => {
+  await withSaved(t, 1012);
+  globalThis.localStorage.setItem("finder.schedule.v1", JSON.stringify({ version: 1, items: [] }));
+  const page = await mountApp({ url: `https://aireethebot.github.io/ProfScout/?term=${TERM}&plan=1012&view=schedule`, state: { own: true } });
+  await until(() => page.el(".plan-empty"), "the empty schedule");
+  assert.doesNotMatch(page.location.search, /plan=/);
+});
+
+test("a class opened while the schedule refreshes stays open", async (t) => {
+  const page = await withSaved(t, 1012);
+  page.el("#view-schedule").click();
+  page.el('.plan-open[data-class-number="1012"]').click();
+  assert.ok(page.el("#results .is-selected"));
+  await until(() => !/Refreshing/.test(page.el("#status").textContent), "the refresh");
+  assert.equal(page.el("#results .is-selected")?.dataset.classNumber, "1012");
+  assert.equal(page.el("#detail .detail-idle"), null);
+});

@@ -328,6 +328,8 @@ test("a change after generating clears the schedules it no longer describes", as
   fire(page.el(".gen-preferences"), "change");
   assert.equal(page.el(".gen-result"), null);
   assert.match(page.el(".gen-note").textContent, /Press Generate schedules to update/);
+  fire(page.el(".gen-preferences"), "change");
+  assert.match(page.el(".gen-note")?.textContent, /Press Generate schedules to update/, "a second change leaves it up");
 });
 
 test("limits nothing can meet are named instead of blaming full classes", async (t) => {

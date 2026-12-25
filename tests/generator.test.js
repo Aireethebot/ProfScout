@@ -380,4 +380,7 @@ test("classes that never share a week leave no gap between them", () => {
   assert.equal(gaps(first, second), 0);
   assert.equal(gaps(first, second, whole), 240, "the worst week: 11 to 3 in the second half");
   assert.equal(gaps(first, whole), 60);
+  const late = half("4", 780, 840, null, null);
+  const middle = half("5", 660, 720, "2027-01-11", "2027-02-26");
+  assert.equal(gaps(whole, late, middle), 120, "the second half, once the middle one has ended");
 });

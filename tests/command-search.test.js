@@ -112,7 +112,7 @@ test("calc 2 finds Calculus II before a course number that starts with 2", () =>
 });
 
 test("stats means the subject, not a word one letter away", () => {
-  for (const [typed, read] of [["stats", "STAT"], ["Stats 3201", "STAT 3201"], ["stats3201", "STAT 3201"], ["intro stats", "intro stats"], ["statsig", "statsig"]]) {
+  for (const [typed, read] of [["stats", "STAT"], ["Stats 3201", "STAT 3201"], ["stats3201", "STAT 3201"], ["intro stats", "intro stats"], ["statsig", "statsig"], ["1450 stats", "1450 STAT"], ["stats!", "STAT"]]) {
     assert.equal(spaceCourseCode(typed), read);
   }
 });

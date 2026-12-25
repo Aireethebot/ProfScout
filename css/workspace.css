@@ -8,7 +8,7 @@
   --radius: 10px; --gap: 28px;
   --shadow: 0 20px 80px #20222b18, 0 3px 12px #20222b08;
 }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) { color-scheme: dark; --paper: #15161d; --wash: #101117; --sunk: #1e2029;
     --ink: #eeedf4; --mute: #999ba9; --rule: #292b36; --field: #393c49;
     --scarlet: #f0847e; --open: #6cc5a3; --wait: #d7b16a;
@@ -289,7 +289,7 @@ kbd { border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 5p
   .app[data-view="detail"] .centre { display: none; }
   .app[data-view="detail"] .detail-back { display: flex; top: 18px; right: 18px; width: 28px; height: 28px; padding: 0; margin: 0; border: 0; background: transparent; }
   .topbar { padding: 0 22px; gap: 14px; }
-  .school-mark { display: none; }
+  .school-mark, .search-launch kbd { display: none; }
   .search-launch { width: auto; flex: 1; margin: 0; }
   .rail { grid-row: auto; top: 80px; left: 18px; bottom: 18px; }
   .detail-back::after { content: none; }

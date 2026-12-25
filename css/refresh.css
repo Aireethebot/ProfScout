@@ -10,7 +10,7 @@
   --radius: 14px;
   --card-shadow: 0 1px 2px #1b1c200d, 0 8px 28px #1b1c200a;
 }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --paper: #16181d; --wash: #0e0f12; --sunk: #1f2128; --ink: #f1f1f4;
     --mute: #9a9da8; --rule: #262932; --field: #3a3d48;
@@ -93,7 +93,7 @@ body { transition: background-color .2s ease, color .2s ease; }
   background: var(--scarlet); color: #fff; font: 700 12px var(--body); letter-spacing: .02em;
 }
 :root[data-theme="dark"] .course-code { color: #1a0a0a; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .course-code { color: #1a0a0a; } }
+@media screen and (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .course-code { color: #1a0a0a; } }
 .course-title { font-size: 19px; }
 .course-actions { align-items: center; gap: 10px; }
 .course-actions .course-meta { margin-right: auto; }
@@ -212,7 +212,7 @@ body { transition: background-color .2s ease, color .2s ease; }
 
 /* Friends, on the Schedule tab ---------------------------------------------- */
 :root { --who-0: #bb0b2f; --who-1: #2563a8; --who-2: #7a4fb5; --who-3: #a65b00; --who-4: #0e7a6b; }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) { --who-0: #ff6b6b; --who-1: #6cb0f5; --who-2: #b999ee; --who-3: #e0a44a; --who-4: #4cc3ae; }
 }
 :root[data-theme="dark"] { --who-0: #ff6b6b; --who-1: #6cb0f5; --who-2: #b999ee; --who-3: #e0a44a; --who-4: #4cc3ae; }
@@ -255,7 +255,7 @@ button.fr-name, .fr-remove, .fr-add { cursor: pointer; }
 .fr-none { color: var(--mute); font-size: 13px; }
 .fr-note { margin: 12px 0 0; color: var(--mute); font-size: 13px; }
 .fr-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; margin: 8px 0; font-size: 13px; }
-.fr-week .cal-col { min-width: 7rem; }
+.fr-week .cal-col { min-width: 12rem; }
 .fr-gap { position: absolute; left: 2px; right: 2px; display: flex; align-items: center; justify-content: center; border: 1px dashed var(--open); border-radius: 7px; background: color-mix(in srgb, var(--open) 8%, var(--paper)); color: var(--open); font: 600 11px var(--body); }
 .fr-block, .fr-block.cal-item { position: absolute; left: 2px; right: 2px; display: block; width: auto; margin: 0; overflow: hidden; padding: 4px 6px; border: 0; border-left: 3px solid var(--who); border-radius: 7px; background: color-mix(in srgb, var(--who) 13%, var(--paper)); color: var(--ink); font: 11.5px/1.3 var(--body); text-align: left; }
 .fr-block.is-shared { border-left-color: var(--ink); background: var(--sunk); }
@@ -263,3 +263,25 @@ button.fr-name, .fr-remove, .fr-add { cursor: pointer; }
 .fr-block .fr-dot { width: 15px; height: 15px; font-size: 8px; }
 @media (max-width: 34rem) { .fr-week .cal .cal-col { min-width: 0; } }
 @media (max-width: 700px) { .fr-cards { grid-template-columns: minmax(0, 1fr); } }
+
+/* Printing ----------------------------------------------------------------- */
+/* The page is one screen tall with its own scroll areas, which printed as one
+   sheet with the rest cut off. */
+@media print {
+  :root, :root[data-theme="dark"] {
+    color-scheme: light;
+    --paper: #fff; --wash: #fff; --sunk: #f0efea; --ink: #1b1c20; --mute: #5d6069; --rule: #d8d7d0; --field: #b5b4ac;
+    --scarlet: #ba0c2f; --scarlet-soft: #ba0c2f14; --open: #127a52; --wait: #a86a12; --gold: #8f6400; --closed: #6f7580;
+    --who-0: #ba0c2f; --who-1: #1a66b3; --who-2: #6a42b8; --who-3: #94600c; --who-4: #0d7566;
+  }
+  * { transition: none !important; }
+  html, body, .app, .centre, .detail { display: block; height: auto; max-height: none; overflow: visible; position: static; }
+  .centre, .detail { padding: 0; }
+  .topbar, .rail, .view-bar, .plan-actions, .plan-remove, .plan-restore, .fr-people, .fr-form, .fr-toggle, .friends:not(:has(.cal)), .cal-days, .detail-back, .detail-idle, #status { display: none; }
+  .app[data-view="detail"] .centre { display: none; }
+  .app:not([data-view="detail"]) .detail { display: none; }
+  .cal-scroll { overflow: visible; }
+  .cal { width: 100%; grid-template-columns: 3rem repeat(var(--cal-days), minmax(0, 1fr)); break-inside: avoid; }
+  .cal .cal-col { min-width: 0; }
+  .plan-item, .section, .d-block { break-inside: avoid; }
+}

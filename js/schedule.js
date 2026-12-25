@@ -233,7 +233,7 @@ export function scheduleConflicts(items) {
     const own = ranges(items[i]);
     const inside = own.flatMap((a, at) => own.slice(at + 1).filter((b) => a.classNumber !== b.classNumber && clash(a, b)).map((b) => [a, b]));
     if (inside.length) {
-      conflicts.push({ a: items[i], b: items[i], days: [...new Set(inside.map(([a]) => a.day))],
+      conflicts.push({ a: items[i], b: items[i], days: DAY_KEYS.filter((day) => inside.some(([a]) => a.day === day)),
         sections: [...new Set(inside.flat().map((one) => one.classNumber))] });
     }
     for (let j = i + 1; j < items.length; j++) {
@@ -246,7 +246,7 @@ export function scheduleConflicts(items) {
           if (clash(a, b)) overlaps.push(a.day);
         }
       }
-      const days = [...new Set(overlaps)];
+      const days = DAY_KEYS.filter((day) => overlaps.includes(day));
       if (days.length) conflicts.push({ a: items[i], b: items[j], days });
     }
   }
@@ -360,7 +360,7 @@ export function renderSchedule(items, term, { calendar, onRemove, onClear, onSha
       for (const part of item.choices) {
         // Every time it signs you up for, its own and those of a lab it brings.
         const times = (section) => [`${section.component ?? "Section"} ${section.classNumber}`,
-          distinctMeetings(section).map(formatWhen).join(", ") || "No set time"].join(" · ");
+          [...new Set(distinctMeetings(section).map(formatWhen))].join(", ") || "No set time"].join(" · ");
         const label = [part, ...(part.brings ?? [])].map((one) => times(one.section)).join(" + ");
         const button = el("button", "plan-choice-button", label);
         button.type = "button";
