@@ -593,7 +593,8 @@ const idsIn = (now) => String(now ?? "").split(",").filter(Boolean);
 const joinIds = (...lists) => [...new Set(lists.flatMap(idsIn))].join(",");
 
 /** By its own number too: a lecture a link brought is still the link's once a recitation is picked for it. */
-const broughtBy = (now, item) => idsIn(now).some((id) => id === shareIds([item], item.term)[0] || id === String(item.section.classNumber));
+const numbersOf = (item) => [shareIds([item], item.term)[0], String(item.section.classNumber)];
+const broughtBy = (now, item) => idsIn(now).some((id) => numbersOf(item).includes(id));
 
 // By the number that says the most: a lecture that is still here with another
 // recitation is not the one the student chose.
@@ -628,7 +629,12 @@ function keepAside(term, kind, before) {
  * Done with the top one, so the one under it is offered next. Unless this one was
  * put back, what replaced it is still on the schedule and replaced that one too.
  */
-const nextAside = ({ under, now }, putBack = false) => (under && !putBack ? { ...under, now: joinIds(under.now, now) } : under);
+function nextAside({ under, items, now }, putBack = false) {
+  if (!under || putBack) return under;
+  // The link can name a class the student had added to that schedule by hand. It is still theirs.
+  const own = (items ?? []).filter((item) => !broughtBy(under.now, item)).flatMap(numbersOf);
+  return { ...under, now: joinIds(under.now, idsIn(now).filter((id) => !own.includes(id)).join(",")) };
+}
 
 function dropAside(term, putBack = false) {
   setAside[term] = nextAside(setAside[term], putBack);
@@ -659,8 +665,12 @@ function settleAside(term) {
 }
 
 /** A class saved by hand is the student's, even one a link had brought before. */
-function claim(term, number) {
-  for (let slot = setAside[term]; slot; slot = slot.under) slot.now = idsIn(slot.now).filter((id) => id !== String(number)).join(",");
+function claim(term, item, was = null) {
+  for (let slot = setAside[term]; slot; slot = slot.under) {
+    // A recitation picked for a lecture belongs to whoever the lecture did.
+    if (was && broughtBy(slot.now, was)) continue;
+    slot.now = idsIn(slot.now).filter((id) => !numbersOf(item).includes(id)).join(",");
+  }
   if (setAside[term]) storeSetAside();
 }
 
@@ -701,7 +711,7 @@ function toggleSchedule(found, term) {
     schedule = mergeScheduleItem(schedule.filter((old) => !replaced.includes(old)), item);
     // A lecture saved alone is still there, so only a recitation or lab is named.
     const left = shareIds(replaced, term).filter((old) => !lectures.includes(old));
-    claim(term, number);
+    claim(term, savedWith(schedule, term, number) ?? item);
     if (left.length) switched = `Switched from section${left.length === 1 ? "" : "s"} ${left.join(", ")} to ${number}.`;
   }
   if (switched) switchNote = { number: String(number), text: switched };
@@ -1056,6 +1066,7 @@ function paintSchedule(term = els.term.value) {
     },
     onChoose: (item, choice) => {
       schedule = mergeScheduleItem(schedule, { ...item, choice });
+      claim(term, { ...item, choice }, item);
       storeSchedule();
       paintSchedule(term);
       els.results.focus();

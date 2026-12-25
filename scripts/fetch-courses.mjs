@@ -431,9 +431,10 @@ async function writeAtomic(path, contents) {
 }
 
 // Nothing is short about an answer with a new term in it that only lost ones
-// older than all of the rest. Refusing that kept the new term out.
+// older than all of the rest. Refusing that kept the new term out. One that kept
+// none of them is short, since a new term is listed while the last still runs.
 function rolledOver(held, listed) {
-  return listed.some((strm) => !held.includes(strm)) &&
+  return held.some((strm) => listed.includes(strm)) && listed.some((strm) => !held.includes(strm)) &&
     held.every((strm) => listed.includes(strm) || listed.every((other) => strm < other));
 }
 

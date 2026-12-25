@@ -143,6 +143,8 @@ body { transition: background-color .2s ease, color .2s ease; }
 /* Keep the name in view while the numbers scroll sideways on a phone. */
 .compare-table tbody th, .compare-table thead th:first-child { position: sticky; left: 0; z-index: 1; background: var(--paper); }
 .compare-table thead th:first-child { background: var(--sunk); }
+/* Two names in one row would cover the numbers. */
+@media (max-width: 600px) { .compare-table tbody th { white-space: normal; min-width: 7rem; max-width: 9rem; } }
 .compare-table td.is-best .compare-value { color: var(--open); }
 .compare-table td.is-best .compare-value::after { content: " ★"; font-size: 10px; }
 .compare-foot { margin: 10px 2px 0; font-size: 11.5px; color: var(--mute); }
@@ -281,6 +283,7 @@ button.fr-name, .fr-remove, .fr-add { cursor: pointer; }
   .app[data-view="detail"] .centre { display: none; }
   .app:not([data-view="detail"]) .detail { display: none; }
   .cal-scroll { overflow: visible; }
+  .grade-chart, .grade-chart * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .cal { width: 100%; grid-template-columns: 3rem repeat(var(--cal-days), minmax(0, 1fr)); break-inside: avoid; }
   .cal .cal-col { min-width: 0; }
   .plan-item, .section, .d-block { break-inside: avoid; }

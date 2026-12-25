@@ -1147,3 +1147,16 @@ test("a class opened while the schedule refreshes stays open", async (t) => {
   assert.equal(page.el("#results .is-selected")?.dataset.classNumber, "1012");
   assert.equal(page.el("#detail .detail-idle"), null);
 });
+
+test("a class added by hand stays when a link that also names it is taken back", async (t) => {
+  await withSaved(t, 1012);
+  const [chosen] = JSON.parse(globalThis.localStorage.getItem("finder.schedule.v1")).items;
+  const older = JSON.parse(JSON.stringify(chosen).replaceAll("1012", "1015"));
+  const own = JSON.parse(JSON.stringify(chosen).replaceAll("1012", "1011"));
+  // Their generated schedule was 1012, and they added 1011 to it by hand.
+  globalThis.localStorage.setItem("finder.schedule.v1", JSON.stringify({ version: 1, items: [chosen, own] }));
+  globalThis.localStorage.setItem(ASIDE, JSON.stringify({ [TERM]: { kind: "plan", items: [older], now: "1012", made: "1012" } }));
+  const page = await opened("1011,1012,1013");
+  press(page, "Put my old");
+  assert.deepEqual(shownOn(page), ["1011", "1015"]);
+});

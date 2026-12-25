@@ -24,11 +24,12 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
 
   <!-- Just after a release a browser can hold some old files next to new ones, and
-       then nothing starts. This asks for all of them again and reloads, once. -->
+       then nothing starts. This asks for all of them again and reloads, at most once a minute. -->
   <script>
     addEventListener("error", function (e) {
       try {
-        if (!/SyntaxError/.test(e.message) || Date.now() - sessionStorage.getItem("profscout.fresh") < 60000) return;
+        // Not once the page has started: then the error is somebody else's.
+        if (!/SyntaxError/.test(e.message) || document.querySelector("#term option") || Date.now() - sessionStorage.getItem("profscout.fresh") < 60000) return;
         sessionStorage.setItem("profscout.fresh", Date.now());
         var files = [].map.call(document.querySelectorAll('link[rel="modulepreload"], link[rel="stylesheet"]'), function (l) { return l.href; });
         Promise.all(["js/app.js"].concat(files).map(function (f) { return fetch(f, { cache: "reload" }); })).then(function () { location.reload(); });
